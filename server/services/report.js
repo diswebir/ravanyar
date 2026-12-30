@@ -241,6 +241,7 @@ function renderHtml(r, opts = {}) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="${opts.cssHref || '/assets/report.css'}">
 </head><body class="report">
+${opts.banner ? `<div class="rbanner">${U.esc(opts.banner)}</div>` : ''}
 <header class="rhead">
   <div class="brand"><b>${U.esc(r.identity.center_name || 'مرکز خدمات روان‌شناختی')}</b><span>${U.esc(r.identity.center_code)}</span></div>
   <div class="doc"><h1>گزارش تحلیل پنج عامل شخصیت</h1><p>${U.esc(r.identity.test_title)} — ${U.esc(r.identity.mode_label)}</p></div>

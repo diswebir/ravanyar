@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/scoring.test.js — نمره‌گذاری (server/services/scoring.js).
+ * پوشش: تبدیل پاسخ → خام → θ → T، نقش آیتم‌های کنترل، بازه اطمینان و باندها.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const scoring = require('../server/services/scoring');

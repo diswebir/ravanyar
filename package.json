@@ -17,11 +17,13 @@
     "reset-demo": "node scripts/reset-demo.js",
     "diagnose": "node scripts/diagnose.js",
     "test": "node --test \"tests/**/*.test.js\"",
-    "test:unit": "node --test \"tests/**/*.test.js\"",
+    "test:unit": "node --test tests/util.test.js tests/config.test.js tests/store.test.js tests/settings.test.js tests/data.test.js tests/bank.test.js",
+    "test:engine": "node --test tests/psychometrics.test.js tests/scoring.test.js tests/adaptive.test.js tests/validity.test.js tests/report.test.js",
+    "test:http": "node --test tests/http.test.js",
     "test:smoke": "node scripts/smoke.js",
     "test:ui": "node scripts/uicheck.js",
     "test:dom": "node scripts/domcheck.js",
-    "test:all": "node --test \"tests/**/*.test.js\" && node scripts/smoke.js && node scripts/uicheck.js && node scripts/domcheck.js",
+    "test:all": "npm test && npm run test:smoke && npm run test:ui && npm run test:dom",
     "zip": "bash scripts/make-zips.sh"
   },
   "dependencies": {

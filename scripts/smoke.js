@@ -9,6 +9,7 @@ process.env.RAZI_DRIVER = 'file';
 process.env.RAZI_PORT = process.env.RAZI_PORT || '3921';
 const fs = require('fs');
 const path = require('path');
+require('./helpers/isolate')('razi-smoke');
 const cfg = require('../server/config');
 
 // پاک‌سازی داده قبلی
@@ -52,7 +53,7 @@ function makeNid(base9) { // ساخت کد ملی با کنترل‌دیجیت �
 const NID = makeNid('001354789');
 
 (async () => {
-  require('../server');
+  await require('../server').boot({ quiet: true });
   await new Promise((r) => setTimeout(r, 900));
 
   // ۱) نصب

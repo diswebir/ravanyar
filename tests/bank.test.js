@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/bank.test.js — سرویس بانک سوال (server/services/bank.js).
+ * پوشش: تجزیه CSV (نقل‌قول/BOM)، نرمال‌سازی ردیف‌های ایمپورت و کش بانک.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const bank = require('../server/services/bank');
@@ -64,3 +68,50 @@ test('bank: ساختار درون‌حافظه‌ای با ساختار load ی�
   assert.strictEqual(Object.keys(B.domains).length, 5);
 });
 
+// ---------- ۲) نرمال‌سازی ردیف‌های ایمپورت (مدارمانه، ردیف‌به‌ردیف) ----------
+test('normalizeRows: ردیف معتبر کامل، با test_id و نام فست خودکار', () => {
+  const { items, errors } = bank.normalizeRows([{ code: 'x1', domain: 'n', facet: 'N2', text: 'متن نمونه برای بررسی' }], 7);
+  assert.strictEqual(errors.length, 0);
+  assert.strictEqual(items.length, 1);
+  assert.strictEqual(items[0].code, 'X1');
+  assert.strictEqual(items[0].test_id, 7);
+  assert.strictEqual(items[0].domain, 'N');
+  assert.ok(items[0].facet_name && /[\u0600-\u06FF]/.test(items[0].facet_name), 'نام فست فارسی پر نشده: ' + items[0].facet_name);
+});
+
+test('normalizeRows: دامنه از فست استنتاج می‌شود و فست نامعتبر رد می‌شود', () => {
+  const ok = bank.normalizeRows([{ code: 'A1', facet: 'O3', text: 'متن' }], 1);
+  assert.strictEqual(ok.items[0].domain, 'O');
+  assert.strictEqual(ok.errors.length, 0);
+  const bad = bank.normalizeRows([{ code: 'A2', facet: 'Z9', text: 'متن' }], 1);
+  assert.strictEqual(bad.items.length, 0);
+  assert.ok(/دامنه|فست/.test(bad.errors[0].reason), bad.errors[0].reason);
+});
+
+test('normalizeRows: کد یا متن خراب فقط همان ردیف را باطل می‌کند (نه کل فایل)', () => {
+  const rows = [
+    { code: 'K1', domain: 'N', facet: 'N1', text: 'متن سالم' },
+    { code: '', domain: 'N', facet: 'N1', text: 'بی‌کد' },
+    { code: 'K2', domain: 'N', facet: 'N1', text: '' },
+    { code: 'K1', domain: 'E', facet: 'E1', text: 'کد تکراری' },
+    { code: 'K3', domain: 'C', facet: 'N1', text: 'دامنه با فست نمی‌خواند' },
+    { code: 'K4', domain: 'A', facet: 'A2', text: 'متن سالم دوم', kind: 'attention' },
+    { code: 'K5', domain: 'A', facet: 'A3', text: 'نوع نامعتبر', kind: 'nonsense' },
+  ];
+  const { items, errors } = bank.normalizeRows(rows, 3);
+  assert.strictEqual(items.length, 2, 'کدهای پذیرفته: ' + items.map((x) => x.code).join(','));
+  assert.strictEqual(errors.length, 5, 'خطاها: ' + JSON.stringify(errors));
+  assert.ok(errors.every((e) => e.row >= 2 && e.reason), 'هر خطا باید ردیف و دلیل داشته باشد');
+  assert.ok(errors.some((e) => /تکراری/.test(e.reason)));
+  assert.ok(errors.some((e) => /نوع/.test(e.reason) || /هم‌خوان/.test(e.reason)));
+});
+
+test('normalizeRows: پارامترها در بازه امن می‌مانند و مقادیر پیش‌فرض پر می‌شوند', () => {
+  const { items } = bank.normalizeRows([{ code: 'P1', domain: 'E', facet: 'E1', text: 'متن', a: 99, b: -99, reverse: '1' }], 1);
+  assert.strictEqual(items[0].a, 4);
+  assert.strictEqual(items[0].b, -4);
+  assert.strictEqual(items[0].reverse, 1);
+  assert.strictEqual(items[0].status, 'active');
+  assert.strictEqual(items[0].kind, 'normal');
+  assert.strictEqual(items[0].source, 'licensed');
+});

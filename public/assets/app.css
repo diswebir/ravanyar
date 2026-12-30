@@ -152,3 +152,25 @@ table.t.small { font-size: .8rem; }
 hr.sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .skel { background: linear-gradient(90deg, #eef2f7, #f8fafc, #eef2f7); height: 14px; border-radius: 6px; animation: sh 1.2s infinite; }
 @keyframes sh { 0% { opacity: .6 } 50% { opacity: 1 } 100% { opacity: .6 } }
+
+/* ---------- کلید حالت (Toggle) و ردیف تنظیمات ---------- */
+.sw { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw i { width: 44px; height: 25px; border-radius: 999px; background: #cbd5e1; position: relative; transition: .18s; flex: none; }
+.sw i::after { content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: .18s; box-shadow: 0 1px 3px rgba(2,6,23,.3); }
+.sw input:checked + i { background: var(--brand); }
+.sw input:checked + i::after { transform: translateX(-19px); }
+.sw input:focus-visible + i { box-shadow: 0 0 0 3px rgba(29,78,216,.25); }
+.sw span { font-size: .88rem; color: var(--ink2); min-width: 62px; }
+.setrow { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1px dashed var(--line); }
+.setrow:last-child { border-bottom: 0; }
+.setrow .txt b { display: block; font-size: .92rem; }
+.setrow .txt small { display: block; color: var(--ink3); font-size: .77rem; max-width: 60ch; margin-top: 2px; }
+.setrow .ctl { flex: none; }
+.meter { height: 8px; background: #eef2f7; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+.meter > i { display: block; height: 100%; background: var(--brand); border-radius: 999px; }
+.meter > i.warn { background: var(--warn); } .meter > i.bad { background: var(--bad); }
+.sec { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; font-size: .8rem; color: var(--ink3); font-weight: 700; letter-spacing: .3px; }
+.sec::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.num-in { width: 128px; }
+.saved { color: var(--good); font-size: .82rem; font-weight: 600; }

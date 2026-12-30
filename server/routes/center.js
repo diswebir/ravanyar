@@ -13,6 +13,8 @@ const quota = require('../services/quota');
 const report = require('../services/report');
 const proctor = require('../services/proctor');
 const DATA = require('../data');
+const A = require('../lib/auth');
+const Cfg = require('../lib/settings');
 
 const r = express.Router();
 r.use(G.requireAuth, G.requireRole('super_admin', 'center_admin', 'staff'), G.resolveCenter);
@@ -290,6 +292,8 @@ r.post('/sessions/:id/void', async (req, res, next) => {
     const s = await S.sessions.findOne({ where: { id } });
     if (!s) { const e = new Error('جلسه یافت نشد'); e.http = 404; throw e; }
     const reason = V.str(req.body.reason, { label: 'دلیل', required: true, min: 3, max: 160 });
+    if (s.status === 'submitted') { const e = new Error('این جلسه به پایان رسیده و نمره ثبت شده است؛ ابطال آن اعتبار مصرف‌شده را برنمی‌گرداند. برای حذف دائم با مدیر سامانه تماس بگیرید.'); e.http = 409; throw e; }
+    if (s.status === 'voided') { const e = new Error('این جلسه پیش‌تر باطل شده است.'); e.http = 409; throw e; }
     await S.sessions.update({ id }, { status: 'voided', void_reason: reason });
     if (s.credits_charged) {
       const c = await db.centers.findOne({ where: { id: req.centerId } });
@@ -301,14 +305,119 @@ r.post('/sessions/:id/void', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ---------------------------------------------------------------- تنظیمات مرکز (خودخدماتی)
+const onlyAdmin = G.requireRole('super_admin', 'center_admin');
+
+r.get('/settings', async (req, res, next) => {
+  try {
+    const c = await db.centers.findOne({ where: { id: req.centerId } });
+    if (!c) { const e = new Error('مرکز یافت نشد'); e.http = 404; throw e; }
+    const snap = await quota.snapshot(req.centerId);
+    const settings = Cfg.sanitize({}, c.settings || {});
+    const pkgForms = Array.isArray(snap.features.forms) ? snap.features.forms : null;
+    const forms = (DATA.defs().forms || [])
+      .filter((f) => !pkgForms || pkgForms.includes(f.code))
+      .map((f) => ({ code: f.code, name: f.name, mode: f.mode, expected: (f.params || {}).expected_items || null }));
+    res.json({
+      ok: true, can_edit: req.auth.role === 'super_admin' || req.auth.role === 'center_admin',
+      settings, forms, package: snap.package ? { code: snap.package.code, name: snap.package.name, expires_at: c.expires_at } : null,
+      limits: { credits: snap.credits, clients: snap.clients, staff: { total: snap.staff.total, used: await db.users.count({ where: { center_id: req.centerId } }) } },
+      features: snap.features, center_ok: snap.ok, center_reason: snap.reason,
+    });
+  } catch (e) { next(e); }
+});
+
+r.patch('/settings', onlyAdmin, async (req, res, next) => {
+  try {
+    const c = await db.centers.findOne({ where: { id: req.centerId } });
+    if (!c) { const e = new Error('مرکز یافت نشد'); e.http = 404; throw e; }
+    const snap = await quota.snapshot(req.centerId);
+    const pkgForms = Array.isArray(snap.features.forms) && snap.features.forms.length ? snap.features.forms : Cfg.formCodes();
+    const want = Cfg.pickCenterKeys(req.body && req.body.settings ? req.body.settings : req.body);
+    if (!Object.keys(want).length) { const e = new Error('هیچ تنظیماتی ارسال نشده است.'); e.http = 422; throw e; }
+    const merged = Cfg.sanitize(want, c.settings || {}, { validateForm: true });
+    if (want.default_form && !pkgForms.includes(merged.default_form)) {
+      const e = new Error('فرم «' + merged.default_form + '» در بسته فعلی این مرکز نیست. مجاز: ' + pkgForms.join('، '));
+      e.http = 422; e.code = 'E_VALIDATION'; e.field = 'default_form'; throw e;
+    }
+    await db.centers.update({ id: req.centerId }, { settings: merged });
+    await G.audit(req, 'center.settings', 'center', req.centerId, want);
+    res.json({ ok: true, settings: merged });
+  } catch (e) { next(e); }
+});
+
+// ---------------------------------------------------------------- پرسنل مرکز (خودخدماتی)
+function publicUser(u) {
+  return { id: u.id, username: u.username, role: u.role, display_name: u.display_name, phone: u.phone, email: u.email, status: u.status, last_login: u.last_login, must_change: !!u.must_change };
+}
+r.get('/staff', async (req, res, next) => {
+  try {
+    const rows = await db.users.find({ where: { center_id: req.centerId }, order: [['id', 'asc']] });
+    res.json({ ok: true, rows: rows.map(publicUser) });
+  } catch (e) { next(e); }
+});
+
+r.post('/staff', onlyAdmin, async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const username = V.str(b.username, { label: 'نام کاربری', required: true, min: 3, max: 40, lower: true, pattern: /^[a-z0-9._-]+$/ });
+    if (await db.users.findOne({ where: { username } })) { const e = new Error('این نام کاربری گرفته شده است'); e.http = 422; throw e; }
+    const role = V.oneOf(b.role, ['center_admin', 'staff'], { label: 'نقش', def: 'staff' }) || 'staff';
+    let pass = String(b.password || '');
+    if (!pass) pass = U.strongPass(14);
+    const issues = A.passwordIssues(pass);
+    if (issues.length) { const e = new Error('رمز ضعیف: ' + issues.join('، ')); e.http = 422; throw e; }
+    const cnt = await db.users.count({ where: { center_id: req.centerId, role: { in: ['staff', 'center_admin'] } } });
+    const snap = await quota.snapshot(req.centerId);
+    if (snap.staff.total && cnt >= snap.staff.total) {
+      const e = new Error('سقف پرسنل بسته (' + snap.staff.total + ') تکمیل است. برای افزایش، با مدیر سامانه تماس بگیرید.');
+      e.http = 409; throw e;
+    }
+    const id = await db.users.insert({
+      center_id: req.centerId, role, username, pass_hash: await A.hashPass(pass),
+      display_name: V.str(b.display_name, { max: 120 }) || username, phone: V.str(b.phone, { max: 30 }),
+      email: b.email ? V.email(b.email) : '', status: 'active', must_change: 1,
+    });
+    await G.audit(req, 'staff.create', 'user', id, { username, role });
+    res.json({ ok: true, id, generated_password: b.password ? undefined : pass });
+  } catch (e) { next(e); }
+});
+
+r.patch('/staff/:id', onlyAdmin, async (req, res, next) => {
+  try {
+    const id = V.int(req.params.id, { required: true });
+    const u = await db.users.findOne({ where: { id, center_id: req.centerId } });
+    if (!u) { const e = new Error('کاربر یافت نشد'); e.http = 404; throw e; }
+    const b = req.body || {};
+    const patch = {};
+    if (b.status) patch.status = V.oneOf(b.status, ['active', 'disabled'], { label: 'وضعیت' });
+    if ('display_name' in b) patch.display_name = V.str(b.display_name, { max: 120 }) || u.username;
+    if ('phone' in b) patch.phone = V.str(b.phone, { max: 30 });
+    if ('email' in b) patch.email = b.email ? V.email(b.email) : '';
+    let autoPass = null;
+    if (b.new_password) {
+      const iss = A.passwordIssues(b.new_password);
+      if (iss.length) { const e = new Error('رمز جدید ضعیف: ' + iss.join('، ')); e.http = 422; throw e; }
+      patch.pass_hash = await A.hashPass(b.new_password); patch.must_change = 1; patch.status = 'active';
+    } else if (b.reset_password) {
+      autoPass = U.strongPass(14);
+      patch.pass_hash = await A.hashPass(autoPass); patch.must_change = 1; patch.status = 'active';
+    }
+    if (patch.status === 'disabled' && u.id === req.auth.uid) { const e = new Error('نمی‌توانید حساب خود را غیرفعال کنید.'); e.http = 422; throw e; }
+    if (Object.keys(patch).length) await db.users.update({ id }, patch);
+    await G.audit(req, 'staff.update', 'user', id, Object.keys(patch));
+    res.json(autoPass ? { ok: true, generated_password: autoPass } : { ok: true });
+  } catch (e) { next(e); }
+});
 // ---------------------------------------------------------------- گزارش‌ها
+const S_LABEL = { queued: 'در صف', awaiting_enroll: 'منتظر ثبت‌نام', in_progress: 'در حال برگزاری', submitted: 'تکمیل‌شده', expired: 'منقضی', voided: 'باطل‌شده' };
 r.get('/sessions/:id/report', async (req, res, next) => {
   try {
     const S = db.center(req.centerId);
     const id = V.int(req.params.id, { required: true });
     const s = await S.sessions.findOne({ where: { id } });
     if (!s) { const e = new Error('جلسه یافت نشد'); e.http = 404; throw e; }
-    if (s.status !== 'submitted') { const e = new Error('این جلسه هنوز به پایان نرسیده است.'); e.http = 409; throw e; }
+    if (s.status !== 'submitted') { const e = new Error('گزارش فقط برای جلسۀ تکمیل‌شده صادر می‌شود. وضعیت فعلی: ' + (S_LABEL[s.status] || s.status)); e.http = 409; throw e; }
     let rep = await S.reports.findOne({ where: { session_id: id } });
     if (!rep) rep = await generate(req, id, s);
     const payload = rep.payload;
@@ -323,6 +432,7 @@ r.get('/sessions/:id/report.json', async (req, res, next) => {
     const id = V.int(req.params.id, { required: true });
     const s = await S.sessions.findOne({ where: { id } });
     if (!s) { const e = new Error('جلسه یافت نشد'); e.http = 404; throw e; }
+    if (s.status !== 'submitted') { const e = new Error('گزارش فقط برای جلسۀ تکمیل‌شده صادر می‌شود. وضعیت فعلی: ' + (S_LABEL[s.status] || s.status)); e.http = 409; throw e; }
     let rep = await S.reports.findOne({ where: { session_id: id } });
     if (!rep) rep = await generate(req, id, s);
     res.json({ ok: true, code: rep.code, sig: rep.sig, payload: rep.payload });

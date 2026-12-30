@@ -65,8 +65,8 @@
       stat('مراکز', c.centers, 'brand') + stat('کاربران', c.users, 'brand') + stat('جلسات آزمون', c.sessions, 'good') + stat('آیتم بانک', c.items, 'warn') +
       '</div>' +
       '<div class="grid g2" style="margin-top:16px">' +
-      '<div class="card"><h3>مصرف بسته مراکز</h3>' + UI.table(['name', 'مرکز', '', (r) => '<b>' + UI.esc(r.name) + '</b>'], []) +
-      '<div class="list">' + d.centers.map((x) => row2(x)).join('') + '</div></div>' +
+      '<div class="card"><h3>مصرف بسته مراکز</h3><div class="list">' +
+      (d.centers.length ? d.centers.map((x) => row2(x)).join('') : '<div class="empty">مرکزی ثبت نشده است.</div>') + '</div></div>' +
       '<div class="card"><h3>آخرین رویدادها</h3><div class="list">' + d.logs.map((l) => '<div class="row"><span class="tag info">' + UI.esc(l.action) + '</span><span class="grow">' + UI.esc(l.actor_name || '—') + '</span><small>' + UI.esc(String(l.at).slice(5, 16)) + '</small></div>').join('') + '</div></div>' +
       '</div>';
   };
@@ -103,40 +103,105 @@
   };
 
   async function editCenter(c, pk) {
-    const m = UI.modal('<h3>' + (c ? 'ویرایش مرکز' : 'مرکز جدید') + '</h3><div class="f two">' +
+    const tests = await UI.api('/api/super/tests').catch(() => ({ rows: [] }));
+    const forms = ((tests.rows || [])[0] || {}).forms || [];
+    const st = (c && c.settings) || {};
+    const num = (v, d) => (v == null || !Number.isFinite(Number(v)) ? d : Number(v));
+    const opt = (x) => '<option value="' + UI.esc(x.code) + '"' + (st.default_form === x.code ? ' selected' : '') + '>' + UI.esc(x.name) + '</option>';
+    const row = (key, title, note, ctl) => '<div class="setrow"><div class="txt"><b>' + title + '</b><small>' + note + '</small></div><span class="ctl">' + ctl + '</span></div>';
+    const toggle = (key, title, note, on) => row(key, title, note,
+      '<label class="sw"><span>' + (on ? 'روشن' : 'خاموش') + '</span><input type="checkbox" id="s_' + key + '"' + (on ? ' checked' : '') + '><i></i></label>');
+    const m = UI.modal('<h3>' + (c ? 'ویرایش مرکز ' + UI.esc(c.code) : 'مرکز جدید') + '</h3><div class="f two">' +
       '<div><label>نام مرکز</label><input id="m_name" value="' + UI.esc(c ? c.name : '') + '"></div>' +
       '<div><label>کد (اختیاری)</label><input id="m_code" value="' + UI.esc(c ? c.code : '') + '"></div>' +
       '<div><label>شهر</label><input id="m_city" value="' + UI.esc(c ? c.city : '') + '"></div>' +
       '<div><label>تلفن</label><input id="m_phone" value="' + UI.esc(c ? c.phone : '') + '"></div>' +
-      '<div><label>بسته</label><select id="m_pkg">' + pk.map((p) => '<option value="' + p.id + '"' + (c && c.package_id === p.id ? ' selected' : '') + '>' + UI.esc(p.name) + ' (' + UI.fa(p.max_assessments) + ' آزمون)</option>').join('') + '</select></div>' +
-      '<div><label>تمدید (روز)</label><input id="m_ext" type="number" value="365"></div>' +
+      '<div><label>بسته</label><select id="m_pkg">' + pk.map((x) => '<option value="' + x.id + '"' + (c && c.package_id === x.id ? ' selected' : '') + '>' + UI.esc(x.name) + ' (' + UI.fa(x.max_assessments) + ' آزمون، ' + UI.fa(x.max_clients) + ' مراجع، ' + UI.fa(x.max_staff) + ' پرسنل)</option>').join('') + '</select></div>' +
+      '<div><label>تمدید اشتراک (روز)</label><input id="m_ext" type="number" value="365"' + (c ? '' : ' disabled') + '></div>' +
       '<div><label>مسئول فنی</label><input id="m_contact" value="' + UI.esc(c ? c.contact_name : '') + '"></div>' +
-      '<div><label>آدرس</label><input id="m_addr" value="' + UI.esc(c ? c.address : '') + '"></div>' +
-      '</div><div class="check" style="margin-top:10px"><input type="checkbox" id="m_strict" ' + (c && c.settings && c.settings.strict_anti_cheat !== false ? 'checked' : '') + '><label for="m_strict">حالت سخت‌گیرانه ضدتقلب (پیش‌فرض روشن)</label></div>' +
+      '<div><label>آدرس</label><input id="m_addr" value="' + UI.esc(c ? c.address : '') + '"></div></div>' +
+      '<div class="sec">سیاست برگزاری آزمون این مرکز</div>' +
+      '<div class="card" style="padding:4px 16px 10px">' +
+      toggle('strict_anti_cheat', 'ناظر سخت‌گیرانه', 'ثبت تغییر تب، کپی، ابزار توسعه‌دهنده و پاسخ غیرطبیعی سریع؛ تخلف مکرر جلسه را باطل می‌کند.', st.strict_anti_cheat !== false) +
+      toggle('require_fullscreen', 'اجبار به تمام‌صفحه', 'آزمون فقط در حالت تمام‌صفحه باز می‌ماند؛ خروج ثبت می‌شود.', st.require_fullscreen !== false) +
+      toggle('show_report_to_client', 'تحویل گزارش کامل به مراجع', 'با خاموش بودن، مراجع فقط نتیجه پنج دامنه و کد اصالت را می‌بیند.', !!st.show_report_to_client) +
+      row('default_form', 'فرم پیش‌فرض صدور QR', 'پیش‌فرض منشی در صفحه صدور؛ پرسنل می‌تواند در همان جلسه عوضش کند.',
+        '<select id="s_form">' + (forms.length ? forms.map(opt).join('') : '<option value="adaptive">فرم تطبیقی هوشمند</option>') + '</select>') +
+      row('exam_minutes', 'مدت آزمون', 'مهلت کل جلسه؛ پس از آن پاسخ‌های ثبت‌شده نهایی می‌شود.',
+        '<span class="row" style="gap:6px"><input class="num-in" id="s_min" type="number" min="10" max="180" step="5" value="' + num(st.exam_minutes, 45) + '"><span class="mini">دقیقه</span></span>') +
+      row('min_item_ms', 'حداقل زمان هر پاسخ', 'پاسخ سریع‌تر از این، «عجله غیرطبیعی» علامت می‌خورد (۲۵۰ تا ۵۰۰۰).',
+        '<span class="row" style="gap:6px"><input class="num-in" id="s_ms" type="number" min="250" max="5000" step="50" value="' + num(st.min_item_ms, 900) + '"><span class="mini">میلی‌ثانیه</span></span>') +
+      row('note', 'یادداشت داخلی', 'مثلاً «اتاق ۲ – پروتکل تماس ندارد». در گزارش مراجع نمایش داده نمی‌شود.',
+        '<input style="width:230px" id="s_note" maxlength="160" value="' + UI.esc(st.note || '') + '">') +
+      '</div><p class="mini">این تنظیمات فقط همین مرکز را تغییر می‌دهد و باقی کلیدها دست‌نخورده می‌مانند. پرسنل سرپرستِ خودِ مرکز هم می‌تواند از پنل خودش همین‌ها را ویرایش کند.</p>' +
       '<div class="acts"><button class="btn" id="m_save">ذخیره</button><button class="btn ghost" id="m_cancel">انصراف</button></div>');
+
+    m.el.querySelectorAll('.sw input').forEach((el) => el.addEventListener('change', () => {
+      el.closest('.sw').querySelector('span').textContent = el.checked ? 'روشن' : 'خاموش';
+    }));
     m.el.querySelector('#m_cancel').onclick = m.close;
     m.el.querySelector('#m_save').onclick = async () => {
       const g = (i) => m.el.querySelector(i).value;
-      const body = { name: g('#m_name'), code: g('#m_code'), city: g('#m_city'), phone: g('#m_phone'), address: g('#m_addr'), contact_name: g('#m_contact'), package_id: Number(g('#m_pkg')), extend_days: c ? Number(g('#m_ext')) || 0 : undefined };
-      const settings = { strict_anti_cheat: m.el.querySelector('#m_strict').checked, require_fullscreen: true, default_form: 'adaptive', min_item_ms: 900, exam_minutes: 40, show_report_to_client: c && c.settings ? !!c.settings.show_report_to_client : false };
+      const gb = (i) => m.el.querySelector(i).checked;
+      const body = {
+        name: g('#m_name'), code: g('#m_code'), city: g('#m_city'), phone: g('#m_phone'),
+        address: g('#m_addr'), contact_name: g('#m_contact'), package_id: Number(g('#m_pkg')),
+        settings: {
+          strict_anti_cheat: gb('#s_strict_anti_cheat'), require_fullscreen: gb('#s_require_fullscreen'),
+          show_report_to_client: gb('#s_show_report_to_client'), default_form: g('#s_form'),
+          exam_minutes: Number(g('#s_min')), min_item_ms: Number(g('#s_ms')), note: g('#s_note'),
+        },
+      };
+      if (c) body.extend_days = Number(g('#m_ext')) || 0;
       try {
-        if (c) { await UI.api('/api/super/centers/' + c.id, { method: 'PATCH', body: Object.assign(body, { settings }) }); UI.toast('مرکز به‌روزرسانی شد', 'good'); }
-        else { await UI.api('/api/super/centers', { method: 'POST', body: Object.assign(body, { settings }) }); UI.toast('مرکز ساخته شد — حالا کاربر پرسنل بسازید', 'good'); }
+        if (c) { await UI.api('/api/super/centers/' + c.id, { method: 'PATCH', body }); UI.toast('مرکز به‌روزرسانی شد', 'good'); }
+        else { await UI.api('/api/super/centers', { method: 'POST', body }); UI.toast('مرکز ساخته شد — حالا کاربر پرسنل بسازید', 'good'); }
         m.close(); V.centers();
       } catch (e) { UI.bad(e); }
     };
+    if (!c) m.el.querySelector('#s_strict_anti_cheat').checked = true;
   }
+
   async function openCenter(id) {
-    const d = await UI.api('/api/super/centers/' + id);
-    const st = d.staff.length ? UI.table([['username', 'نام کاربری'], ['display_name', 'نام'], ['role', 'نقش'], ['last_login', 'آخرین ورود', '', (r) => r.last_login ? UI.esc(String(r.last_login).slice(0, 16)) : 'هرگز']], d.staff) : '<div class="empty">پرسنلی ندارد</div>';
-    const ss = (d.sessions || []).length ? UI.table([['id', 'ID', 'num'], ['client_id', 'مراجع', 'num'], ['form_code', 'فرم'], ['status', 'وضعیت', '', (r) => UI.statusTag(r.status)], ['created_at', 'صدور', '', (r) => UI.esc(String(r.created_at).slice(5, 16))]], d.sessions) : '<div class="empty">جلسه‌ای ندارد</div>';
-    const m = UI.modal('<h3>' + UI.esc(d.center.name) + ' <span class="tag purple">' + UI.esc(d.package ? d.package.name : '—') + '</span></h3>' +
-      '<div class="grid g4">' + stat('اعتبار مصرف‌شده', d.credits.used, 'brand') + stat('باقی‌مانده', d.credits.remaining, 'good') + stat('مراجعان', d.clients.used, 'warn') + stat('کاربران پرسنل', d.staff.length, 'brand') + '</div>' +
-      '<div class="card" style="margin-top:14px"><h4>پرسنل</h4>' + st + '</div>' +
-      '<div class="card"><h4>آخرین جلسات</h4>' + ss + '</div>' +
-      (d.expired ? '<div class="ghint" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">⚠ اشتراک این مرکز منقضی شده است؛ صدور آزمون مسدود می‌شود.</div>' : '') +
-      '<div class="acts"><button class="btn ghost" id="m_x">بستن</button></div>', { sticky: true });
+    const [d, pk] = await Promise.all([UI.api('/api/super/centers/' + id), UI.api('/api/super/packages')]);
+    const c = d.center, st = c.settings || {};
+    const ROLE = { super_admin: ['bad', 'مدیر سامانه'], center_admin: ['purple', 'مدیر مرکز'], staff: ['info', 'منشی/پرسنل'] };
+    const staffT = (d.staff || []).length ? UI.table([
+      ['username', 'نام کاربری', '', (r) => '<b class="mono">' + UI.esc(r.username) + '</b>'],
+      ['display_name', 'نام'],
+      ['role', 'نقش', '', (r) => '<span class="tag ' + (ROLE[r.role] || ['', r.role])[0] + '">' + (ROLE[r.role] || ['', r.role])[1] + '</span>'],
+      ['status', 'وضعیت', '', (r) => '<span class="tag ' + (r.status === 'active' ? 'ok' : 'bad') + '">' + (r.status === 'active' ? 'فعال' : 'غیرفعال') + '</span>'],
+      ['last_login', 'آخرین ورود', '', (r) => (r.last_login ? UI.jalali(String(r.last_login).slice(0, 10)) + ' <span class="mini">' + UI.esc(String(r.last_login).slice(11, 16)) + '</span>' : '<span class="mini">هرگز</span>')],
+    ], d.staff, 'پرسنلی ندارد') : '<div class="empty">پرسنلی ندارد.</div>';
+    const sessT = (d.sessions || []).length ? UI.table([
+      ['id', 'ID', 'num'], ['client_name', 'مراجع', '', (r) => UI.esc(r.client_name || ('#' + r.client_id))],
+      ['form_code', 'فرم'], ['status', 'وضعیت', '', (r) => UI.statusTag(r.status)],
+      ['items', 'سوالات', 'num', (r) => UI.fa(r.items || (r.asked || []).length || 0)],
+      ['created_at', 'صدور', '', (r) => UI.jalali(String(r.created_at).slice(0, 10)) + ' <span class="mini">' + UI.esc(String(r.created_at).slice(11, 16)) + '</span>'],
+    ], d.sessions, 'جلسه‌ای ندارد') : '<div class="empty">جلسه‌ای ندارد.</div>';
+    const chip = (on, label) => '<span class="tag ' + (on ? 'ok' : 'muted') + '">' + (on ? '✓ ' : '✗ ') + label + '</span>';
+    const m = UI.modal('<h3>' + UI.esc(c.name) + ' <span class="tag purple">' + UI.esc(d.package ? d.package.name : '—') + '</span>' +
+      (d.center.status !== 'active' ? ' <span class="tag bad">' + UI.esc(d.center.status) + '</span>' : '') + '</h3>' +
+      '<div class="grid g4">' + stat('اعتبار مصرف‌شده', d.credits.used, 'brand') + stat('باقی‌مانده', d.credits.remaining, 'good') +
+      stat('مراجعان', d.clients.used, 'warn') + stat('پرسنل', (d.staff || []).length, 'brand') + '</div>' +
+      '<div class="card" style="margin-top:14px"><h4>تنظیمات اجرا</h4><div class="row" style="gap:6px;flex-wrap:wrap">' +
+      chip(st.strict_anti_cheat !== false, 'ناظر سخت‌گیرانه') + chip(st.require_fullscreen !== false, 'اجبار تمام‌صفحه') +
+      chip(!!st.show_report_to_client, 'تحویل گزارش به مراجع') +
+      '<span class="pill">فرم پیش‌فرض: <b>' + UI.esc(st.default_form || 'adaptive') + '</b></span>' +
+      '<span class="pill">مدت: <b>' + UI.fa(st.exam_minutes || 45) + '</b> دقیقه</span>' +
+      '<span class="pill">حداقل زمان پاسخ: <b>' + UI.fa(st.min_item_ms || 900) + '</b> ms</span></div>' +
+      (st.note ? '<p class="mini">یادداشت: ' + UI.esc(st.note) + '</p>' : '') +
+      '<div class="kv"><span>کد مرکز</span><b class="mono">' + UI.esc(c.code) + '</b><span>شهر</span><b>' + UI.esc(c.city || '—') + '</b>' +
+      '<span>تلفن</span><b class="mono">' + UI.esc(c.phone || '—') + '</b><span>مسئول فنی</span><b>' + UI.esc(c.contact_name || '—') + '</b>' +
+      '<span>انقضای اشتراک</span><b>' + UI.jalali(c.expires_at) + '</b><span>اعتبار کل بسته</span><b>' + UI.fa(d.credits.total) + '</b></div></div>' +
+      '<div class="card"><h4>پرسنل</h4>' + staffT + '</div>' +
+      '<div class="card"><h4>آخرین جلسات</h4>' + sessT + '</div>' +
+      (d.expired ? '<div class="ghint" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">⚠ اشتراک این مرکز منقضی شده است؛ صدور آزمون مسدود می‌شود. با «تمدید (روز)» در ویرایش، تمدید کنید.</div>' : '') +
+      '<div class="acts"><button class="btn" id="m_edit">ویرایش مرکز و تنظیمات</button>' +
+      '<a class="btn ghost" target="_blank" href="/center/?center_id=' + c.id + '#settings">پنل همین مرکز</a>' +
+      '<button class="btn ghost" id="m_x">بستن</button></div>', { sticky: true });
     m.el.querySelector('#m_x').onclick = m.close;
+    m.el.querySelector('#m_edit').onclick = () => { m.close(); editCenter(c, pk.rows); };
   }
 
   // ---------- بسته‌ها ----------
@@ -182,19 +247,20 @@
   let _txId = null;
 
   // ---------- کاربران ----------
+  const ROLE = { super_admin: ['bad', 'مدیر سامانه'], center_admin: ['purple', 'مدیر مرکز'], staff: ['info', 'منشی/پرسنل'] };
   V.users = async function () {
     const [us, cs] = await Promise.all([UI.api('/api/super/users'), UI.api('/api/super/centers')]);
     _txId = 1;
     $('#main').innerHTML = head('کاربران پرسنل', 'طبق سیاست این نسخه، فقط مدیر سامانه کاربر می‌سازد', '<button class="btn" id="nu">+ کاربر جدید</button>') +
-      UI.table(['username', 'نام کاربری'], ['display_name', 'نام'], ['role', 'نقش', '', (r) => '<span class="tag ' + (r.role === 'super_admin' ? 'bad' : r.role === 'center_admin' ? 'purple' : 'info') + '">' + ({ super_admin: 'مدیر سامانه', center_admin: 'مدیر مرکز', staff: 'منشی/پرسنل' }[r.role]) + '</span>'],
-        ['center_name', 'مرکز'], ['last_login', 'آخرین ورود', '', (r) => (r.last_login ? UI.esc(String(r.last_login).slice(0, 16)) : '—')],
+      UI.table([['username', 'نام کاربری', '', (r) => '<b class="mono">' + UI.esc(r.username) + '</b>'], ['display_name', 'نام'],
+        ['role', 'نقش', '', (r) => '<span class="tag ' + ROLE[r.role][0] + '">' + ROLE[r.role][1] + '</span>'],
+        ['center_name', 'مرکز'], ['last_login', 'آخرین ورود', '', (r) => (r.last_login ? UI.jalali(String(r.last_login).slice(0, 10)) + ' <span class="mini">' + UI.esc(String(r.last_login).slice(11, 16)) + '</span>' : '<span class="mini">هرگز</span>')],
         ['status', 'وضعیت', '', (r) => '<span class="tag ' + (r.status === 'active' ? 'ok' : 'bad') + '">' + (r.status === 'active' ? 'فعال' : 'غیرفعال') + '</span>'],
-        ['id', 'عملیات', '', () => '']) +
-      '<p class="mini">برای بازنشانی رمز یا تغییر وضعیت، روی ردیف کلیک کنید.</p>';
-    const tbody = $('#main').querySelector('tbody');
-    tbody.querySelectorAll('tr').forEach((tr, i) => {
-      tr.style.cursor = 'pointer';
-      tr.onclick = () => editUser(us.rows[i], cs.rows);
+        ['id', 'عملیات', '', (r) => '<button class="btn sm ghost" data-u="' + r.id + '">ویرایش</button>']],
+        us.rows, 'کاربری ثبت نشده است.') +
+      '<p class="mini">برای بازنشانی رمز یا تغییر وضعیت، روی «ویرایش» ردیف مربوطه کلیک کنید.</p>';
+    $('#main').querySelectorAll('[data-u]').forEach((b) => {
+      b.onclick = () => editUser(us.rows.find((x) => String(x.id) === b.dataset.u), cs.rows);
     });
     $('#nu').onclick = () => editUser(null, cs.rows);
   };
@@ -202,7 +268,7 @@
     const m = UI.modal('<h3>' + (u ? 'ویرایش کاربر' : 'کاربر جدید') + '</h3><div class="f two">' +
       '<div><label>نام کاربری</label><input id="u_u" value="' + UI.esc(u ? u.username : '') + '" ' + (u ? 'disabled' : '') + '></div>' +
       '<div><label>نام نمایشی</label><input id="u_n" value="' + UI.esc(u ? u.display_name : '') + '"></div>' +
-      '<div><label>نقش</label><select id="u_r">' + ['staff', 'center_admin', 'super_admin'].map((r) => '<option value="' + r + '"' + (u && u.role === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></div>' +
+      '<div><label>نقش</label><select id="u_r">' + ['staff', 'center_admin', 'super_admin'].map((r) => '<option value="' + r + '"' + (u && u.role === r ? ' selected' : '') + '>' + ROLE[r][1] + '</option>').join('') + '</select></div>' +
       '<div><label>مرکز</label><select id="u_c"><option value="">— (مدیر سامانه)</option>' + centers.map((c) => '<option value="' + c.id + '"' + (u && u.center_id === c.id ? ' selected' : '') + '>' + UI.esc(c.name) + '</option>').join('') + '</select></div>' +
       '<div><label>' + (u ? 'رمز جدید (اختیاری)' : 'رمز عبور') + '</label><input id="u_p" type="text" placeholder="حداقل ۱۲ کاراکتر"></div>' +
       '<div><label>موبایل</label><input id="u_ph" value="' + UI.esc(u ? u.phone : '') + '"></div></div>' +
@@ -295,7 +361,13 @@
         if (text.trim().startsWith('[')) body = { mode, items: JSON.parse(text) };
         else body = { mode, csv: text };
         const r = await UI.api('/api/super/tests/' + testId + '/items/import', { method: 'POST', body });
-        m.close(); UI.toast('افزوده شد: ' + UI.fa(r.added) + '، به‌روزرسانی: ' + UI.fa(r.skipped) + '، کل: ' + UI.fa(r.total), 'good', 6000);
+        m.close();
+        const msg = 'افزوده شد: ' + UI.fa(r.added) + '، به‌روزرسانی: ' + UI.fa(r.skipped) + '، نامعتبر: ' + UI.fa(r.invalid || 0) + '، کل بانک: ' + UI.fa(r.total);
+        UI.toast(msg, r.invalid ? 'warn' : 'good', 9000);
+        if (r.errors && r.errors.length) {
+          UI.modal('<h3>ردیف‌های نامعتبر</h3><p class="mini">این ردیف‌ها وارد بانک نشدند. فایل را اصلاح و دوباره بارگذاری کنید.</p>' +
+            UI.table([['row', 'ردیف', 'num'], ['code', 'کد'], ['reason', 'دلیل']], r.errors, '—') + '<div class="acts"><button class="btn" onclick="this.closest(\'.mask\').remove()">فهمیدم</button></div>');
+        }
         V.bank();
       } catch (e) { UI.bad(e); }
     };
@@ -331,26 +403,38 @@
   V.logs = async function () {
     const d = await UI.api('/api/super/logs');
     $('#main').innerHTML = head('گزارش رویدادهای مدیریتی', 'هر تغییر داده برای ممیزی ثبت می‌شود') +
-      UI.table(['at', 'زمان', '', (r) => UI.esc(String(r.at).slice(0, 16))], ['actor_name', 'کاربر'], ['actor_role', 'نقش'], ['action', 'کنش', '', (r) => '<span class="tag info">' + UI.esc(r.action) + '</span>'],
-        ['entity', 'موجودیت'], ['entity_id', 'شناسه'], ['meta', 'جزئیات', '', (r) => '<code>' + UI.esc(JSON.stringify(r.meta || {}).slice(0, 90)) + '</code>'], );
+      UI.table([['at', 'زمان', '', (r) => UI.jalali(String(r.at).slice(0, 10)) + ' <span class="mini">' + UI.esc(String(r.at).slice(11, 16)) + '</span>'],
+        ['actor_name', 'کاربر', '', (r) => UI.esc(r.actor_name || '—') + ' <span class="tag">' + UI.esc(({ super_admin: 'مدیر سامانه', center_admin: 'مدیر مرکز', staff: 'پرسنل' }[r.actor_role]) || r.actor_role || '—') + '</span>'],
+        ['action', 'کنش', '', (r) => '<span class="tag info">' + UI.esc(r.action) + '</span>'],
+        ['entity', 'موجودیت', '', (r) => UI.esc(r.entity || '—') + (r.entity_id ? ' <span class="mini mono">#' + UI.esc(r.entity_id) + '</span>' : '')],
+        ['meta', 'جزئیات', '', (r) => '<code style="font-size:.72rem">' + UI.esc(JSON.stringify(r.meta == null ? {} : r.meta).slice(0, 110)) + '</code>']],
+        d.rows, 'رویدادی ثبت نشده است.');
   };
 
   // ---------- عیب‌یابی ----------
   V.system = async function () {
     const d = await UI.api('/api/super/system/diagnose');
     const q = await UI.api('/api/super/items/quality').catch(() => null);
-    $('#main').innerHTML = head('عیب‌یابی سیستم', 'وضعیت اجرا، دیتابیس، محتوا و امنیت') +
+    const s = d.summary || { ok: 0, warn: 0, errors: 0 };
+    const LV = { err: ['bad', 'خطا'], warn: ['warn', 'هشدار'], ok: ['ok', 'سالم'] };
+    const rowsOf = (arr) => arr.map((x) => '<tr><td><span class="tag ' + LV[x.level][0] + '">' + LV[x.level][1] + '</span></td><td><b>' + UI.esc(x.name) + '</b></td><td>' + UI.esc(x.value) + '</td></tr>').join('');
+    const bad = (d.checks || []).filter((x) => x.level === 'err');
+    const wrn = (d.checks || []).filter((x) => x.level === 'warn');
+    const okc = (d.checks || []).filter((x) => x.level === 'ok');
+    $('#main').innerHTML = head('عیب‌یابی سیستم', 'وضعیت اجرا، دیتابیس، محتوا، امنیت و بانک سوال',
+      '<div class="btnrow"><span class="pill">خطا: <b>' + UI.fa(bad.length) + '</b></span><span class="pill">هشدار: <b>' + UI.fa(wrn.length) + '</b></span><span class="pill">سالم: <b>' + UI.fa(okc.length) + '</b></span></div>') +
+      (bad.length ? '<div class="card" style="border-color:#fecaca;background:#fef2f2"><b>' + UI.fa(bad.length) + ' ایراد بحرانی</b> — پیش از استفاده عملی برطرفشان کنید.</div>' : '') +
+      (bad.length || wrn.length ? '<div class="card"><h3>نیازمند توجه</h3><div class="tw"><table class="t"><thead><tr><th>سطح</th><th>مورد</th><th>وضعیت</th></tr></thead><tbody>' + rowsOf(bad.concat(wrn)) + '</tbody></table></div></div>' : '') +
       '<div class="grid g2">' +
-      '<div class="card"><h3>اجرا</h3><div class="kv"><span>Node.js</span><b>' + UI.esc(d.runtime.node) + '</b><span>OS</span><b>' + UI.esc(d.runtime.platform + ' / ' + d.runtime.arch) + '</b><span>حافظه درگیر</span><b>' + UI.fa(d.runtime.memory_mb) + ' MB</b><span>مدت کار</span><b>' + UI.fa(d.runtime.uptime_sec) + ' ثانیه</b><span>ساعت سرور (UTC)</span><b>' + UI.esc(d.clock.server_utc) + '</b><span>درایر</span><b>' + UI.esc(d.app.driver) + '</b></div></div>' +
-      '<div class="card"><h3>دیتابیس</h3><div class="kv"><span>اتصال</span><b>' + (d.database.reachable ? '✓ برقرار' : '✗ ' + UI.esc(d.database.error || '')) + '</b><span>نسخه</span><b>' + UI.esc(d.database.version || '—') + '</b><span>میزبان</span><b>' + UI.esc(String(d.database.host)) + '</b><span>نام</span><b>' + UI.esc(String(d.database.name)) + '</b><span>پیشوند</span><b>' + UI.esc(String(d.database.prefix)) + '</b><span>پوشه data</span><b>' + (d.filesystem.writable ? '✓ قابل نوشتن' : '✗ فقط‌خواندنی') + '</b></div></div>' +
-      '<div class="card"><h3>محتوا</h3><div class="kv"><span>آزمون‌ها</span><b>' + UI.fa(d.content.tests) + '</b><span>فرم‌ها</span><b>' + UI.fa(d.content.forms) + '</b><span>آیتم‌ها</span><b>' + UI.fa(d.content.items) + '</b><span>کنترل کیفیت بانک</span><b>' + (q ? UI.fa(q.count) + ' هشدار نگارشی' : '—') + '</b></div></div>' +
-      '<div class="card"><h3>امنیت</h3><div class="kv"><span>طول JWT secret</span><b>' + UI.fa(d.security.jwt_secret_len) + '</b><span>سکوت ضعیف</span><b>' + (d.security.weak_secret ? '⚠ کوتاه است' : '✓ مناسب') + '</b><span>کوکی امن</span><b>' + (d.security.secure_cookies ? '✓ Secure' : '— (فقط در HTTPS تنظیم شود)') + '</b><span>کد ملی</span><b>هش‌شده ذخیره می‌شود</b><span>IP/UserAgent</span><b>هش‌شده</b></div>' +
-      '<div class="btnrow" style="margin-top:10px"><button class="btn ghost sm" onclick="window.print()">چاپ این صفحه</button></div></div></div>' +
-      (q && q.count ? '<div class="card"><h3>هشدارهای نگارشی بانک (برای بازبینی متخصص)</h3>' + UI.table(['code', 'کد'], ['rule', 'قاعده'], ['text', 'متن']) + '</div>' : '');
-    if (q && q.count) {
-      const tb = $('#main').querySelector('tbody');
-      tb.innerHTML = q.issues.slice(0, 40).map((x) => '<tr><td>' + UI.esc(x.code) + '</td><td><span class="tag warn">' + UI.esc(x.rule) + '</span></td><td>' + UI.esc(x.text) + '</td></tr>').join('');
-    }
+      '<div class="card"><h3>اجرا</h3><div class="kv"><span>Node.js</span><b>' + UI.esc(d.runtime.node) + '</b><span>OS</span><b>' + UI.esc(d.runtime.platform + ' / ' + d.runtime.arch) + '</b><span>حافظه درگیر</span><b>' + UI.fa(d.runtime.memory_mb) + ' MB</b><span>مدت کار</span><b>' + UI.fa(d.runtime.uptime_sec) + ' ثانیه</b><span>ساعت سرور (UTC)</span><b>' + UI.esc(d.clock.server_utc) + '</b><span>درایر</span><b>' + UI.esc(d.app.driver) + '</b><span>آدرس پایه</span><b class="mono">' + UI.esc(d.app.base_url) + '</b></div></div>' +
+      '<div class="card"><h3>دیتابیس</h3><div class="kv"><span>اتصال</span><b>' + (d.database.reachable ? '✓ برقرار' : '✗ ' + UI.esc(d.database.error || '')) + '</b><span>نسخه</span><b>' + UI.esc(d.database.version || '—') + '</b><span>میزبان</span><b>' + UI.esc(String(d.database.host)) + '</b><span>نام</span><b>' + UI.esc(String(d.database.name)) + '</b><span>پیشوند</span><b>' + UI.esc(String(d.database.prefix)) + '</b><span>پوشه data</span><b>' + (d.filesystem.writable ? '✓ قابل نوشتن' : '✗ فقط‌خواندنی') + '</b><span>فضای آزاد</span><b>' + (d.filesystem.free_mb != null ? UI.fa(d.filesystem.free_mb) + ' MB' : '—') + '</b></div></div>' +
+      '<div class="card"><h3>محتوا</h3><div class="kv"><span>آزمون‌ها</span><b>' + UI.fa(d.content.tests) + '</b><span>فرم‌ها</span><b>' + UI.fa(d.content.forms) + '</b><span>آیتم‌ها</span><b>' + UI.fa(d.content.items) + '</b><span>بسته‌ها</span><b>' + UI.fa(d.content.packages) + '</b><span>پرسنل</span><b>' + UI.fa(d.content.users) + '</b><span>جلسات</span><b>' + UI.fa(d.content.sessions) + '</b><span>کنترل کیفیت بانک</span><b>' + (q ? UI.fa(q.count) + ' هشدار نگارشی از ' + UI.fa(q.total) + ' آیتم' : '—') + '</b></div></div>' +
+      '<div class="card"><h3>امنیت</h3><div class="kv"><span>طول JWT secret</span><b>' + UI.fa(d.security.jwt_secret_len) + '</b><span>secret ضعیف</span><b>' + (d.security.weak_secret ? '⚠ کوتاه است' : '✓ مناسب') + '</b><span>کوکی امن</span><b>' + (d.security.secure_cookies ? '✓ Secure' : '— (فقط در HTTPS تنظیم شود)') + '</b><span>کد ملی</span><b>هش‌شده (۴ رقم آخر نمایش داده می‌شود)</b><span>IP/UserAgent</span><b>هش‌شده در لاگ</b></div>' +
+      '<div class="btnrow" style="margin-top:10px"><button class="btn ghost sm" onclick="window.print()">چاپ این صفحه</button></div></div>' +
+      '</div>' +
+      '<div class="card"><h3>همه بررسی‌ها (' + UI.fa((d.checks || []).length) + ')</h3><div class="tw"><table class="t small"><thead><tr><th>سطح</th><th>مورد</th><th>وضعیت</th></tr></thead><tbody>' + rowsOf(okc) + '</tbody></table></div></div>' +
+      (q && q.count ? '<div class="card"><h3>هشدارهای نگارشی بانک (برای بازبینی متخصص)</h3>' +
+        UI.table([['code', 'کد', '', (r) => '<b class="mono">' + UI.esc(r.code) + '</b>'], ['rule', 'قاعده', '', (r) => '<span class="tag warn">' + UI.esc(r.rule) + '</span>'], ['text', 'متن', '', (r) => UI.esc(r.text)]], q.issues.slice(0, 40), 'موردی نیست') + '</div>' : '');
   };
 
   boot();

@@ -11,6 +11,7 @@ process.env.RAZI_ENV = 'dev';
 process.env.RAZI_DRIVER = process.env.RAZI_DRIVER || 'file';
 const PORT = process.env.RAZI_DOMCHECK_PORT || '3941';
 process.env.RAZI_PORT = PORT;
+require('./helpers/isolate')('razi-domcheck');
 const cfg = require('../server/config');
 for (const p of [path.join(cfg.get().dataDir, 'db'), path.join(cfg.get().configFile)]) {
   try { fs.statSync(p).isDirectory() ? fs.rmSync(p, { recursive: true }) : fs.unlinkSync(p); } catch (e) {}
@@ -114,7 +115,7 @@ async function hash(dom, h, sel) {
 }
 
 (async () => {
-  require('../server');
+  await require('../server').boot({ quiet: true });
   await sleep(900);
 
   // ---------- نصب + حساب‌ها ----------
@@ -207,12 +208,58 @@ async function hash(dom, h, sel) {
   ok('پنل مرکز باز شد', !q(cn, '#app').hasAttribute('hidden'));
   ok('نام مرکز در سایدبار', /مرکز/.test(txt(cn, '#cname')), txt(cn, '#cname'));
   ok('اعتبار در سایدبار', /اعتبار/.test(txt(cn, '#credits')), txt(cn, '#credits'));
-  ok('منوی ۶ بخش + خروج', qa(cn, '#nav a').length === 7);
+  ok('منوی ۷ بخش + خروج', qa(cn, '#nav a').length === 8, qa(cn, '#nav a').length + ' آیتم');
   ok('کارت‌های آماری', qa(cn, '.stat').length >= 4);
-    for (const [h, sel, name] of [['#clients', 'table.t tbody tr', 'جدول مراجعان'], ['#sessions', 'table.t tbody tr, .empty', 'جدول جلسات'], ['#reports', 'table.t tbody tr, .empty', 'گزارش‌ها'], ['#help', 'ol li', 'راهنما'], ['#live', '.card', 'مانیتورینگ']]) {
+    for (const [h, sel, name] of [['#clients', 'table.t tbody tr', 'جدول مراجعان'], ['#sessions', 'table.t tbody tr, .empty', 'جدول جلسات'], ['#reports', 'table.t tbody tr, .empty', 'گزارش‌ها'], ['#help', 'ol li', 'راهنما'], ['#live', '.card', 'مانیتورینگ'], ['#settings', '.setrow', 'تنظیمات و پرسنل']]) {
     await hash(cn, h, sel);
     ok('تب ' + name, qa(cn, sel).length > 0, qa(cn, sel).length + '');
   }
+// ---------- ۴-ب) تنظیمات و پرسنل (حساب سرپرست مرکز) ----------
+  const centers0 = await api(adminJar, '/api/super/centers');
+  const demoCenter = (centers0.rows || [{}])[0].id;
+  const CA_PASS = 'Razi@Cadmin#2026';
+  const caCreate = await api(adminJar, '/api/super/users', { method: 'POST', body: { username: 'cadmin', role: 'center_admin', center_id: demoCenter, password: CA_PASS, display_name: 'سرپرست نمونه' } });
+  ok('ساخت حساب سرپرست مرکز برای بررسی', caCreate.ok, JSON.stringify(caCreate).slice(0, 120));
+  const caJar = makeJar();
+  await api(caJar, '/api/auth/login', { method: 'POST', body: { username: 'cadmin', password: CA_PASS } });
+  const cpx = await loadPage('/center/', caJar, '/center');
+  await waitFor(cpx, '#app:not([hidden]) .stat'); await sleep(800);
+  await hash(cpx, '#settings', '#sv');
+  ok('حساب سرپرست: فرم تنظیمات قابل ویرایش است', !!q(cpx, '#sv'));
+  ok('تنظیمات: ردیف‌های سوئیچ و ورودی', qa(cpx, '.setrow').length >= 6, qa(cpx, '.setrow').length + ' ردیف');
+  ok('تنظیمات: فرم‌های مجاز بسته', qa(cpx, '[data-k=default_form] option').length > 0, qa(cpx, '[data-k=default_form] option').length + '');
+  ok('تنظیمات: سنجه‌های سهمیه', qa(cpx, '.meter').length >= 3, qa(cpx, '.meter').length + '');
+  const tg = q(cpx, '.sw input');
+  const was = tg.checked;
+  tg.checked = !was; tg.dispatchEvent(new cpx.window.Event('change', { bubbles: true }));
+  click(cpx, q(cpx, '#sv')); await sleep(1100);
+  ok('ذخیره تنظیمات از رابط کاربری', /ذخیره شد/.test(txt(cpx, '#svd')), txt(cpx, '#svd'));
+  const stAfter = await api(caJar, '/api/center/settings');
+  ok('مقدار سوئیچ واقعاً ذخیره شد', !!stAfter.settings && stAfter.settings.require_fullscreen === !was, JSON.stringify(stAfter.settings || {}).slice(0, 140));
+  await api(caJar, '/api/center/settings', { method: 'PATCH', body: { settings: { require_fullscreen: was } } });
+
+  const rows0 = qa(cpx, '#staffbox table.t tbody tr').length;
+  click(cpx, q(cpx, '#addst')); await sleep(500);
+  const pf = qa(cpx, '.mask [data-i]');
+  ok('فرم افزودن پرسنل باز شد', pf.length >= 3, pf.length + ' فیلد');
+  if (pf.length >= 3) {
+    pf[0].value = 'منشی دوم'; pf[1].value = 'clerk.two';
+    click(cpx, q(cpx, '.mask [data-y]')); await sleep(1500);
+    const rows1 = qa(cpx, '#staffbox table.t tbody tr').length;
+    ok('پرسنل به جدول اضافه شد', rows1 === rows0 + 1, rows0 + ' → ' + rows1);
+    ok('رمز ساخته‌شده در مودال نمایش داده شد', /[A-Za-z].{11,}/.test(txt(cpx, '.mask .kv')), txt(cpx, '.mask .kv').slice(0, 90));
+    const clx = q(cpx, '.mask #cl'); if (clx) click(cpx, clx);
+  }
+  const rowTwo = qa(cpx, '#staffbox table.t tbody tr').find((tr) => /clerk\.two/.test(tr.textContent));
+  const offb = rowTwo ? rowTwo.querySelector('[data-off]') : null;
+  ok('ردیف پرسنل تازه در جدول هست', !!rowTwo, rowTwo ? rowTwo.textContent.slice(0, 50) : '—');
+  if (offb) {
+    click(cpx, offb); await sleep(500);
+    const yes = q(cpx, '.mask [data-y]'); if (yes) click(cpx, yes);
+    await sleep(1300);
+    ok('غیرفعال‌سازی پرسنل از رابط', !!q(cpx, '#staffbox [data-on]'), txt(cpx, '#staffbox').slice(0, 70));
+  }
+
   // صدور QR از رابط کاربری (و خواندن PIN از مودال)
   let examToken = null, uiPin = null, uiName = ['سارا', 'کاظمی'];
   await hash(cn, '#clients', '#main [data-iss]');

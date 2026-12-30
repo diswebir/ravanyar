@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/data.test.js — داده پایه سامانه (server/data): بانک، فرم‌ها، بسته‌ها، هنجارها و متن تفسیر.
+ * پوشش: یکپارچگی کدها/پارامترها، جفت‌های ناهمخوانی، آیتم‌های کنترل و کیفیت نوشتاری تحلیل.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const DATA = require('../server/data');
@@ -201,6 +205,44 @@ test('defs: تفسیرها برای همه دامنه‌ها/خرده‌مقیا
   const interpFacets = Object.keys(I.facets);
   for (const k of facetKeys) assert.ok(interpFacets.indexOf(k) >= 0, 'تفسیر خرده‌مقیاس ' + k + ' نیست');
   assert.ok(Array.isArray(I.combos) || Object.keys(I.combos).length > 0, 'ترکیب‌ها');
+});
+
+// کیفیت متن، بخشی از «تحلیل حرفه‌ای» است: متن کوتاه = گزارش ناقص.
+const ACRONYMS = /\b(ADHD|CBT|DBT|OCPD|PSQI|BAI|BDI|NEO)\b/g;
+test('interpret: متن هر پنج باند، کامل، فارسی و به اندازه کافی بلند است', () => {
+  const I = DATA.interpretation();
+  const MIN = { summary: 55, relationships: 58, work: 58, clinical: 58 };
+  for (const d of DOMAINS) {
+    assert.ok(String(I.domains[d].definition).length >= 60, 'تعریف دامنه ' + d + ' کوتاه است');
+    for (const b of ['VL', 'L', 'AV', 'H', 'VH']) {
+      const v = I.domains[d].bands[b];
+      assert.ok(String(v.headline).length >= 8, d + '/' + b + ' headline');
+      for (const k of Object.keys(MIN)) {
+        const t = String(v[k] || '');
+        assert.ok(t.length >= MIN[k], d + '/' + b + '.' + k + ' = ' + t.length + ' (حداقل ' + MIN[k] + ')');
+        assert.ok(!/[A-Za-z]{2,}/.test(t.replace(ACRONYMS, '')), d + '/' + b + '.' + k + ' واژۀ لاتین دارد');
+      }
+      for (const k of ['tips', 'strengths', 'watch']) {
+        assert.ok(Array.isArray(v[k]) && v[k].length >= 2, d + '/' + b + '.' + k + ' باید حداقل دو مورد باشد');
+        assert.ok(v[k].every((x) => /[\u0600-\u06FF]/.test(String(x))), d + '/' + b + '.' + k + ' آیتم غیرفارسی دارد');
+      }
+    }
+  }
+});
+
+test('interpret: هر خرده‌مقیاس متن بالا و پایین کامل دارد', () => {
+  const I = DATA.interpretation();
+  for (const d of DOMAINS) {
+    for (let i = 1; i <= 6; i++) {
+      const k = d + i;
+      const f = I.facets[k] || {};
+      assert.ok(String(f.name || '').length >= 3, 'نام فست ' + k);
+      assert.ok(String(f.high || '').length >= 55, 'متن بالای فست ' + k + ' کوتاه است: ' + String(f.high || '').length);
+      assert.ok(String(f.low || '').length >= 55, 'متن پایین فست ' + k + ' کوتاه است: ' + String(f.low || '').length);
+      assert.ok(!/[A-Za-z]/.test(String(f.high) + String(f.low)), 'واژۀ لاتین در فست ' + k);
+      assert.ok(!f.high.split('. ')[0].slice(0, 14) || !f.high.slice(f.high.split('. ')[0].length + 2).includes(f.high.split('. ')[0].slice(0, 14)), 'تکرار جمله در ' + k + '.high');
+    }
+  }
 });
 
 test('defs: زیرعنوان و عنوان آزمون فارسی و با ارقام فارسی است', () => {

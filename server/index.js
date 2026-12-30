@@ -14,7 +14,11 @@ const { store } = require('./store');
 const M = require('./middleware/errors');
 const logger = require('./lib/logger');
 
-async function boot() {
+/**
+ * boot(opts) → { app, server, port }
+ * opts: { port, host, quiet } — quiet برای تست و اسکریپت‌های بررسی
+ */
+async function boot(opts = {}) {
   const c = cfg.get();
   const app = express();
   app.disable('x-powered-by');
@@ -68,19 +72,25 @@ async function boot() {
   app.use(M.notFound);
   app.use(M.handler);
 
-  const port = Number(process.env.PORT || c.port || 3000);
-  const server = app.listen(port, '0.0.0.0', () => {
-    logger.info('server up', { port, driver: db.driver(), installed: cfg.get().installed, env: c.env });
-    const base = baseNote(c, port);
-    /* eslint-disable no-console */
-    console.log('\n  ┌──────────────────────────────────────────────────────────');
-    console.log('  │  سامانه رازی روشن است  |  درایر داده: ' + db.driver());
-    console.log('  │  http://localhost:' + port + (base ? '   ← ' + base : ''));
-    console.log('  │  نصب: /install   پنل: /super   مرکز: /center   آزمون: /e/<token>');
-    console.log('  └──────────────────────────────────────────────────────────\n');
+  const port = opts.port != null ? opts.port : Number(process.env.PORT || c.port || 3000);
+  const host = opts.host || '0.0.0.0';
+  const server = await new Promise((resolve, reject) => {
+    const sv = app.listen(port, host, () => {
+      logger.info('server up', { port: sv.address().port, driver: db.driver(), installed: cfg.get().installed, env: c.env });
+      if (!opts.quiet) {
+        const base = baseNote(c, sv.address().port);
+        /* eslint-disable no-console */
+        console.log('\n  ┌──────────────────────────────────────────────────────────');
+        console.log('  │  سامانه رازی روشن است  |  درایر داده: ' + db.driver());
+        console.log('  │  http://localhost:' + sv.address().port + (base ? '   ← ' + base : ''));
+        console.log('  │  نصب: /install   پنل: /super   مرکز: /center   آزمون: /e/<token>');
+        console.log('  └──────────────────────────────────────────────────────────\n');
+      }
+      resolve(sv);
+    });
+    sv.on('error', (e) => { logger.error('listen error', { msg: e.message }); reject(e); });
   });
-  server.on('error', (e) => { logger.error('listen error', { msg: e.message }); if (e.code === 'EADDRINUSE') console.error('پورت ' + port + ' مشغول است.'); process.exitCode = 1; });
-  return app;
+  return { app, server, port: server.address().port };
 }
 
 /** تا وقتی نصب کامل نشده، پنل‌ها به ویزارد هدایت می‌شوند (وضعیت را زنده می‌خواند تا پس از نصب وب، ری‌استارت لازم نباشد) */
@@ -94,14 +104,5 @@ function gate() {
 }
 function pkgVersion() { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version; } catch (e) { return '1.0.0'; } }
 function baseNote(c, port) { return c.installed ? '' : 'هنوز نصب نشده — به /install بروید'; }
-
-boot().catch((e) => {
-  /* eslint-disable no-console */
-  console.error('استارت سامانه ناموفق بود:', e.message);
-  if (e.code === 'ECONNREFUSED' || /Access denied|ER_ACCESS/i.test(e.message)) {
-    console.error('راهنما: تنظیمات MySQL را در data/config.json یا ویزارد /install بررسی کنید.');
-  }
-  process.exit(1);
-});
 
 module.exports = { boot };

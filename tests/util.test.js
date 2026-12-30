@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/util.test.js — ابزار مشترک (server/lib/util.js).
+ * پوشش: تاریخ جلالی، کد ملی، هش/توکن، ارقام فارسی و پاک‌سازی ورودی.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const U = require('../server/lib/util');

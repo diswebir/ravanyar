@@ -9,7 +9,10 @@ const { rate } = require('../lib/ratelimit');
 
 const r = express.Router();
 
-r.post('/login', rate(12, 60000, (req) => 'login:' + req.ip), async (req, res, next) => {
+// سقف تلاش ورود از هر IP: در دفترهای ایرانی چند پرسنل پشت یک IP نشسته‌اند،
+// پس عدد خیلی سخت‌گیرانه قفل کاذب می‌سازد؛ قفل هر حساب جدا هم فعال است (۵ خطا / ۱۵ دقیقه).
+const LOGIN_RATE = Number(process.env.RAZI_LOGIN_RATE || 30);
+r.post('/login', rate(LOGIN_RATE, 60000, (req) => 'login:' + req.ip), async (req, res, next) => {
   try {
     const u = V.str(req.body.username, { label: 'نام کاربری', required: true, max: 60, lower: true });
     const p = String(req.body.password || '');

@@ -10,6 +10,7 @@ const PORT = process.env.RAZI_UICHECK_PORT || '3933';
 process.env.RAZI_PORT = PORT;
 const fs = require('fs');
 const path = require('path');
+require('./helpers/isolate')('razi-uicheck');
 const cfg = require('../server/config');
 
 const dd = cfg.get().dataDir;
@@ -59,7 +60,7 @@ async function asWho(fn, creds) {
 }
 
 (async () => {
-  require('../server');
+  await require('../server').boot({ quiet: true });
   await new Promise((r) => setTimeout(r, 900));
   console.log('\n=== ۱) صفحه‌ها و فایل‌های استاتیک ===');
   const inst = await api('/install/run', { method: 'POST', body: { driver: 'file', admin_user: ADMIN.u, admin_pass: ADMIN.p, admin_name: 'مدیر', app_name: 'رازی (بررسی فرانت)', base_url: BASE, staff_password: STAFF.p } });
@@ -278,6 +279,79 @@ async function asWho(fn, creds) {
     try { await api('/api/client/session?token=' + iss.token); } catch (e) { blocked = e.status; }
     ok('QR باطل‌شده مسدود می‌شود (' + blocked + ')', blocked >= 400);
   }, { username: STAFF.u, password: STAFF.p });
+
+  console.log('\n=== ۷) خودخدماتی مرکز: تنظیمات، پرسنل، عیب‌یابی و ایمپورت ===');
+  cookie = ''; csrf = '';
+  await api('/api/auth/login', { method: 'POST', body: { username: ADMIN.u, password: ADMIN.p } });
+  const cDEMO = (await api('/api/super/centers')).rows.find((x) => x.code === 'DEMO') || (await api('/api/super/centers')).rows[0];
+  const caU = 'uic_ca' + Date.now().toString(36).slice(-5);
+  const CA_P = 'Razi@UicCA#2026';
+  const caC = await api('/api/super/users', { method: 'POST', body: { username: caU, role: 'center_admin', center_id: cDEMO.id, password: CA_P, display_name: 'سرپرست بررسی' } });
+  ok('ساخت حساب سرپرست مرکز', caC.ok && caC.id, JSON.stringify(caC).slice(0, 120));
+
+  await asWho(async () => {
+    const g = await api('/api/center/settings');
+    has(g, ['settings', 'forms', 'limits', 'can_edit', 'package', 'features', 'center_ok'], 'center/settings');
+    has(g.settings, ['strict_anti_cheat', 'require_fullscreen', 'default_form', 'min_item_ms', 'exam_minutes', 'show_report_to_client'], 'settings.*');
+    hasv(g.limits, ['credits', 'clients', 'staff'], 'limits');
+    ok('can_edit برای سرپرست true', g.can_edit === true);
+    ok('فرم‌ها فقط مجازهای بسته (' + g.forms.length + ')', g.forms.length > 0 && g.forms.every((f) => f.code && f.name));
+    ok('سقف پرسنل شمرده شد', typeof g.limits.staff.total === 'number' && typeof g.limits.staff.used === 'number', JSON.stringify(g.limits.staff));
+    const prev = g.settings.strict_anti_cheat;
+    const p1 = await api('/api/center/settings', { method: 'PATCH', body: { settings: { exam_minutes: 70 } } });
+    ok('PATCH جزئی بقیه کلیدها را حفظ می‌کند', p1.ok && p1.settings.exam_minutes === 70 && p1.settings.strict_anti_cheat === prev, JSON.stringify(p1.settings));
+    let badF = 0; try { await api('/api/center/settings', { method: 'PATCH', body: { settings: { default_form: 'no-such-form' } } }); } catch (e) { badF = e.status; }
+    ok('فرم نامعتبر → ۴۲۲ (' + badF + ')', badF === 422);
+    let badN = 0; try { await api('/api/center/settings', { method: 'PATCH', body: { settings: { min_item_ms: 'abc' } } }); } catch (e) { badN = e.status; }
+    ok('عدد نامعتبر → ۴۲۲ (' + badN + ')', badN === 422);
+    const p2 = await api('/api/center/settings', { method: 'PATCH', body: { settings: { exam_minutes: 99999 } } });
+    ok('مقدار خارج از بازه محدود می‌شود (نه NaN)', p2.settings.exam_minutes === 180, String(p2.settings.exam_minutes));
+
+    const st0 = await api('/api/center/staff');
+    ok('staff.rows آرایه است و هش رمز ندارد', Array.isArray(st0.rows) && st0.rows.every((r) => r.pass_hash === undefined), st0.rows.length + ' ردیف');
+    const nu = 'uic_clerk' + Date.now().toString(36).slice(-5);
+    const cr = await api('/api/center/staff', { method: 'POST', body: { username: nu, role: 'staff', display_name: 'منشی بررسی' } });
+    ok('ساخت پرسنل با رمز خودکار', cr.ok && cr.generated_password && cr.generated_password.length >= 12, JSON.stringify(cr).slice(0, 120));
+    ok('پرسنل تازه در فهرست هست', (await api('/api/center/staff')).rows.some((r) => r.username === nu));
+    let esc = 0; try { await api('/api/center/staff', { method: 'POST', body: { username: nu + 'x', role: 'super_admin', password: CA_P } }); } catch (e) { esc = e.status; }
+    ok('ساخت مدیر سامانه از پنل مرکز → ۴۲۲ (' + esc + ')', esc === 422);
+    let wk = 0; try { await api('/api/center/staff', { method: 'POST', body: { username: nu + 'y', role: 'staff', password: '1234' } }); } catch (e) { wk = e.status; }
+    ok('رمز ضعیف پرسنل → ۴۲۲ (' + wk + ')', wk === 422);
+    const rw = await api('/api/center/staff/' + cr.id, { method: 'PATCH', body: { reset_password: true } });
+    ok('بازنشانی رمز با تولید خودکار', rw.ok && rw.generated_password && rw.generated_password.length >= 12);
+    const of = await api('/api/center/staff/' + cr.id, { method: 'PATCH', body: { status: 'disabled' } });
+    ok('غیرفعال‌سازی پرسنل', of.ok);
+    const lgOff = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: nu, password: rw.generated_password }) });
+    const lgOffJ = await lgOff.json();
+    ok('حساب غیرفعال نمی‌تواند وارد شود', lgOffJ.ok !== true, JSON.stringify(lgOffJ).slice(0, 90));
+  }, { username: caU, password: CA_P });
+
+  const deny = await asWho(async () => {
+    let st = 0;
+    try { await api('/api/center/settings', { method: 'PATCH', body: { settings: { exam_minutes: 20 } } }); } catch (e) { st = e.status; }
+    const g = await api('/api/center/settings');
+    return { st, edit: g.can_edit };
+  }, { username: STAFF.u, password: STAFF.p });
+  ok('پرسنل معمولی: تنظیمات فقط‌خواندنی (' + deny.st + ')', deny.st === 403 && deny.edit === false, JSON.stringify(deny));
+
+  const dgx = await api('/api/super/system/diagnose');
+  has(dg, ['app', 'runtime', 'clock', 'database', 'content', 'filesystem', 'security', 'checks', 'summary'], 'system/diagnose');
+  ok('عیب‌یابی ' + dgx.checks.length + ' بررسی دارد', dgx.checks.length >= 20 && dgx.checks.every((c) => c.level && c.name && c.value !== undefined), dgx.checks.length + '');
+  ok('عیب‌یابی: بدون خطای بحرانی', dgx.summary.errors === 0, JSON.stringify(dgx.summary) + ' | ' + (dgx.checks.filter((c) => c.level === 'err').map((c) => c.name + ':' + c.value).join(' ; ')).slice(0, 180));
+  hasv(dgx.content, ['tests', 'forms', 'items'], 'diagnose.content');
+  const qty = await api('/api/super/items/quality');
+  has(qty, ['count', 'issues', 'total'], 'items/quality');
+
+  const tid2 = (await api('/api/super/tests')).rows[0].id;
+  const impB = await api('/api/super/tests/' + tid2 + '/items/import', { method: 'POST', body: { csv: 'code,domain,facet,text\nUCX1,N,N1,متن بررسی یک,1.2,0.1\nUCX1,E,E1,کد تکراری,1.2,0.1\n,X,X1,بی‌کد\n' } });
+  ok('ایمپورت: ردیف نامعتبر رد و شمارش می‌شود', impB.ok && impB.added === 1 && impB.invalid === 2 && impB.errors.length === 2, JSON.stringify(impB).slice(0, 170));
+  ok('ایمپورت: خطا شماره ردیف و دلیل دارد', impB.errors.every((e) => e.row >= 2 && e.reason));
+  const qfu = await api('/api/super/tests/' + tid2 + '/items?q=UCX1');
+  ok('فیلتر q در فهرست آیتم‌ها', qfu.rows.length === 1 && qfu.rows[0].code === 'UCX1' && qfu.total > qfu.rows.length, qfu.rows.length + '/' + qfu.total);
+  await api('/api/super/items/' + qfu.rows[0].id, { method: 'PATCH', body: { status: 'retired' } });
+  let bigS = 0;
+  try { await api('/api/super/tests/' + tid2 + '/items/import', { method: 'POST', body: { csv: 'code,domain,facet,text\n' + Array.from({ length: 4300 }, (x, i) => 'B' + i + ',N,N1,متن ' + i).join('\n') } }); } catch (e) { bigS = e.status; }
+  ok('بدنه بیش از حد بزرگ → ۴۱۳/۴۲۲ (نه ۵۰۰) [' + bigS + ']', bigS === 413 || bigS === 422, String(bigS));
 
   console.log('\n=== نتیجه ===');
   console.log('بررسی موفق: ' + pass + (fails.length ? ' | ناموفق: ' + fails.length : ' | همه بررسی‌ها سبز ✓'));

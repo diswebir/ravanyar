@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/psychometrics.test.js — توابع روان‌سنجی (server/services/psychometrics.js).
+ * پوشش: برآورد θ (MAP)، خطای معیار، تبدیل T، منحنی اطلاعات و همخوانی پاسخ با مدل.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const P = require('../server/services/psychometrics');

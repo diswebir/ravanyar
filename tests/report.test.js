@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/report.test.js — سازنده و رندر گزارش (server/services/report.js).
+ * پوشش: ساختار payload، پیوست آیتم‌ها، امضا، رندر HTML راست‌به‌چپ و امن (بدون اسکریپت).
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const scoring = require('../server/services/scoring');

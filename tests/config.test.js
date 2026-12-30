@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/config.test.js — پیکربندی (server/config.js).
+ * پوشش: اولویت کانفیگ‌فایل بر env، تولید secret، وضعیت نصب و مسیرهای داده.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');

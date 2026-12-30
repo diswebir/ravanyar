@@ -6,7 +6,7 @@
   let OVER = null;
 
   const NAV = [
-    ['dash', '◎', 'کارگاه'], ['clients', '☖', 'مراجعان'], ['sessions', '⧗', 'صدور و پیگیری'], ['live', '◉', 'مانیتورینگ زنده'], ['reports', '▤', 'گزارش‌ها'], ['help', '❔', 'راهنما'],
+    ['dash', '◎', 'کارگاه'], ['clients', '☖', 'مراجعان'], ['sessions', '⧗', 'صدور و پیگیری'], ['live', '◉', 'مانیتورینگ زنده'], ['reports', '▤', 'گزارش‌ها'], ['settings', '⚙', 'تنظیمات و پرسنل'], ['help', '❔', 'راهنما'],
   ];
 
   async function boot() {
@@ -283,6 +283,136 @@
       '<div class="card"><h3>نکات ضدتقلب</h3><ul class="tick"><li>QR تک‌مصرف و محدود در زمان است؛ پس از اسکن، به همان دستگاه قفل می‌شود.</li><li>کد ۴ رقمی از ورود فرد دیگر جلوگیری می‌کند.</li><li>خروج از تمام‌صفحه، تغییر تب، تلاش برای کپی، پاسخ‌های سریع غیرطبیعی و سوال‌های سنجش دقت ثبت می‌شوند.</li><li>در صورت تخلف، جلسه را با دلیل باطل کنید؛ اعتبار آزاد می‌شود و می‌توانید QR جدید بدهید.</li></ul></div>' +
       '<div class="card"><h3>درباره نمرات</h3><p>T-Score با میانگین ۵۰ و انحراف معیار ۱۰ گزارش می‌شود و بازه اطمینان ۹۵٪ هم نمایش داده می‌شود. اگر خرده‌مقیاس علامت * داشت، دقت کافی نیست و در سطح دامنه تفسیر کنید.</p><p class="mini">هنجارها نسخه موقت است؛ برای کاربرد بالینی، بازهنجاریابی روی نمونه محلی توصیه می‌شود.</p></div>' +
       '<div class="card"><h3>حریم خصوصی</h3><p>کد ملی کامل ذخیره نمی‌شود (فقط هش و ۴ رقم آخر). برای حذف کامل پرونده یک مراجع، از مدیر سامانه بخواهید یا دکمه حذف را بزنید (جلسات و گزارش‌ها هم پاک می‌شود).</p></div></div>';
+  };
+
+  // ---------- تنظیمات مرکز و پرسنل ----------
+  function sw(key, on, title, note) {
+    return '<div class="setrow"><div class="txt"><b>' + title + '</b><small>' + note + '</small></div>' +
+      '<label class="sw ctl"><span>' + (on ? 'روشن' : 'خاموش') + '</span><input type="checkbox" data-k="' + key + '"' + (on ? ' checked' : '') + '><i></i></label></div>';
+  }
+  V.settings = async function () {
+    let d;
+    try { d = await UI.api('/api/center/settings'); } catch (e) { return UI.bad(e); }
+    const st = d.settings || {}, lim = d.limits || {}, cr = lim.credits || {}, cc = lim.clients || {}, sf = lim.staff || {};
+    const pct = (a, b) => (b ? Math.min(100, Math.round((a / b) * 100)) : 0);
+    const canEdit = !!d.can_edit;
+    $('#main').innerHTML = head('تنظیمات مرکز و پرسنل', 'اجرای آزمون، حریم گزارش و حساب‌های کاربری',
+      '<span class="pill">بسته: <b>' + UI.esc(d.package ? d.package.name : '—') + '</b></span>' +
+      (d.package ? '<span class="pill">اعتبار تا <b>' + UI.jalali(String(d.package.expires_at || '').slice(0, 10)) + '</b></span>' : '')) +
+      '<div class="grid g3">' +
+      statCard('اعتبار آزمون', cr.used, cr.total, 'رزرو شده: ' + UI.fa(cr.reserved || 0)) +
+      statCard('مراجعان', cc.used, cc.total, cc.total ? 'باقی‌مانده ' + UI.fa(cc.remaining) : 'نامحدود') +
+      statCard('پرسنل', (sf.used != null ? sf.used : '—'), sf.total, 'سقف بسته') + '</div>' +
+      '<div class="grid g2" style="margin-top:14px">' +
+      '<div class="card"><h3>برگزاری آزمون</h3>' +
+      (canEdit ? '' : '<p class="mini">تنظیمات را فقط مدیر مرکز (نقش سرپرست) می‌تواند تغییر دهد.</p>') +
+      sw('require_fullscreen', st.require_fullscreen, 'اجبار به تمام‌صفحه', 'خروج از تمام‌صفحه ثبت و در صورت تکرار، جلسه مسدود می‌شود.') +
+      sw('strict_anti_cheat', st.strict_anti_cheat, 'ناظر سخت‌گیرانه', 'ثبت تغییر تب، کپی، ابزار توسعه‌دهنده و پاسخ‌های غیرطبیعی سریع.') +
+      sw('show_report_to_client', st.show_report_to_client, 'نمایش گزارش کامل به مراجع', 'با خاموش بودن، مراجع فقط نتیجه دامنه‌ها و کد اصالت را می‌بیند.') +
+      '<div class="setrow"><div class="txt"><b>فرم پیش‌فرض صدور QR</b><small>فقط فرم‌های مجاز در بسته نمایش داده می‌شود.</small></div>' +
+      '<span class="ctl"><select data-k="default_form"' + (canEdit ? '' : ' disabled') + '>' +
+      (d.forms || []).map((f) => '<option value="' + UI.esc(f.code) + '"' + (f.code === st.default_form ? ' selected' : '') + '>' + UI.esc(f.name) + (f.expected ? ' (' + UI.fa(f.expected) + ' سوال)' : '') + '</option>').join('') + '</select></span></div>' +
+      '<div class="setrow"><div class="txt"><b>مدت آزمون</b><small>مهلت کل جلسه؛ پس از آن پاسخ‌ها ثبت و جلسه منقضی می‌شود.</small></div>' +
+      '<span class="ctl row" style="gap:6px"><input class="num-in" type="number" min="10" max="180" step="5" data-k="exam_minutes" value="' + (st.exam_minutes || 45) + '"' + (canEdit ? '' : ' disabled') + '><span class="mini">دقیقه</span></span></div>' +
+      '<div class="setrow"><div class="txt"><b>حداقل زمان هر پاسخ</b><small>پاسخ‌های سریع‌تر از این، به‌عنوان «عجله غیرطبیعی» علامت می‌خورند.</small></div>' +
+      '<span class="ctl row" style="gap:6px"><input class="num-in" type="number" min="250" max="5000" step="50" data-k="min_item_ms" value="' + (st.min_item_ms || 900) + '"' + (canEdit ? '' : ' disabled') + '><span class="mini">میلی‌ثانیه</span></span></div>' +
+      '<div class="setrow"><div class="txt"><b>یادداشت داخلی</b><small>برای یادآوری شیفت، اتاق یا پروتکل مرکز — در گزارش مراجع نمی‌آید.</small></div>' +
+      '<span class="ctl"><input style="width:220px" data-k="note" value="' + UI.esc(st.note || '') + '"' + (canEdit ? '' : ' disabled') + '></span></div>' +
+      (canEdit ? '<div class="btnrow" style="margin-top:14px"><button class="btn" id="sv">ذخیره تنظیمات</button><span id="svd" class="saved"></span></div>' : '') +
+      '</div>' +
+      '<div class="card"><h3>پرسنل این مرکز</h3><p class="mini">حساب پرسنل با نام کاربری و رمز جدا وارد همان آدرس <code>/center</code> می‌شوند. غیرفعال‌کردن، دسترسی را بی‌درنگ می‌بندد.</p>' +
+      '<div id="staffbox">در حال خواندن…</div></div>' +
+      '</div>';
+
+    function statCard(label, used, total, foot) {
+      const p = pct(Number(used) || 0, Number(total) || 0);
+      const tone = p >= 92 ? 'bad' : p >= 75 ? 'warn' : '';
+      return '<div class="stat"><span>' + label + '</span><b>' + UI.fa(used == null ? '—' : used) + '</b>' +
+        '<div class="meter"><i class="' + tone + '" style="width:' + p + '%"></i></div>' +
+        '<small class="mini">از ' + UI.fa(total || 0) + ' — ' + foot + '</small></div>';
+    }
+
+    // ---- ذخیره تنظیمات
+    if (canEdit) {
+      const btn = $('#sv'), note = $('#svd');
+      $('#main').addEventListener('change', () => { note.textContent = ''; });
+      $('#main').querySelectorAll('.sw input').forEach((el) => el.addEventListener('change', () => { el.closest('.sw').querySelector('span').textContent = el.checked ? 'روشن' : 'خاموش'; }));
+      btn.onclick = async () => {
+        const body = {};
+        $('#main').querySelectorAll('[data-k]').forEach((el) => {
+          const k = el.dataset.k;
+          body[k] = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Number(UI.denum(el.value)) : el.value);
+        });
+        btn.disabled = true;
+        try {
+          const r = await UI.api('/api/center/settings', { method: 'PATCH', body: { settings: body } });
+          note.textContent = '✓ ذخیره شد';
+          UI.toast('تنظیمات مرکز به‌روزرسانی شد', 'good');
+          $('#main').querySelectorAll('[data-k]').forEach((el) => { const k = el.dataset.k; if (r.settings && r.settings[k] != null && el.type === 'number') el.value = r.settings[k]; });
+        } catch (e) { UI.bad(e); }
+        btn.disabled = false;
+      };
+    }
+
+    // ---- پرسنل
+    let SF = null;
+    async function staff() {
+      try { SF = await UI.api('/api/center/staff'); } catch (e) { return void ($('#staffbox').innerHTML = '<div class="empty">' + UI.esc(e.message) + '</div>'); }
+      const roleTag = { super_admin: ['bad', 'مدیر سامانه'], center_admin: ['info', 'سرپرست مرکز'], staff: ['', 'پرسنل'] };
+      $('#staffbox').innerHTML = UI.table([
+        ['display_name', 'نام', '', (r) => '<b>' + UI.esc(r.display_name || r.username) + '</b><div class="mini mono">' + UI.esc(r.username) + '</div>'],
+        ['role', 'نقش', '', (r) => { const x = roleTag[r.role] || ['', r.role]; return '<span class="tag ' + x[0] + '">' + x[1] + '</span>'; }],
+        ['status', 'وضعیت', '', (r) => '<span class="tag ' + (r.status === 'active' ? 'ok' : 'bad') + '">' + (r.status === 'active' ? 'فعال' : 'غیرفعال') + '</span>' + (r.must_change ? '<div class="mini">تغییر رمز لازم</div>' : '')],
+        ['last_login', 'آخرین ورود', '', (r) => (r.last_login ? UI.jalali(String(r.last_login).slice(0, 10)) + ' <span class="mini">' + UI.esc(String(r.last_login).slice(11, 16)) + '</span>' : '<span class="mini">هرگز</span>')],
+        ['id', '', '', (r) => canEdit ? '<div class="btnrow"><button class="btn sm ghost" data-p="' + r.id + '">رمز جدید</button>' +
+          (r.status === 'active' ? '<button class="btn sm danger" data-off="' + r.id + '">غیرفعال</button>' : '<button class="btn sm ghost" data-on="' + r.id + '">فعال‌سازی</button>') + '</div>' : '—'],
+      ], SF.rows, 'پرسنلی ثبت نشده است.') +
+        (canEdit ? '<div class="btnrow" style="margin-top:12px"><button class="btn" id="addst">+ افزودن پرسنل</button></div>' : '');
+
+      const add = $('#addst');
+      if (add) add.onclick = async () => {
+        const v = await UI.prompt('افزودن پرسنل جدید', [
+          { key: 'display_name', label: 'نام و نام خانوادگی', ph: 'مثلاً مریم رضایی' },
+          { key: 'username', label: 'نام کاربری (لاتین)', ph: 'مثلاً m.rezaei', hint: 'حروف کوچک، رقم، نقطه و خط تیره' },
+          { key: 'role', label: 'نقش', type: 'select', options: [{ v: 'staff', t: 'پرسنل (صدور QR و پیگیری)' }, { v: 'center_admin', t: 'سرپرست مرکز (تنظیمات و پرسنل)' }] },
+          { key: 'password', label: 'رمز اولیه (اختیاری)', type: 'password', ph: 'خالی بگذارید تا رمز خودکار ساخته شود', hint: 'حداقل ۱۲ کاراکتر با حرف، رقم و نشانه' },
+        ]);
+        if (!v) return;
+        try {
+          const r = await UI.api('/api/center/staff', { method: 'POST', body: { username: v.username, role: v.role, display_name: v.display_name, password: v.password || undefined } });
+          showCreds(v.username, r.generated_password);
+          staff();
+        } catch (e) { UI.bad(e); }
+      };
+      $('#staffbox').querySelectorAll('[data-off]').forEach((b) => b.onclick = async () => {
+        if (!(await UI.confirm('غیرفعال‌کردن پرسنل', 'دسترسی این حساب بلافاصله بسته می‌شود.'))) return;
+        try { await UI.api('/api/center/staff/' + b.dataset.off, { method: 'PATCH', body: { status: 'disabled' } }); UI.toast('حساب غیرفعال شد', 'good'); staff(); } catch (e) { UI.bad(e); }
+      });
+      $('#staffbox').querySelectorAll('[data-on]').forEach((b) => b.onclick = async () => {
+        try { await UI.api('/api/center/staff/' + b.dataset.on, { method: 'PATCH', body: { status: 'active' } }); UI.toast('حساب فعال شد', 'good'); staff(); } catch (e) { UI.bad(e); }
+      });
+      $('#staffbox').querySelectorAll('[data-p]').forEach((b) => b.onclick = async () => {
+        const row = (SF.rows || []).find((x) => String(x.id) === b.dataset.p);
+        const v = await UI.prompt('رمز جدید برای ' + (row ? row.username : ''), [
+          { key: 'password', label: 'رمز جدید', type: 'password', ph: 'خالی = رمز خودکار', hint: 'در اولین ورود، تغییر رمز از او خواسته می‌شود' },
+        ]);
+        if (!v) return;
+        try {
+          const r = await UI.api('/api/center/staff/' + b.dataset.p, { method: 'PATCH', body: v.password ? { new_password: v.password } : { reset_password: true } });
+          if (v.password) UI.toast('رمز به‌روزرسانی شد', 'good'); else showCreds(row ? row.username : '', r.generated_password);
+        } catch (e) { UI.bad(e); }
+      });
+    }
+    function showCreds(username, pass) {
+      if (!pass) return;
+      const m = UI.modal('<h3>اطلاعات ورود ساخته شد</h3><p class="mini">این رمز فقط یک‌بار نمایش داده می‌شود؛ آن را در برگه‌ای بنویسید و به پرسنل بدهید.</p>' +
+        '<div class="kv" style="font-size:.95rem"><span>آدرس ورود</span><b class="mono">' + UI.esc(location.origin) + '/center</b>' +
+        '<span>نام کاربری</span><b class="mono">' + UI.esc(username) + '</b><span>رمز عبور</span><b class="mono" style="font-size:1.05rem">' + UI.esc(pass) + '</b></div>' +
+        '<div class="acts"><button class="btn" id="cp">کپی رمز</button><button class="btn ghost" id="cl">بستن</button></div>', { sticky: true });
+      m.el.querySelector('#cp').onclick = () => { try { navigator.clipboard.writeText(pass); m.el.querySelector('#cp').textContent = '✓ کپی شد'; } catch (e) { UI.toast('مرورگر اجازه کپی نداد؛ دستی انتخاب و کپی کنید', 'warn'); } };
+      m.el.querySelector('#cl').onclick = m.close;
+    }
+    await staff();
   };
 
   boot();

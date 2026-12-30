@@ -1,4 +1,9 @@
 'use strict';
+/**
+ * tests/adaptive.test.js — موتور آزمون تطبیقی (server/services/adaptive.js).
+ * پوشش: انتخاب دامنه بدون تکرار پشت‌سرهم، سقف فست، آیتم‌های کنترل، همگرایی،
+ * فرم‌های ثابت (classic-70) و قطع امن جلسه.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const engine = require('../server/services/adaptive');

@@ -89,3 +89,8 @@ section.tech { background: #f8fafc; }
 }
 
 .small{font-size:.78rem;color:#64748b;font-weight:400}
+
+/* بنر هشدار (پیش‌نمایش/غیرقابل‌اتکا) */
+.rbanner { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 10px 14px; border-radius: 10px; font-weight: 600; margin-bottom: 14px; }
+.rbanner.bad { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+@media print { .rbanner { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

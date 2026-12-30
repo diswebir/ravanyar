@@ -9,8 +9,16 @@ function plain(code, msg) {
     '<body style="font-family:Tahoma,sans-serif;background:#0f172a;color:#e2e8f0;padding:40px;text-align:center">' +
     '<h1>' + code + '</h1><p>' + msg + '</p><p><a style="color:#7dd3fc" href="/">بازگشت به خانه</a></p></body></html>';
 }
+const BODY_MSG = {
+  'entity.too.large': 'حجم ارسالی بیش از حد مجاز است. فایل را به بخش‌های کوچک‌تر تقسیم کنید.',
+  'encoding.invalid': 'رمزگذاری فایل نامعتبر است (UTF-8 لازم است).',
+};
 function handler(err, req, res, next) { // eslint-disable-line no-unused-vars
-  const http = err.http || (err.code === 'E_VALIDATION' ? 422 : 500);
+  const type = err.type || (err.body && err.body.type);
+  // خطاهای body-parser/http-errors وضعیت خودشان را در status دارند؛ بی‌رفتاری آن‌ها ۵۰۰ می‌داد
+  const http = err.http || err.status || (err.code === 'E_VALIDATION' ? 422 : 500);
+  if (type === 'entity.too.large') err.message = BODY_MSG['entity.too.large'];
+  if (http >= 500 && !isDev() && err.message === 'Internal Server Error') err.message = 'خطای داخلی سرور';
   if (http >= 500) {
     const logger = require('../lib/logger');
     logger.error('unhandled ' + req.method + ' ' + req.path, { msg: err.message, stack: (err.stack || '').split('\n').slice(0, 4).join(' | ') });

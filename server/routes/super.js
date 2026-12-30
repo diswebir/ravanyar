@@ -12,6 +12,7 @@ const U = require('../lib/util');
 const DATA = require('../data');
 const quota = require('../services/quota');
 const bankSvc = require('../services/bank');
+const Cfg = require('../lib/settings');
 
 const r = express.Router();
 r.use(G.requireAuth, G.requireRole('super_admin'));
@@ -65,7 +66,7 @@ r.post('/centers', async (req, res, next) => {
       code, name, city: V.str(b.city, { max: 80 }), address: V.str(b.address, { max: 255 }),
       phone: V.str(b.phone, { max: 30 }), email: b.email ? V.email(b.email) : '', contact_name: V.str(b.contact_name, { max: 120 }),
       package_id: pkgId, expires_at: U.daysFromNow(days), status: 'active', credits_used: 0,
-      settings: { strict_anti_cheat: V.bool(b.strict_anti_cheat, { def: true }), default_form: V.str(b.default_form, { max: 30 }) || 'adaptive', require_fullscreen: true, min_item_ms: 900, show_report_to_client: false },
+      settings: Cfg.sanitize({ strict_anti_cheat: V.bool(b.strict_anti_cheat, { def: true }), default_form: V.str(b.default_form, { max: 30 }) || 'adaptive' }, {}, { validateForm: true }),
       created_by: req.auth.uid,
     });
     await G.audit(req, 'center.create', 'center', id, { code, pkg: pkg.code });
@@ -91,7 +92,7 @@ r.patch('/centers/:id', async (req, res, next) => {
     if (b.extend_days) patch.expires_at = U.daysFromNow(V.int(b.extend_days, { min: 1, max: 3650 }) + daysLeft(c.expires_at));
     if (b.expires_at) patch.expires_at = V.date(b.expires_at, { label: 'تاریخ انقضا' });
     if (b.reset_credits) patch.credits_used = 0;
-    if (b.settings) patch.settings = sanitizeCenterSettings(b.settings);
+    if (b.settings) patch.settings = Cfg.sanitize(b.settings, c.settings, { validateForm: true });
     await db.centers.update({ id }, patch);
     await G.audit(req, 'center.update', 'center', id, patch);
     res.json({ ok: true });
@@ -103,21 +104,15 @@ r.get('/centers/:id', async (req, res, next) => {
     const id = V.int(req.params.id, { required: true });
     const s = await quota.snapshot(id);
     const staff = await db.users.find({ where: { center_id: id }, select: ['id', 'username', 'role', 'display_name', 'status', 'last_login'] });
-    const recent = await db.center(id).sessions.find({ order: [['id', 'desc']], limit: 15, select: ['id', 'token', 'client_id', 'test_id', 'form_code', 'status', 'created_at', 'submitted_at'] });
+    const recent = await db.center(id).sessions.find({ order: [['id', 'desc']], limit: 15, select: ['id', 'token', 'client_id', 'test_id', 'form_code', 'status', 'created_at', 'submitted_at', 'asked'] });
     const clients = await db.center(id).clients.find({ order: [['id', 'desc']], limit: 15 });
-    res.json({ ok: true, ...s, staff, sessions: recent, clients });
+    const cname = {}; for (const x of await db.center(id).clients.find({ select: ['id', 'first_name', 'last_name'] })) cname[x.id] = (x.first_name || '') + ' ' + (x.last_name || '');
+    const sessions = recent.map((x) => ({ id: x.id, token: x.token, client_id: x.client_id, test_id: x.test_id, form_code: x.form_code, status: x.status, created_at: x.created_at, submitted_at: x.submitted_at, items: (x.asked || []).length, client_name: (cname[x.client_id] || '').trim() || null }));
+    res.json({ ok: true, ...s, staff, sessions, clients });
   } catch (e) { next(e); }
 });
 
 function daysLeft(d) { if (!d) return 0; const t = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return Math.max(0, Math.round((t - new Date()) / 86400000)); }
-function sanitizeCenterSettings(x) {
-  const o = (x && typeof x === 'object') ? x : {};
-  return {
-    strict_anti_cheat: !!o.strict_anti_cheat, require_fullscreen: o.require_fullscreen !== false,
-    default_form: String(o.default_form || 'adaptive').slice(0, 30), min_item_ms: U.clamp(o.min_item_ms || 900, 0, 5000),
-    show_report_to_client: !!o.show_report_to_client, exam_minutes: U.clamp(o.exam_minutes || 40, 10, 180),
-  };
-}
 
 // ---------------------------------------------------------------- بسته‌ها
 r.get('/packages', async (req, res, next) => {
@@ -259,8 +254,14 @@ r.get('/tests/:id/items', async (req, res, next) => {
     const where = { test_id: id };
     if (req.query.domain) where.domain = V.oneOf(req.query.domain, ['N', 'E', 'O', 'A', 'C']);
     if (req.query.kind) where.kind = V.oneOf(req.query.kind, ['normal', 'attention', 'validity_sd']);
-    const rows = await db.items.find({ where, order: [['code', 'asc']] });
-    res.json({ ok: true, rows });
+    if (req.query.facet) where.facet = V.str(req.query.facet, { max: 8 }).toUpperCase();
+    if (req.query.status) where.status = V.oneOf(req.query.status, ['active', 'retired']);
+    let rows = await db.items.find({ where, order: [['code', 'asc']] });
+    const total = rows.length;
+    const q = V.str(req.query.q, { max: 30 }).toUpperCase();
+    if (q) rows = rows.filter((x) => String(x.code).toUpperCase().includes(q) || String(x.text || '').includes(q));
+    const lim = V.int(req.query.limit, { def: 400, min: 1, max: 1200 });
+    res.json({ ok: true, rows: rows.slice(0, lim), total, matched: rows.length });
   } catch (e) { next(e); }
 });
 
@@ -288,17 +289,12 @@ r.post('/tests/:id/items/import', async (req, res, next) => {
     else if (typeof req.body.csv === 'string') rows = bankSvc.parseCsv(req.body.csv);
     else { const e = new Error('فایل آیتم ارسال نشده (items یا csv)'); e.http = 422; throw e; }
     if (rows.length > 4000) { const e = new Error('حداکثر ۴۰۰۰ آیتم در هر ایمپورت'); e.http = 422; throw e; }
-    const norm = rows.map((x) => ({
-      code: V.str(x.code, { label: 'کد', required: true, max: 20 }).toUpperCase(),
-      domain: x.domain ? V.oneOf(String(x.domain).toUpperCase(), ['N', 'E', 'O', 'A', 'C'], { label: 'دامنه' }) : null,
-      facet: x.facet ? V.str(x.facet, { max: 8 }).toUpperCase() : null,
-      facet_name: x.facet_name ? V.str(x.facet_name, { max: 80 }) : ((DATA.facetNames()[x.facet] || {}).name || null),
-      text: V.str(x.text, { label: 'متن سوال', required: true, max: 400 }),
-      hint: x.hint ? V.str(x.hint, { max: 200 }) : null,
-      reverse: V.bool(x.reverse) ? 1 : 0, a: U.clamp(U.num(x.a, 1), 0.1, 4), b: U.clamp(U.num(x.b, 0), -4, 4),
-      source: V.str(x.source, { max: 30 }) || 'licensed', kind: V.oneOf(x.kind, ['normal', 'attention', 'validity_sd'], { def: 'normal' }) || 'normal',
-      pair_id: x.pair_id ? V.str(x.pair_id, { max: 20 }) : null, status: 'active', test_id: id,
-    }));
+    if (!rows.length) { const e = new Error('هیچ ردیفی در فایل نیست؛ سرستون و حداقل یک ردیف لازم است.'); e.http = 422; throw e; }
+    const { items: norm, errors } = bankSvc.normalizeRows(rows, id);
+    if (!norm.length) {
+      const e = new Error('هیچ ردیف معتبری یافت نشد. ' + errors.slice(0, 3).map((x) => 'ردیف ' + x.row + ': ' + x.reason).join(' | '));
+      e.http = 422; e.code = 'E_VALIDATION'; throw e;
+    }
     if (mode === 'replace-domain') {
       for (const d of [...new Set(norm.map((n) => n.domain).filter(Boolean))]) {
         await db.items.remove({ test_id: id, domain: d, kind: 'normal' });
@@ -311,8 +307,11 @@ r.post('/tests/:id/items/import', async (req, res, next) => {
       await db.items.insert(n); added++;
     }
     await db.tests.update({ id }, { item_count: await db.items.count({ where: { test_id: id } }) });
-    await G.audit(req, 'items.import', 'test', id, { added, skipped, mode });
-    res.json({ ok: true, added, skipped, total: await db.items.count({ where: { test_id: id } }) });
+    await G.audit(req, 'items.import', 'test', id, { added, skipped, invalid: errors.length, mode });
+    res.json({
+      ok: true, added, skipped, invalid: errors.length, errors: errors.slice(0, 25),
+      total: await db.items.count({ where: { test_id: id } }),
+    });
   } catch (e) { next(e); }
 });
 
@@ -385,22 +384,30 @@ r.get('/sessions/:id/report', async (req, res, next) => {
     const s = await db.sessions.findOne({ where: { id } });
     if (!s) { const e = new Error('جلسه یافت نشد'); e.http = 404; throw e; }
     const S = db.center(s.center_id);
+    const reportSvc = require('../services/report');
     let rep = await S.reports.findOne({ where: { session_id: id } });
+    let preview = false;
     if (!rep) {
       const bank = require('../services/bank');
-      const reportSvc = require('../services/report');
       const b = await bank.load(s.test_id);
+      preview = s.status !== 'submitted';
       const payload = reportSvc.build(s, {
         interpretation: DATA.interpretation(), center: await db.centers.findOne({ where: { id: s.center_id } }),
         client: s.client_id ? await S.clients.findOne({ where: { id: s.client_id } }) : null, test: b.test,
-        reportCode: 'R' + U.shortCode(7),
+        reportCode: preview ? '' : 'R' + U.shortCode(7),
       });
+      if (preview) {
+        // جلسۀ ناتمام: فقط پیش‌نمایش، بدون صدور کد و بدون ذخیره (وگرنه نمرۀ سرخود رسمی می‌شود)
+        payload.meta.sig = '';
+        if (req.query.format === 'json') return res.json({ ok: true, preview: true, code: null, payload });
+        return res.send(reportSvc.renderHtml(payload, { banner: 'پیش‌نمایش — این جلسه هنوز به پایان نرسیده است (' + s.status + '). این برگه سند رسمی نیست.' }));
+      }
       payload.meta.sig = U.hmacShort(cfgGet().secret, 'report:' + id + ':' + JSON.stringify(s.scores) + ':' + payload.meta.report_code, 24);
       const rid = await S.reports.insert({ session_id: id, code: payload.meta.report_code, payload, sig: payload.meta.sig, created_at: U.nowSql() });
       rep = { id: rid, code: payload.meta.report_code, payload };
       await G.audit(req, 'report.generate', 'session', id, { by: 'super_admin' });
     }
-    if (req.query.format === 'json') return res.json({ ok: true, code: rep.code, payload: rep.payload });
+    if (req.query.format === 'json') return res.json({ ok: true, preview, code: rep.code, payload: rep.payload });
     res.send(reportSvc.renderHtml(rep.payload, {}));
   } catch (e) { next(e); }
 });
@@ -418,23 +425,7 @@ r.get('/logs', async (req, res, next) => {
 // ---------------------------------------------------------------- عیب‌یابی سیستم
 r.get('/system/diagnose', async (req, res, next) => {
   try {
-    const c = cfgGet();
-    let dbOk = false, dbErr = null, version = null;
-    try { dbOk = await db.ping(); if (db.driver() === 'mysql') { const rr = await db.raw('SELECT VERSION() v'); version = rr[0] && rr[0].v; } } catch (e) { dbErr = e.message; }
-    const items = await db.items.count({});
-    const tests = await db.tests.count({});
-    const forms = await db.forms.count({});
-    res.json({
-      ok: true,
-      app: { name: c.appName, version: c.installed ? 'installed' : 'not-installed', driver: db.driver(), env: c.env, base_url: c.baseUrl || '(تنظیم‌نشده)' },
-      runtime: { node: process.version, platform: process.platform, arch: process.arch, pid: process.pid, uptime_sec: Math.round(process.uptime()), memory_mb: Math.round(process.memoryUsage().rss / 1048576), os_mem_mb: Math.round(os.totalmem() / 1048576), locale: Intl.DateTimeFormat().resolvedOptions().locale },
-      clock: { server_utc: new Date().toISOString(), epoch: Math.floor(Date.now() / 1000), note: 'برای اعتبارسنجی زمان QR و تایمر آزمون ضروری است' },
-      database: { driver: db.driver(), reachable: dbOk, version, error: dbErr, host: c.mysql && c.mysql.host, name: c.mysql && c.mysql.database, prefix: c.mysql && c.mysql.prefix },
-      content: { tests, forms, items },
-      filesystem: { writable: require('../config').isWritable(), data_dir: c.dataDir, config_file: c.configFile },
-      security: { jwt_secret_len: (c.secret || '').length, report_secret_len: (c.reportSecret || '').length, secure_cookies: !!c.secureCookies, weak_secret: (c.secret || '').length < 32 },
-      checks: [],
-    });
+    res.json({ ok: true, ...(await require('../services/diagnose').run()) });
   } catch (e) { next(e); }
 });
 function cfgGet() { return require('../config').get(); }

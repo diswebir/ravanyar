@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * tests/validity.test.js — اعتبار پاسخ‌ها (server/services/validity.js).
+ * پوشش: سنجش دقت، الگوی یکنواخت، پاسخ‌های سریع، همخوانی مدل و حکم نهایی.
+ */
 const test = require('node:test');
 const assert = require('node:assert');
 const validity = require('../server/services/validity');
