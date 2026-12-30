@@ -8,6 +8,7 @@
 
 const ids = require('../../src/core/ids');
 const bank = require('../../src/domain/neo-bank');
+const { bulk } = require('./_bulk');
 const meta = require('../../src/domain/neo-meta');
 const text = require('../../src/domain/neo-text');
 
@@ -151,61 +152,40 @@ async function seed(ctx, log) {
   }
   if (log) log(`  آزمون #${testId} ثبت شد`, 'info');
 
-  // params
-  for (const p of paramRows()) {
+  // params — one batched statement instead of 35 round trips (see seeds/_bulk.js)
+  const pCols = ['test_id', 'code', 'level', 'parent_code', 'name', 'plain', 'color', 'weight', 'min_items',
+    'max_items', 'se_threshold', 'band_confidence', 'norm_mean', 'norm_sd', 'sort'];
+  const pRows = paramRows().map((p) => {
     const row = Object.assign({ test_id: testId }, p);
-    await ctx.run(
-      `INSERT INTO test_params (test_id, code, level, parent_code, name, plain, color, weight, min_items, max_items, se_threshold, band_confidence, norm_mean, norm_sd, sort)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE name=VALUES(name), plain=VALUES(plain), color=VALUES(color), min_items=VALUES(min_items),
-         max_items=VALUES(max_items), se_threshold=VALUES(se_threshold), band_confidence=VALUES(band_confidence),
-         norm_mean=VALUES(norm_mean), norm_sd=VALUES(norm_sd), sort=VALUES(sort)`,
-      [row.test_id, row.code, row.level, row.parent_code, row.name, row.plain, row.color, row.weight, row.min_items, row.max_items, row.se_threshold, row.band_confidence, row.norm_mean, row.norm_sd, row.sort]
-    );
-  }
+    return pCols.map((c) => row[c]);
+  });
+  await bulk(ctx, 'test_params', pCols, pRows,
+    ['name', 'plain', 'color', 'min_items', 'max_items', 'se_threshold', 'band_confidence', 'norm_mean', 'norm_sd', 'sort']);
 
-  // items
-  let inserted = 0;
-  for (const it of bank.ITEMS) {
-    await ctx.run(
-      `INSERT INTO test_items (test_id, code, domain, facet, facet_name, stem, keying, a, b, loading, reserve, kind, scale, must_answer, mirror, words, min_ms, gloss, status, usage_count, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)
-       ON DUPLICATE KEY UPDATE stem=VALUES(stem), keying=VALUES(keying), a=VALUES(a), b=VALUES(b), loading=VALUES(loading),
-         reserve=VALUES(reserve), kind=VALUES(kind), scale=VALUES(scale), must_answer=VALUES(must_answer),
-         mirror=VALUES(mirror), words=VALUES(words), min_ms=VALUES(min_ms), gloss=VALUES(gloss), facet_name=VALUES(facet_name)`,
-      [testId, it.code, it.domain, it.facet, it.facet_name, it.stem, it.keying, it.a, it.b, it.loading,
-        it.reserve ? 1 : 0, it.kind, it.scale, it.must === undefined || it.must === null ? null : it.must,
-        it.mirror || null, it.words, it.min_ms, it.gloss || null, 'active', now]
-    );
-    inserted++;
-  }
+  // items — 295 rows used to be 295 separate INSERTs
+  const iCols = ['test_id', 'code', 'domain', 'facet', 'facet_name', 'stem', 'keying', 'a', 'b', 'loading',
+    'reserve', 'kind', 'scale', 'must_answer', 'mirror', 'words', 'min_ms', 'gloss', 'status', 'usage_count', 'created_at'];
+  const iRows = bank.ITEMS.map((it) => [testId, it.code, it.domain, it.facet, it.facet_name, it.stem, it.keying,
+    it.a, it.b, it.loading, it.reserve ? 1 : 0, it.kind, it.scale,
+    (it.must === undefined || it.must === null) ? null : it.must, it.mirror || null, it.words, it.min_ms,
+    it.gloss || null, 'active', 0, now]);
+  const iRes = await bulk(ctx, 'test_items', iCols, iRows,
+    ['stem', 'keying', 'a', 'b', 'loading', 'reserve', 'kind', 'scale', 'must_answer', 'mirror', 'words',
+      'min_ms', 'gloss', 'facet_name']);
+  const inserted = iRes.rows;
   if (log) log(`  ${inserted} آیتم بانک سوال`, 'ok');
 
   // norms + bands + blocks
-  for (const r of normRows()) {
-    await ctx.run(
-      `INSERT INTO test_norms (test_id, param_code, norm_key, gender, age_band, mean, sd, n, source, version)
-       VALUES (?,?,?,?,?,?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE mean=VALUES(mean), sd=VALUES(sd), n=VALUES(n), source=VALUES(source), version=VALUES(version)`,
-      [testId, r.param_code, r.norm_key, r.gender, r.age_band, r.mean, r.sd, r.n, r.source, r.version]
-    );
-  }
-  for (const r of bandRows()) {
-    await ctx.run(
-      `INSERT INTO test_bands (test_id, param_code, band_code, min_t, max_t, label, color, sort)
-       VALUES (?,?,?,?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE min_t=VALUES(min_t), max_t=VALUES(max_t), label=VALUES(label), color=VALUES(color), sort=VALUES(sort)`,
-      [testId, r.param_code, r.band_code, r.min_t, r.max_t, r.label, r.color, r.sort]
-    );
-  }
-  for (const r of blockRows()) {
-    await ctx.run(
-      `INSERT INTO content_blocks (test_id, param_code, band_code, audience, variant, field, body, updated_at)
-       VALUES (?,?,?,?,?,?,?,NOW())
-       ON DUPLICATE KEY UPDATE body=VALUES(body), updated_at=NOW()`,
-      [testId, r.param_code, r.band_code, r.audience, r.variant, r.field, r.body]
-    );
-  }
+  const nCols = ['test_id', 'param_code', 'norm_key', 'gender', 'age_band', 'mean', 'sd', 'n', 'source', 'version'];
+  await bulk(ctx, 'test_norms', nCols, normRows().map((r) => [testId, r.param_code, r.norm_key, r.gender, r.age_band, r.mean, r.sd, r.n, r.source, r.version]),
+    ['mean', 'sd', 'n', 'source', 'version']);
+  const bCols = ['test_id', 'param_code', 'band_code', 'min_t', 'max_t', 'label', 'color', 'sort'];
+  await bulk(ctx, 'test_bands', bCols, bandRows().map((r) => [testId, r.param_code, r.band_code, r.min_t, r.max_t, r.label, r.color, r.sort]),
+    ['min_t', 'max_t', 'label', 'color', 'sort']);
+
+  const cCols = ['test_id', 'param_code', 'band_code', 'audience', 'variant', 'field', 'body', 'updated_at'];
+  const cRes = await bulk(ctx, 'content_blocks', cCols, blockRows().map((r) => [testId, r.param_code, r.band_code, r.audience, r.variant, r.field, r.body, now]),
+    ['body', 'updated_at'], { maxPlaceholders: 200 }); // Persian bodies are long: smaller chunks than the default
 
   // report templates
   const tpl = [
@@ -214,28 +194,23 @@ async function seed(ctx, log) {
     { code: 'brief', name: 'خلاصه یک‌صفحه‌ای', audience: 'client', is_default: 0 },
     { code: 'org', name: 'گزارش سازمانی (بدون جزئیات حساس)', audience: 'org', is_default: 0 }
   ];
-  for (const t of tpl) {
-    await ctx.run(
-      `INSERT INTO report_templates (test_id, code, name, audience, sections, is_default, created_at)
-       VALUES (?,?,?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE name=VALUES(name), sections=VALUES(sections), audience=VALUES(audience)`,
-      [testId, t.code, t.name, t.audience, JSON.stringify(sectionsFor(t.code)), t.is_default, now]
-    );
-  }
+  const tCols = ['test_id', 'code', 'name', 'audience', 'sections', 'is_default', 'created_at'];
+  await bulk(ctx, 'report_templates', tCols, tpl.map((t) => [testId, t.code, t.name, t.audience, JSON.stringify(sectionsFor(t.code)), t.is_default, now]),
+    ['name', 'sections', 'audience']);
 
   // link the test into every seeded plan
   const plans = await ctx.all('SELECT id, code FROM plans');
   const tests = await ctx.all('SELECT id, code FROM tests');
+  const ptCols = ['plan_id', 'test_id', 'enabled', 'min_items', 'max_items'];
+  const ptRows = [];
   for (const p of plans) {
     for (const t of tests) {
-      const cap = t.code === TEST_CODE ? null : null;
-      await ctx.run(
-        `INSERT INTO plan_tests (plan_id, test_id, enabled, min_items, max_items) VALUES (?,?,1,?,?,?)
-         ON DUPLICATE KEY UPDATE enabled = 1, min_items = VALUES(min_items), max_items = VALUES(max_items)`,
-        [p.id, t.id, 100, p.code === 'TRIAL' ? 120 : 170]
-      );
+      // NB: it used to read `VALUES (?,?,1,?,?,?)` against 5 columns — a value
+      // count mismatch (MySQL error 1136) that aborted the whole install.
+      ptRows.push([p.id, t.id, 1, 100, p.code === 'TRIAL' ? 120 : 170]);
     }
   }
+  await bulk(ctx, 'plan_tests', ptCols, ptRows, ['enabled', 'min_items', 'max_items']);
   return { testId, items: inserted };
 }
 

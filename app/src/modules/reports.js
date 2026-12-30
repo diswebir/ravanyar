@@ -163,7 +163,7 @@ async function review(ctx, code) {
       const cl = await t.one('SELECT id, first_name, last_name, phone_enc FROM clients WHERE id = ?', [r.client_id]);
       const phone = cl ? cr.unprotect(cl.phone_enc, config.security.dataKey || config.security.appKey) : '';
       await t.insert('notifications', {
-        center_id: ctx.scope, to_type: 'client', to: phone || String(cl ? cl.id : ''), channel: phone ? 'sms' : 'inbox',
+        center_id: ctx.scope, to_type: 'client', recipient: phone || String(cl ? cl.id : ''), channel: phone ? 'sms' : 'inbox',
         template: 'report_published', subject: 'گزارش شما آماده است',
         body: `${cl ? cl.first_name : 'مراجع'} عزیز، گزارش آزمون شما در ${ctx.center.name} آماده مشاهده است. کد گزارش: ${r.code}`,
         payload: JSON.stringify({ report: r.code, client: r.client_id }), status: 'pending', created_at: now

@@ -311,7 +311,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   id BIGINT NOT NULL AUTO_INCREMENT,
   center_id INT NULL,
   to_type VARCHAR(20) NULL,
-  to VARCHAR(190) NULL,
+  recipient VARCHAR(190) NULL,
   channel VARCHAR(20) NOT NULL DEFAULT 'inbox',
   template VARCHAR(60) NULL,
   subject VARCHAR(200) NULL,

@@ -61,13 +61,13 @@ async function send(notification) {
   const n = notification;
   if (n.channel === 'sms') {
     if (!config.sms.enabled) return { ok: false, error: 'sms disabled' };
-    const out = await sendSms(n.to, stripLinks(n.body));
-    logger.info('sms', { to: n.to ? n.to.slice(-4) : '', ok: out.ok });
+    const out = await sendSms(n.recipient, stripLinks(n.body));
+    logger.info('sms', { to: n.recipient ? String(n.recipient).slice(-4) : '', ok: out.ok });
     return out;
   }
   if (n.channel === 'email') {
     if (!config.mail.enabled) return { ok: false, error: 'mail disabled' };
-    return sendMail(n.to, n.subject, n.body);
+    return sendMail(n.recipient, n.subject, n.body);
   }
   return { ok: true, ref: 'inbox' };
 }

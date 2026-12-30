@@ -123,7 +123,7 @@ async function createRequest(ctx) {
       device_fp: sec.clientFingerprint(ctx), created_at: now, updated_at: now
     });
     await t.insert('notifications', {
-      center_id: c.id, to_type: 'staff', to: 'queue', channel: 'inbox', template: 'center.lead',
+      center_id: c.id, to_type: 'staff', recipient: 'queue', channel: 'inbox', template: 'center.lead',
       subject: 'درخواست تازه ارزیابی', body: `${b.name} · ${ids.maskPhone(b.phone)} · هدف: ${b.purpose}${b.note ? ' — ' + ids.truncate(b.note, 200) : ''}`,
       payload: JSON.stringify({ client_id: clientId, phone_hash: hash }), status: 'pending', created_at: now
     });

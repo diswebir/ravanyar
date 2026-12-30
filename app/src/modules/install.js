@@ -65,10 +65,10 @@ async function preflight() {
     const probe = path.join(config.paths.logs, '.probe');
     fs.writeFileSync(probe, 'x'); fs.unlinkSync(probe);
   } catch (e) { dataWritable = false; }
-  push('data_writable', dataWritable, dataWritable ? 'ok' : 'error', dataWritable ? 'لاگ و کش قابل نوشتن است' : 'پوشه data/ نوشتنی نیست', 'مجوز data/ را روی 775 بگذارید.');
+  push('data_writable', dataWritable, dataWritable ? 'ok' : 'error', dataWritable ? 'لاگ و کش قابل نوشتن است' : 'پوشه data/ نوشتنی نیست', dataWritable ? '' : 'مجوز data/ را روی 775 بگذارید.');
 
   const mysqlMod = (() => { try { require.resolve('mysql2/promise'); return true; } catch (e) { return false; } })();
-  push('deps', mysqlMod, mysqlMod ? 'ok' : 'error', mysqlMod ? 'mysql2 در node_modules موجود است' : 'mysql2 نصب نیست', 'فایل ZIP کامل را استخراج کنید (پوشه node_modules باید همراه اپ باشد).');
+  push('deps', mysqlMod, mysqlMod ? 'ok' : 'error', mysqlMod ? 'mysql2 در node_modules موجود است' : 'mysql2 نصب نیست', mysqlMod ? '' : 'فایل ZIP کامل را استخراج کنید (پوشه node_modules باید همراه اپ باشد).');
 
   const https = /^https:/i.test(config.app.baseUrl || '');
   push('https', !!config.app.baseUrl, https ? 'ok' : 'warn', config.app.baseUrl ? `آدرس پایه: ${config.app.baseUrl}` : 'هنوز آدرس پایه تنظیم نشده', '');
@@ -141,16 +141,35 @@ async function testDatabase(input) {
   return out;
 }
 
+const DB_ERRORS = {
+  ER_ACCESS_DENIED_ERROR: 'نام کاربری یا رمز دیتابیس نادرست است. در cPanel → MySQL Databases، کاربر را دوباره ببینید و در صورت شک رمزِ تازه بسازید؛ توجه کنید نام کاربر کامل است (user_name) نه فقط name.',
+  ER_DBACCESS_DENIED_ERROR: 'کاربر درست است ولی به این دیتابیس وصل نشده. در cPanel → «Add User To Database» کاربر و دیتابیس را به هم وصل کنید و همه Privilegeها را تیک بزنید.',
+  ER_BAD_DB_ERROR: 'چنین دیتابیسی وجود ندارد. نام را عیناً از cPanel بردارید (معمولاً پیشوند حساب: user_dbname). اگر با «ساخت خودکار دیتابیس» می‌خواهید ادامه دهید، کاربر شما مجوز CREATE DATABASE ندارد — پس اول در cPanel بسازید.',
+  ER_HOST_NOT_PRIVILEGED: 'این نشانی(IP) اجازه اتصال ندارد. host را روی localhost بگذارید، یا در cPanel → Remote Access میزبان را مجاز کنید.',
+  ER_NOT_SUPPORTED_AUTH_MODE: 'روش احراز دیتابیس با این نسخه از درایور جور نیست. روی MySQL 8 در cPanel، برای همان کاربر گزینهٔ «Use Legacy Authentication» (mysql_native_password) را انتخاب کنید یا رمز را یک‌بار ذخیره و دوباره تست کنید.',
+  ER_NOT_SUPPORTED_AUTH_MODE_WITH_PASSWORD: 'همان مورد بالا: روش احراز کاربر دیتابیس را در cPanel عوض کنید.',
+  ECONNREFUSED: 'سرور MySQL روی این آدرس/پورت پاسخ نمی‌دهد. host باید معمولاً localhost باشد؛ اگر پورت غیرپیش‌فرض است آن را در همان فرم اصلاح کنید.',
+  ETIMEDOUT: 'اتصال طول کشید و بریده شد. host و فایروال میزبان را بررسی کنید؛ روی برخی هاست‌ها نام دیتابیس/کاربر باید با پیشوند حساب وارد شود.',
+  ENOTFOUND: 'آدرس host قابل تشخیص نیست. host را localhost بگذارید مگر میزبان نشانی دیگری داده باشد.',
+  EHOSTUNREACH: 'هاست میزبان دیتابیس از این سرور در دسترس نیست (روی بیشتر هاست‌های اشتراکی دیتابیس فقط از localhost است).',
+  EAI_AGAIN: 'نام میزبان دیتابیس موقتاً قابل حل نبود. چند لحظه بعد دوباره امتحان کنید.',
+  PROTOCOL_CONNECTION_LOST: 'اتصال در میانه قطع شد. معمولاً max_connections میزبان پر است؛ یک‌بار دیگر امتحان کنید و اگر تکرار شد به پشتیبانی هاست خبر دهید.',
+  ERR_TLS_CERT_ALTNAME_INVALID: 'گزینه SSL روشن است ولی گواهینامه میزبان با نام host نمی‌خواند. SSL را خاموش کنید (روی localhost لازم نیست).',
+  ER_WRONG_VALUE_FOR_TYPE: 'مقدار یکی از فیلدها برای این نسخهٔ دیتابیس نامعتبر است.',
+  ER_NOT_SUPPORTED_ROW_FORMAT: 'فرمت ردیف این نسخه از InnoDB پشتیبانی نمی‌کند.',
+  PROTOCOL_SEQUENCE_TIMEOUT: 'پاسخ دیتابیس به‌موقع نرسید (معمولاً شلوغی یا نسخه قدیمی). دوباره امتحان کنید.',
+};
+
 function friendlyDbError(err) {
-  switch (err && err.code) {
-    case 'ER_ACCESS_DENIED_ERROR': return 'دسترسی رد شد: نام کاربری/رمز دیتابیس نادرست است. در cPanel بخش MySQL Databases کاربر و رمز را دوباره چک کنید.';
-    case 'ER_BAD_DB_ERROR': return 'دیتابیس پیدا نشد. نام آن را در cPanel ببینید (معمولاً با پیشوند حساب شروع می‌شود: user_dbname).';
-    case 'ER_HOST_NOT_PRIVILEGED': return 'این IP اجازه اتصال ندارد. در cPanel کاربر دیتابیس را به localhost متصل کنید یا گزینه Remote Access را باز کنید.';
-    case 'ECONNREFUSED': return 'سرور MySQL روی این آدرس/پورت پاسخ نمی‌دهد. host باید معمولاً localhost باشد.';
-    case 'ETIMEDOUT': return 'اتصال timeout خورد. host و firewall میزبان را بررسی کنید.';
-    case 'ENOTFOUND': return 'آدرس host قابل تشخیص نیست.';
-    default: return 'خطای اتصال: ' + (err && err.message ? err.message : String(err));
+  const code = (err && err.code) || '';
+  if (DB_ERRORS[code]) return DB_ERRORS[code] + '  [کد خطا: ' + code + ']';
+  const msg = err && err.message ? String(err.message) : String(err);
+  // MariaDB/MySQL sometimes surface the auth problem only in the message text.
+  if (/authentication|auth.*plugin|caching_sha2/i.test(msg)) {
+    return 'روش احراز کاربر دیتابیس پشتیبانی نمی‌شود. در cPanel برای همین کاربر رمز را دوباره ذخیره کنید یا به mysql_native_password تغییر دهید.  [کد خطا: ' + (code || 'AUTH') + ']';
   }
+  if (/Too many connections/i.test(msg)) return 'میزبان به حداکثر اتصال دیتابیس رسیده است. کمی بعد دوباره امتحان کنید یا از پشتیبانی هاست افزایش max_connections را بخواهید.';
+  return 'خطای اتصال: ' + msg + (code ? '  [کد خطا: ' + code + ']' : '');
 }
 
 /* ---------------------------- 3. app settings ----------------------------- */
@@ -199,7 +218,7 @@ function writeConfig(input) {
 async function runSchema(push) {
   const results = [];
   push('شروع ساخت ساختار پایگاه داده…', 'info');
-  const list = migrate.migrationList(MIG_DIR);
+  const list = await migrate.migrationList(MIG_DIR);
   push(`${list.length} فایل مهاجرت: ${list.map((l) => l.name).join('، ')}`, 'info');
   const mig = await migrate.runMigrations(MIG_DIR, (m, t) => push(m, t));
   results.push(...mig);

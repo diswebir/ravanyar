@@ -227,8 +227,20 @@ db.setDriver({
 
 const PW = cr.hashPassword('Passw0rd!23');
 const NOW = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+/**
+ * Every window in this suite is relative to the moment it runs.
+ * It used to say `const FAR = '2026-12-20 10:00:00'` and
+ * `expires_at: SUB_END` — literal dates that were "the future"
+ * only for a few weeks. On any later machine clock the seeded QR had already
+ * expired and the subscription had lapsed, so the suite failed with 410/403 for
+ * reasons that had nothing to do with the code. Never hardcode a date here.
+ */
+function inDays(d) { return new Date(Date.now() + d * 86400000).toISOString().slice(0, 19).replace('T', ' '); }
+function daysAgo(d) { return new Date(Date.now() - d * 86400000).toISOString().slice(0, 19).replace('T', ' '); }
 const FUTURE = new Date(Date.now() + 6 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
-const FAR = '2026-12-20 10:00:00';
+const FAR = inDays(7);          // QR/token window: comfortably ahead of now
+const SUB_END = inDays(300);    // subscription must not lapse mid-suite
 
 config.security.appKey = 'test-app-key-32-bytes-long!!!!!';
 config.security.dataKey = 'test-data-key-32-bytes-long!!!!';
@@ -296,7 +308,7 @@ seed('plans', [{
   status: 'active', sort: 20, created_at: NOW, trial_days: 14, description: 'بسته حرفه‌ای'
 }]);
 seed('subscriptions', [{
-  id: 1, center_id: 7, plan_id: 2, starts_at: NOW, expires_at: '2026-12-30 10:00:00', status: 'active', seats: 10,
+  id: 1, center_id: 7, plan_id: 2, starts_at: NOW, expires_at: SUB_END, status: 'active', seats: 10,
   quota_clients: 0, quota_assessments: 0, price_paid_minor: 49000000, auto_renew: 0, created_at: NOW,
   plan_code: 'PRO', plan_name: 'حرفه‌ای', max_clients_total: 5000, max_clients_per_month: 1200,
   max_assessments_per_month: 1200, max_concurrent_sessions: 10, staff_seats: 10, allow_adaptive: 1,

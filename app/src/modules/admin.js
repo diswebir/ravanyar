@@ -82,7 +82,7 @@ async function order(ctx) {
       amount_minor: Math.round(amount), meta: JSON.stringify({ months }), created_at: start
     });
     await t.insert('notifications', {
-      center_id: null, to_type: 'platform', to: 'billing', channel: 'inbox', template: 'billing.order',
+      center_id: null, to_type: 'platform', recipient: 'billing', channel: 'inbox', template: 'billing.order',
       subject: 'فاکتور تازه: ' + number, body: `${ctx.center.name} بسته ${p.name} را برای ${ids.toFaDigits(months)} ماه انتخاب کرد.`,
       payload: JSON.stringify({ invoice: number, center: ctx.scope }), status: 'pending', created_at: start
     });
@@ -295,7 +295,7 @@ async function createCenter(ctx) {
       price_paid_minor: 0, created_at: start
     });
     await t.insert('subscription_events', { center_id: cid, subscription_id: sid, kind: 'created', type: 'created', from_code: null, to_code: plan.code, amount_minor: 0, meta: JSON.stringify({ by: ctx.user.id }), created_at: start });
-    await t.insert('notifications', { center_id: cid, to_type: 'staff', to: 'inbox', channel: 'inbox', template: 'center.welcome', subject: 'سامانه راه افتاد', body: `مرکز ${b.name} ساخته شد. از بخش «درخواست ارزیابی» اولین کد QR را بسازید.`, payload: JSON.stringify({ center: cid }), status: 'sent', sent_at: start, created_at: start });
+    await t.insert('notifications', { center_id: cid, to_type: 'staff', recipient: 'inbox', channel: 'inbox', template: 'center.welcome', subject: 'سامانه راه افتاد', body: `مرکز ${b.name} ساخته شد. از بخش «درخواست ارزیابی» اولین کد QR را بسازید.`, payload: JSON.stringify({ center: cid }), status: 'sent', sent_at: start, created_at: start });
     return { cid, uid };
   });
   await tenancy.audit(ctx, 'center.create', { type: 'center', id: out.cid }, { slug, owner: out.uid });
@@ -395,7 +395,7 @@ async function markPaid(ctx) {
       await t.run("UPDATE subscriptions SET status = 'active', price_paid_minor = ? WHERE id = ?", [inv.amount_minor, inv.subscription_id]);
       await t.run('UPDATE centers SET status = ? WHERE id = ? AND status = ?', ['active', s.center_id, 'trial']);
       await t.insert('subscription_events', { center_id: s.center_id, subscription_id: s.id, kind: 'paid', type: 'paid', from_code: s.status, to_code: 'active', amount_minor: inv.amount_minor, meta: JSON.stringify({ invoice: inv.number, by: ctx.user.id }), created_at: now });
-      await t.insert('notifications', { center_id: s.center_id, to_type: 'staff', to: 'inbox', channel: 'inbox', template: 'billing.paid', subject: 'اشتراک فعال شد', body: `فاکتور ${inv.number} تأیید شد و بسته ${plan ? plan.name : ''} فعال است.`, payload: JSON.stringify({ invoice: inv.number }), status: 'sent', sent_at: now, created_at: now });
+      await t.insert('notifications', { center_id: s.center_id, to_type: 'staff', recipient: 'inbox', channel: 'inbox', template: 'billing.paid', subject: 'اشتراک فعال شد', body: `فاکتور ${inv.number} تأیید شد و بسته ${plan ? plan.name : ''} فعال است.`, payload: JSON.stringify({ invoice: inv.number }), status: 'sent', sent_at: now, created_at: now });
     }
   });
   tenancy.forgetCenter(inv.center_id);

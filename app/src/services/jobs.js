@@ -68,7 +68,7 @@ async function lapse() {
     await db.run("UPDATE subscriptions SET status = 'expired' WHERE id = ?", [s.id]);
     await db.insert('subscription_events', { center_id: s.center_id, subscription_id: s.id, type: 'expired', kind: 'expired', created_at: now, meta: JSON.stringify({ via: 'cron' }) });
     await db.insert('notifications', {
-      center_id: s.center_id, to_type: 'staff', to: 'inbox', channel: 'inbox', template: 'billing.expired',
+      center_id: s.center_id, to_type: 'staff', recipient: 'inbox', channel: 'inbox', template: 'billing.expired',
       subject: 'اشتراک به پایان رسید', body: 'اشتراک این مرکز تمام شده است. برای ادامه صدور کد QR از بخش «بسته‌ها» اقدام کنید؛ تا ۷ روز پس از پایان، فرصت تمدید دارید.',
       payload: JSON.stringify({ subscription: s.id }), status: 'pending', created_at: now
     });
@@ -110,7 +110,7 @@ async function handle(j) {
         await queueNotify(rep, c);
       } else {
         await db.insert('notifications', {
-          center_id: rep.center_id, to_type: 'staff', to: 'queue', channel: 'inbox', template: 'report.queue',
+          center_id: rep.center_id, to_type: 'staff', recipient: 'queue', channel: 'inbox', template: 'report.queue',
           subject: 'گزارش در انتظار بررسی', body: `گزارش ${rep.code} با حکم ${rep.integrity_verdict || '—'} آماده بررسی است.`,
           payload: JSON.stringify({ report: rep.code }), status: 'sent', sent_at: ids.sqlDate(new Date()), created_at: ids.sqlDate(new Date())
         });
@@ -157,7 +157,7 @@ async function queueNotify(rep, c) {
   const phone = cl.phone_enc ? cr.unprotect(cl.phone_enc, config.security.dataKey || config.security.appKey) : '';
   const link = (config.app.baseUrl || '') + '/p/report/' + rep.code;
   await db.insert('notifications', {
-    center_id: rep.center_id, to_type: 'client', to: phone || String(cl.id), channel: phone && config.sms.enabled ? 'sms' : 'inbox',
+    center_id: rep.center_id, to_type: 'client', recipient: phone || String(cl.id), channel: phone && config.sms.enabled ? 'sms' : 'inbox',
     template: 'report.published', subject: 'گزارش شما آماده است',
     body: `${cl.first_name || 'مراجع'} عزیز، گزارش آزمون شما در ${c ? c.name : 'مرکز'} آماده است. کد: ${rep.code}`,
     payload: JSON.stringify({ report: rep.code, link: ids.truncate(link, 180) }), status: 'pending', created_at: ids.sqlDate(new Date())
