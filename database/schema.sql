@@ -20,11 +20,6 @@ CREATE TABLE IF NOT EXISTS accounts (
   email             VARCHAR(190) NULL,
   mobile            VARCHAR(20)  NULL,
   center_id         BIGINT UNSIGNED NULL,
-  license_code      VARCHAR(40)  NULL,
-  license_status    VARCHAR(20)  NULL,
-  license_expires_at DATETIME    NULL,
-  invoice_limit     INT UNSIGNED NULL,
-  invoice_used      INT UNSIGNED NOT NULL DEFAULT 0,
   force_password_change TINYINT(1) NOT NULL DEFAULT 0,
   last_login_at     DATETIME NULL,
   last_login_ip     VARCHAR(64) NULL,
@@ -33,7 +28,6 @@ CREATE TABLE IF NOT EXISTS accounts (
   updated_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_accounts_username (username),
-  UNIQUE KEY uq_accounts_license (license_code),
   KEY idx_accounts_center (center_id),
   KEY idx_accounts_role (role, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -91,7 +85,7 @@ CREATE TABLE IF NOT EXISTS licenses (
   exam_codes     TEXT NULL,
   client_limit   INT UNSIGNED NOT NULL DEFAULT 0,
   clients_used   INT UNSIGNED NOT NULL DEFAULT 0,
-  status         VARCHAR(20)  NOT NULL DEFAULT 'unused',  -- unused | active | expired | revoked
+  status         VARCHAR(20)  NOT NULL DEFAULT 'active',  -- active | superseded (با صدور لایسنس جدید) | revoked
   issued_by      BIGINT UNSIGNED NULL,
   notes          VARCHAR(500) NULL,
   issued_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -233,6 +227,7 @@ CREATE TABLE IF NOT EXISTS tokens (
   client_mobile  VARCHAR(20)  NULL,
   note           VARCHAR(300) NULL,
   created_by     BIGINT UNSIGNED NULL,
+  license_id     BIGINT UNSIGNED NULL,                 -- لایسنسی که سهمیه این کارت از آن کم شده
   session_id     BIGINT UNSIGNED NULL,
   expires_at     DATETIME NOT NULL,
   claimed_at     DATETIME NULL,
@@ -242,7 +237,8 @@ CREATE TABLE IF NOT EXISTS tokens (
   PRIMARY KEY (id),
   UNIQUE KEY uq_tokens_code (public_code),
   KEY idx_tokens_center (center_id, status, created_at),
-  KEY idx_tokens_exam (exam_id)
+  KEY idx_tokens_exam (exam_id),
+  KEY idx_tokens_license (license_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------

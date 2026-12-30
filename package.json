@@ -28,7 +28,7 @@
   },
   "license": "UNLICENSED",
   "devDependencies": {
-    "lite4mariadb": "*",
-    "supertest": "^7.0.0"
+    "lite4mariadb": "0.1.2",
+    "supertest": "7.3.2"
   }
 }

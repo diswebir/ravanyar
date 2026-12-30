@@ -55,9 +55,9 @@ async function boot() {
     );
     const cpw = await hashPassword('Center12345');
     await adapter.run(
-      `INSERT INTO accounts (role,status,name,username,password_hash,center_id,license_code,license_status,invoice_limit,created_at,updated_at)
-       VALUES ('center','active',?,?,?,?,?,?,?,?,?)`,
-      ['مسئول ' + name, slug, cpw, centerId, code, 'active', limit, now, now]
+      `INSERT INTO accounts (role,status,name,username,password_hash,center_id,created_at,updated_at)
+       VALUES ('center','active',?,?,?,?,?,?)`,
+      ['مسئول ' + name, slug, cpw, centerId, now, now]
     );
     // مشتریان نمونه
     const names = ['سارا احمدی', 'محمد کریمی', 'نگار موسوی', 'امیر حسینی', 'لیلا رضایی'];

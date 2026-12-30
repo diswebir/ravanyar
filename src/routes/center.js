@@ -17,6 +17,7 @@ const { audit } = require('../lib/audit');
 const { setFlash } = require('../middleware/view');
 const { createToken, EXAM_CODE } = require('../services/exam/session');
 const { makeQrSvg } = require('../lib/qr');
+const licensing = require('../services/licensing');
 
 const router = express.Router();
 router.use(requireCenter);
@@ -36,20 +37,22 @@ async function releaseExpiredTokens(centerId) {
   try {
     const now = db.nowUtc();
     const expired = await db.get().all(
-      "SELECT id FROM tokens WHERE center_id = ? AND status = 'open' AND expires_at < ?",
+      "SELECT id, license_id FROM tokens WHERE center_id = ? AND status = 'open' AND expires_at < ?",
       [centerId, now]
     );
     if (!expired.length) return 0;
-    for (const t of expired) {
-      await db.get().run("UPDATE tokens SET status = 'expired', updated_at = ? WHERE id = ?", [now, t.id]);
-    }
-    await db.get().run(
-      'UPDATE licenses SET clients_used = GREATEST(0, clients_used - ?), updated_at = ? WHERE center_id = ? AND status = ?',
-      [expired.length, now, centerId, 'active']
-    );
+    // هر کارت سهمیه را از لایسنسی آزاد می‌کند که با آن ساخته شده است
+    await db.get().tx(async (tx) => {
+      for (const t of expired) {
+        const r = await tx.run("UPDATE tokens SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'open'", [now, t.id]);
+        if (r.affectedRows) await licensing.releaseQuota(tx, t.license_id, now);
+      }
+    });
     await audit({ actorType: 'system', centerId, action: 'token.expire', details: `released=${expired.length}` });
     return expired.length;
   } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error('[tokens] releaseExpiredTokens:', e.message);
     return 0;
   }
 }
@@ -58,7 +61,7 @@ router.get('/', async (req, res, next) => {
   try {
     const cid = centerIdOf(req);
     if (!cid) return res.redirect('/admin');
-    await releaseExpiredTokens(cid);
+    if (await releaseExpiredTokens(cid)) req.user._license = await licensing.currentLicense(cid);
     const now = db.nowUtc();
     const stats = {
       clients: await db.get().scalar('SELECT COUNT(*) AS c FROM clients WHERE center_id = ?', [cid]),
@@ -101,7 +104,7 @@ router.get('/', async (req, res, next) => {
 router.get('/tokens', async (req, res, next) => {
   try {
     const cid = centerIdOf(req);
-    await releaseExpiredTokens(cid);
+    if (await releaseExpiredTokens(cid)) req.user._license = await licensing.currentLicense(cid);
     const status = cleanStr(req.query.status, 20);
     let sql = `SELECT t.*, e.name AS exam_name,
       (SELECT full_name FROM clients WHERE id = (SELECT client_id FROM sessions WHERE token_id = t.id)) AS client_name_session
@@ -198,13 +201,17 @@ router.post('/tokens/:id/revoke', async (req, res, next) => {
     const token = await db.get().get('SELECT * FROM tokens WHERE id = ? AND center_id = ?', [id, cid]);
     if (!token) throw new NotFoundError('کارت آزمون یافت نشد.');
     if (token.status === 'open') {
-      await db.get().run('UPDATE tokens SET status = ?, updated_at = ? WHERE id = ?', ['revoked', db.nowUtc(), id]);
-      // آزادسازی سهمیه
-      if (req.user._license) {
-        await db.get().run('UPDATE licenses SET clients_used = GREATEST(0, clients_used - 1), updated_at = ? WHERE id = ?', [db.nowUtc(), req.user._license.id]);
+      const now = db.nowUtc();
+      // تغییر وضعیت و آزادسازی سهمیه اتمیک: کارت فقط یک‌بار لغو و یک‌بار آزاد می‌شود
+      const done = await db.get().tx(async (tx) => {
+        const r = await tx.run("UPDATE tokens SET status = 'revoked', updated_at = ? WHERE id = ? AND status = 'open'", [now, id]);
+        if (r.affectedRows) await licensing.releaseQuota(tx, token.license_id, now);
+        return r.affectedRows > 0;
+      });
+      if (done) {
+        await audit({ actorType: 'center', actorId: req.user.id, centerId: cid, action: 'token.revoke', entityType: 'token', entityId: id });
+        setFlash(req, 'success', 'کارت آزمون لغو شد و سهمیه آزاد شد.');
       }
-      await audit({ actorType: 'center', actorId: req.user.id, centerId: cid, action: 'token.revoke', entityType: 'token', entityId: id });
-      setFlash(req, 'success', 'کارت آزمون لغو شد و سهمیه آزاد شد.');
     }
     res.redirect('/center/tokens');
   } catch (e) {

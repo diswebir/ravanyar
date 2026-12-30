@@ -59,9 +59,9 @@ async function createTestServer(opts = {}) {
     );
     const cpw = await hashPassword(opts.centerPassword || 'Center12345');
     await adapter.run(
-      `INSERT INTO accounts (role,status,name,username,password_hash,center_id,license_code,license_status,invoice_limit,created_at,updated_at)
-       VALUES ('center','active','منشی مرکز','center1',?,?,?,?,50,?,?)`,
-      [cpw, cid, 'RS-TEST-0001', 'active', now, now]
+      `INSERT INTO accounts (role,status,name,username,password_hash,center_id,created_at,updated_at)
+       VALUES ('center','active','منشی مرکز','center1',?,?,?,?)`,
+      [cpw, cid, now, now]
     );
     center = { id: cid, licenseCode: 'RS-TEST-0001' };
   }

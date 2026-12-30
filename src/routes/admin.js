@@ -11,6 +11,8 @@
 
 const express = require('express');
 const db = require('../db');
+const licensing = require('../services/licensing');
+const { addMonths } = licensing;
 const config = require('../../config');
 const { requireSuperAdmin } = require('../middleware/auth');
 const { hashPassword, randomHumanCode } = require('../lib/security');
@@ -74,7 +76,7 @@ router.get('/centers', async (req, res, next) => {
       (SELECT COUNT(*) FROM sessions s WHERE s.center_id = c.id AND s.status = 'completed') AS completed_count,
       l.code AS license_code, l.status AS license_status, l.client_limit, l.clients_used, l.expires_at, l.package_name
       FROM centers c
-      LEFT JOIN licenses l ON l.center_id = c.id AND l.status = 'active'
+      LEFT JOIN licenses l ON l.id = (SELECT MAX(l2.id) FROM licenses l2 WHERE l2.center_id = c.id AND l2.status <> 'superseded')
       WHERE 1=1`;
     const params = [];
     if (q) {
@@ -112,7 +114,7 @@ router.post('/centers', async (req, res, next) => {
     const username = cleanStr(req.body.username, 60).toLowerCase();
     const password = String(req.body.password || '');
     const packageCode = cleanStr(req.body.package_code, 40);
-    const expiresMonths = intOr(req.body.expires_months, 12);
+    const expiresMonths = Math.max(1, Math.min(60, intOr(req.body.expires_months, 12)));
     const errors = [];
     if (!name) errors.push('نام مرکز الزامی است.');
     if (!isValidMobile(mobile)) errors.push('شماره موبایل نامعتبر است.');
@@ -140,25 +142,22 @@ router.post('/centers', async (req, res, next) => {
       .slice(0, 50) || 'center';
     const slug = slugBase + '-' + Math.random().toString(36).slice(2, 6);
     const licenseCode = 'RS-' + randomHumanCode(4) + '-' + randomHumanCode(4);
-    const expiresAt = addMonths(now, expiresMonths);
     const result = await db.get().tx(async (tx) => {
       const c = await tx.run(
         `INSERT INTO centers (name, slug, status, owner_name, mobile, phone, email, address, city, province, description, created_by, created_at, updated_at)
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [name, slug, 'active', ownerName, mobile, cleanStr(req.body.phone, 30), cleanStr(req.body.email, 190), cleanStr(req.body.address, 500), cleanStr(req.body.city, 80), cleanStr(req.body.province, 80), cleanStr(req.body.description, 2000), req.user.id, now, now]
       );
-      const l = await tx.run(
-        `INSERT INTO licenses (center_id, code, package_code, package_name, exam_codes, client_limit, clients_used, status, issued_by, activated_at, expires_at, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [c.insertId, licenseCode, pkg.code, pkg.name, pkg.exam_codes, pkg.client_limit, 0, 'active', req.user.id, now, expiresAt, now, now]
-      );
+      const licenseId = await licensing.issueLicense(tx, {
+        centerId: c.insertId, pkg, code: licenseCode, months: expiresMonths, issuedBy: req.user.id, now,
+      });
       const pwHash = await hashPassword(password);
       const a = await tx.run(
-        `INSERT INTO accounts (role, status, name, username, password_hash, mobile, center_id, license_code, license_status, invoice_limit, created_by, force_password_change, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        ['center', 'active', ownerName || name, username, pwHash, mobile, c.insertId, licenseCode, 'active', pkg.client_limit, req.user.id, 1, now, now]
+        `INSERT INTO accounts (role, status, name, username, password_hash, mobile, center_id, created_by, force_password_change, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        ['center', 'active', ownerName || name, username, pwHash, mobile, c.insertId, req.user.id, 1, now, now]
       );
-      return { centerId: c.insertId, licenseId: l.insertId, accountId: a.insertId };
+      return { centerId: c.insertId, licenseId, accountId: a.insertId };
     });
     await audit({ actorType: 'superadmin', actorId: req.user.id, centerId: result.centerId, action: 'center.create', entityType: 'center', entityId: result.centerId, details: `license=${licenseCode}`, ip: req.ip });
     setFlash(req, 'success', `مرکز «${name}» با موفقیت ساخته شد. کد لایسنس: ${licenseCode}`);
@@ -247,14 +246,12 @@ router.post('/licenses', async (req, res, next) => {
     if (!center) throw new ValidationError('مرکز نامعتبر است.');
     const now = db.nowUtc();
     const code = 'RS-' + randomHumanCode(4) + '-' + randomHumanCode(4);
-    const resIns = await db.get().run(
-      `INSERT INTO licenses (center_id, code, package_code, package_name, exam_codes, client_limit, clients_used, status, issued_by, activated_at, expires_at, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [centerId, code, pkg.code, pkg.name, pkg.exam_codes, pkg.client_limit, 0, 'active', req.user.id, now, addMonths(now, months), now, now]
+    // صدور و جایگزینی لایسنس قبلی در یک تراکنش: همیشه یک لایسنس جاری برای مرکز
+    const licenseId = await db.get().tx((tx) =>
+      licensing.issueLicense(tx, { centerId, pkg, code, months, issuedBy: req.user.id, now })
     );
-    await db.get().run('UPDATE accounts SET license_code = ?, license_status = ?, license_expires_at = ?, invoice_limit = ? WHERE center_id = ? AND role = ?', [code, 'active', addMonths(now, months), pkg.client_limit, centerId, 'center']);
-    await audit({ actorType: 'superadmin', actorId: req.user.id, centerId, action: 'license.create', entityType: 'license', entityId: resIns.insertId, details: code });
-    setFlash(req, 'success', `لایسنس ${code} صادر شد.`);
+    await audit({ actorType: 'superadmin', actorId: req.user.id, centerId, action: 'license.create', entityType: 'license', entityId: licenseId, details: code });
+    setFlash(req, 'success', `لایسنس ${code} صادر شد و لایسنس قبلی این مرکز جایگزین شد.`);
     res.redirect('/admin/licenses');
   } catch (e) {
     next(e);
@@ -266,9 +263,10 @@ router.post('/licenses/:id/revoke', async (req, res, next) => {
     const id = intOr(req.params.id);
     const lic = await db.get().get('SELECT * FROM licenses WHERE id = ?', [id]);
     if (!lic) throw new NotFoundError('لایسنس یافت نشد.');
-    await db.get().run('UPDATE licenses SET status = ?, updated_at = ? WHERE id = ?', ['revoked', db.nowUtc(), id]);
+    if (lic.status !== 'active') throw new ValidationError('فقط لایسنس فعال قابل لغو است.');
+    await db.get().run("UPDATE licenses SET status = 'revoked', updated_at = ? WHERE id = ? AND status = 'active'", [db.nowUtc(), id]);
     await audit({ actorType: 'superadmin', actorId: req.user.id, centerId: lic.center_id, action: 'license.revoke', entityType: 'license', entityId: id });
-    setFlash(req, 'success', 'لایسنس لغو شد.');
+    setFlash(req, 'success', 'لایسنس لغو شد. کارت و آزمون جدید برای این مرکز مسدود است.');
     res.redirect('/admin/licenses');
   } catch (e) {
     next(e);
@@ -391,11 +389,5 @@ router.get('/audit', async (req, res, next) => {
     next(e);
   }
 });
-
-function addMonths(utcStr, months) {
-  const d = new Date(utcStr.replace(' ', 'T') + 'Z');
-  d.setUTCMonth(d.getUTCMonth() + months);
-  return d.toISOString().slice(0, 19).replace('T', ' ');
-}
 
 module.exports = router;

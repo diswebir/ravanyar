@@ -88,15 +88,51 @@ function d2g(jdn) {
 
 const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
 
-/** تبدیل Date (یا رشته ISO) به {jy, jm, jd, monthName} */
+/**
+ * منطقه زمانی نمایش: تهران (UTC+03:30، بدون DST از ۱۴۰۱).
+ * همه زمان‌ها در پایگاه‌داده UTC ذخیره می‌شوند؛ هاست ممکن است UTC یا هر منطقه دیگری
+ * باشد، بنابراین نمایش نباید به ساعت محلی سرور وابسته باشد.
+ */
+const DISPLAY_TZ = 'Asia/Tehran';
+const tehranFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: DISPLAY_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** ورودی را به Date تبدیل می‌کند؛ رشته‌های بدون منطقهٔ زمانی (فرمت DB) UTC فرض می‌شوند */
+function toInstant(input) {
+  if (input instanceof Date) return input;
+  if (typeof input === 'string') {
+    const s = input.trim();
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      return new Date(s.replace(' ', 'T') + 'Z');
+    }
+    return new Date(s);
+  }
+  return new Date(input);
+}
+
+/** اجزای تاریخ/ساعت میلادی به وقت تهران */
+function tehranParts(input) {
+  const date = toInstant(input);
+  if (isNaN(date.getTime())) return null;
+  const p = {};
+  for (const part of tehranFmt.formatToParts(date)) p[part.type] = part.value;
+  const hour = Number(p.hour) % 24; // بعضی موتورها ساعت نیمه‌شب را 24 می‌دهند
+  return { gy: Number(p.year), gm: Number(p.month), gd: Number(p.day), hour, minute: Number(p.minute) };
+}
+
+/** تبدیل زمان به {jy, jm, jd, monthName} بر اساس تاریخ تهران */
 function toJalali(input) {
   if (input === null || input === undefined || input === '') return null;
-  const date = input instanceof Date ? input : new Date(input);
-  if (isNaN(date.getTime())) return null;
-  const gy = date.getFullYear();
-  const gm = date.getMonth() + 1;
-  const gd = date.getDate();
-  const j = d2j(g2d(gy, gm, gd));
+  const t = tehranParts(input);
+  if (!t) return null;
+  const j = d2j(g2d(t.gy, t.gm, t.gd));
   return { ...j, monthName: MONTHS[j.jm - 1] };
 }
 
@@ -106,25 +142,25 @@ function faDigits(str, opts = {}) {
   return String(str).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 }
 
+const pad2 = (n) => String(n).padStart(2, '0');
+
 function formatJalali(input, opts = {}) {
   const j = toJalali(input);
   if (!j) return '—';
-  const pad = (n) => String(n).padStart(2, '0');
   if (opts.long) return faDigits(`${j.jd} ${j.monthName} ${j.jy}`, opts);
   if (opts.time) {
-    const date = input instanceof Date ? input : new Date(input);
-    return faDigits(`${j.jy}/${pad(j.jm)}/${pad(j.jd)} ساعت ${pad(date.getHours())}:${pad(date.getMinutes())}`, opts);
+    const t = tehranParts(input);
+    return faDigits(`${j.jy}/${pad2(j.jm)}/${pad2(j.jd)} ساعت ${pad2(t.hour)}:${pad2(t.minute)}`, opts);
   }
-  return faDigits(`${j.jy}/${pad(j.jm)}/${pad(j.jd)}`, opts);
+  return faDigits(`${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`, opts);
 }
 
-/** رشته تاریخ و ساعت شمسی (برای گزارش‌ها) */
+/** رشته تاریخ و ساعت شمسی (برای گزارش‌ها) به وقت تهران */
 function formatJalaliDateTime(input, opts = {}) {
   const j = toJalali(input);
   if (!j) return '—';
-  const date = input instanceof Date ? input : new Date(input);
-  const pad = (n) => String(n).padStart(2, '0');
-  return faDigits(`${j.jy}/${pad(j.jm)}/${pad(j.jd)} - ${pad(date.getHours())}:${pad(date.getMinutes())}`, opts);
+  const t = tehranParts(input);
+  return faDigits(`${j.jy}/${pad2(j.jm)}/${pad2(j.jd)} - ${pad2(t.hour)}:${pad2(t.minute)}`, opts);
 }
 
 /** سن از تاریخ تولد */

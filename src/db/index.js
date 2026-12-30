@@ -178,6 +178,7 @@ function createMysql(cfg) {
 
 /** آداپتور برای تزریق در تست (مثلاً lite4mariadb) */
 function createFromRaw(raw) {
+  let txQueue = Promise.resolve();
   const adapter = {
     kind: raw.kind || 'custom',
     async all(sql, params) {
@@ -209,20 +210,29 @@ function createFromRaw(raw) {
     async exec(sql) {
       return raw.execMulti ? raw.execMulti(sql) : raw.exec(sql);
     },
-    async tx(fn) {
-      raw.exec('START TRANSACTION');
-      try {
-        const out = await fn(adapter);
-        raw.exec('COMMIT');
-        return out;
-      } catch (e) {
+    /**
+     * تراکنش‌ها روی یک اتصال مشترک اجرا می‌شوند؛ برای جلوگیری از تداخل
+     * START/COMMIT/ROLLBACK درخواست‌های هم‌زمان، هر تراکنش در صف می‌ماند.
+     * (در MySQL واقعی هر تراکنش اتصال جدا از pool دارد و این صف لازم نیست.)
+     */
+    tx(fn) {
+      const run = txQueue.then(async () => {
+        raw.exec('START TRANSACTION');
         try {
-          raw.exec('ROLLBACK');
-        } catch (_) {
-          /* ignore */
+          const out = await fn(adapter);
+          raw.exec('COMMIT');
+          return out;
+        } catch (e) {
+          try {
+            raw.exec('ROLLBACK');
+          } catch (_) {
+            /* ignore */
+          }
+          throw e;
         }
-        throw e;
-      }
+      });
+      txQueue = run.catch(() => {});
+      return run;
     },
     async health() {
       await adapter.all('SELECT 1 AS ok');

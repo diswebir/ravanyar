@@ -24,6 +24,7 @@ const { buildNarrative } = require('./narrative');
 const { audit } = require('../../lib/audit');
 const { randomToken } = require('../../lib/security');
 const { AppError, ConflictError, NotFoundError, ForbiddenError } = require('../../lib/http');
+const licensing = require('../licensing');
 const domainsDef = require('../../content/neo-pir/domains');
 
 const EXAM_CODE = 'NEO-PIR';
@@ -70,15 +71,10 @@ async function buildEngine(examRow, questionRows) {
 async function createToken({ centerId, examId, createdBy, clientName, clientMobile, note, ttlHours = 48 }) {
   const center = await db.get().get('SELECT * FROM centers WHERE id = ?', [centerId]);
   if (!center) throw new NotFoundError('مرکز یافت نشد.');
-  const license = await db.get().get('SELECT * FROM licenses WHERE center_id = ? AND status = ?', [centerId, 'active']);
+  const license = await licensing.currentLicense(centerId);
   if (!license) throw new ForbiddenError('لایسنس فعال برای این مرکز وجود ندارد.');
   const now = db.nowUtc();
-  if (license.expires_at && license.expires_at < now) throw new ForbiddenError('لایسنس منقضی شده است.');
-
-  // سهمیه: هر مراجع (توکن) یک واحد از client limit
-  if (license.client_limit && license.clients_used >= license.client_limit) {
-    throw new ForbiddenError('سهمیه مراجعین این بسته تکمیل شده است. برای ارتقای بسته با پشتیبانی تماس بگیرید.');
-  }
+  licensing.assertCanIssueCard(license, now); // پیام واضح؛ تضمین اتمیک در زیر
 
   const publicCode = randomCode(10);
   const secret = randomToken(24);
@@ -86,13 +82,20 @@ async function createToken({ centerId, examId, createdBy, clientName, clientMobi
     .toISOString()
     .slice(0, 19)
     .replace('T', ' ');
-  const res = await db.get().run(
-    `INSERT INTO tokens (center_id, exam_id, public_code, secret_hash, status, client_name, client_mobile, note, created_by, expires_at, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [centerId, examId, publicCode, sha256(secret), 'open', clientName || null, clientMobile || null, note || null, createdBy, expires, now, now]
-  );
-  // سهمیه را مصرف کن (رزرو)
-  await db.get().run('UPDATE licenses SET clients_used = clients_used + 1, updated_at = ? WHERE id = ?', [now, license.id]);
+
+  // رزرو سهمیه و ساخت کارت در یک تراکنش: اگر رزرو ناموفق باشد (درخواست هم‌زمان
+  // که سهمیه را گرفته)، کارتی ساخته نمی‌شود و تغییری ثبت نمی‌گردد.
+  const res = await db.get().tx(async (tx) => {
+    const reserved = await licensing.reserveQuota(tx, license, now);
+    if (!reserved) {
+      throw new ForbiddenError('سهمیه مراجعین این بسته تکمیل شده است. برای ارتقای بسته با پشتیبانی تماس بگیرید.');
+    }
+    return tx.run(
+      `INSERT INTO tokens (center_id, exam_id, public_code, secret_hash, status, client_name, client_mobile, note, created_by, license_id, expires_at, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [centerId, examId, publicCode, sha256(secret), 'open', clientName || null, clientMobile || null, note || null, createdBy, license.id, expires, now, now]
+    );
+  });
   await audit({ actorType: 'center', actorId: createdBy, centerId, action: 'token.create', entityType: 'token', entityId: res.insertId });
   return { id: res.insertId, publicCode, secret, expiresAt: expires };
 }
@@ -120,10 +123,14 @@ async function resolveToken(publicCode, secret) {
   const exam = await db.get().get('SELECT * FROM exams WHERE id = ?', [token.exam_id]);
   if (!exam) throw new NotFoundError('آزمون مربوط به این کد یافت نشد.');
   const center = await db.get().get('SELECT * FROM centers WHERE id = ?', [token.center_id]);
-  const license = await db.get().get('SELECT * FROM licenses WHERE center_id = ? AND status = ?', [token.center_id, 'active']);
-  if (!license) throw new ForbiddenError('لایسنس این مرکز فعال نیست.');
-  // آیا جلسه‌ای برای این توکن ساخته شده؟
+  const license = await licensing.currentLicense(token.center_id);
+  // آیا جلسه‌ای برای این توکن ساخته شده؟ (ادامه آزمون نیمه‌کاره همیشه مجاز است)
   const session = await db.get().get('SELECT * FROM sessions WHERE token_id = ? ORDER BY id DESC LIMIT 1', [token.id]);
+  // شروع آزمون جدید با لایسنس لغوشده/منقضی‌شده مسدود است؛ گزارش‌های قبلی باز می‌مانند
+  if (!session) {
+    const problem = licensing.licenseProblem(license, db.nowUtc());
+    if (problem) throw new ForbiddenError(problem);
+  }
   return { token, exam, center, license, session };
 }
 

@@ -17,6 +17,7 @@ async function makeTestDb({ loadDataDir } = {}) {
     throw new Error('lite4mariadb برای تست نصب نیست. npm install lite4mariadb --no-save را اجرا کنید.');
   }
   const db = await Lite4MariaDB.create(loadDataDir ? { loadDataDir } : {});
+  let txQueue = Promise.resolve();
   const adapter = {
     kind: 'lite4mariadb',
     _db: db,
@@ -42,21 +43,28 @@ async function makeTestDb({ loadDataDir } = {}) {
       // اجرای چند دستور (بدون split؛ MariaDB WASM پشتیبانی می‌کند)
       return db.execMulti ? db.execMulti(sql) : db.exec(sql);
     },
-    async tx(fn) {
-      db.exec('START TRANSACTION');
-      try {
-        db.exec('SET autocommit = 0');
-        const out = await fn(adapter);
-        db.exec('COMMIT');
-        return out;
-      } catch (e) {
+    /**
+     * یک اتصال مشترک دارد؛ تراکنش‌ها در صف اجرا می‌شوند تا START/COMMIT/ROLLBACK
+     * هم‌زمان با هم تداخل نکنند. autocommit را هرگز خاموش نمی‌کنیم.
+     */
+    tx(fn) {
+      const run = txQueue.then(async () => {
+        db.exec('START TRANSACTION');
         try {
-          db.exec('ROLLBACK');
-        } catch (_) {
-          /* ignore */
+          const out = await fn(adapter);
+          db.exec('COMMIT');
+          return out;
+        } catch (e) {
+          try {
+            db.exec('ROLLBACK');
+          } catch (_) {
+            /* ignore */
+          }
+          throw e;
         }
-        throw e;
-      }
+      });
+      txQueue = run.catch(() => {});
+      return run;
     },
     async health() {
       await adapter.all('SELECT 1 AS ok');

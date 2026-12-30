@@ -9,6 +9,7 @@
  */
 
 const db = require('../db');
+const licensing = require('../services/licensing');
 const { UnauthorizedError, ForbiddenError } = require('../lib/http');
 
 /** بارگذاری کاربر از نشست در req.user */
@@ -26,11 +27,8 @@ async function loadUser(req, res, next) {
     // بررسی لایسنس برای نقش مرکز
     if (account.role === 'center' && account.center_id) {
       const center = await db.get().get('SELECT * FROM centers WHERE id = ?', [account.center_id]);
-      const license = account.license_code
-        ? await db.get().get('SELECT * FROM licenses WHERE code = ?', [account.license_code])
-        : null;
       account._center = center || null;
-      account._license = license || null;
+      account._license = (await licensing.currentLicense(account.center_id)) || null;
     }
     req.user = account;
     next();
