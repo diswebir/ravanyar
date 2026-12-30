@@ -49,6 +49,10 @@ async function main() {
       await db.get().health();
       // eslint-disable-next-line no-console
       console.log('[db] connected to MySQL');
+      // ارتقای اسکیمای نصب‌های قبلی (لایسنس‌ها و tokens.license_id) — idempotent
+      const { upgradeSchema } = require('./src/db/upgrade');
+      const up = await upgradeSchema(db.get());
+      if (up.changed) console.log('[db] اسکیمای لایسنس به‌روزرسانی شد');
     } catch (e) {
       // eslint-disable-next-line no-console
       console.error('[db] connection failed:', e.message);
