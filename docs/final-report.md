@@ -27,8 +27,8 @@
 
 | فایل | حجم | محتوا | برای چه کسی |
 |---|---|---|---|
-| `releases/ravansanj-host-1.0.0.zip` | **۱.۸۴ MB** | کد اجرایی + `node_modules` (۸۸ بسته تولیدی) + INSTALL.txt | آپلود مستقیم روی هاست، **بدون npm install** |
-| `releases/ravansanj-source-1.0.0.zip` | **۰.۴۴ MB** | کد + تست‌ها + همه مستندات + `agent.md` | تحویل به تیم فنی / آرشیو |
+| `installion/ravansanj-host-1.0.0.zip` | **۱.۸۴ MB** | کد اجرایی + `node_modules` (۸۸ بسته تولیدی) + INSTALL.txt | آپلود مستقیم روی هاست، **بدون npm install** |
+| `releases/ravansanj-source-1.0.0.zip` (فقط توسعه) | **۰.۴۴ MB** | کد + تست‌ها + همه مستندات + `agent.md` | تحویل به تیم فنی؛ با `npm run zip:source` ساخته می‌شود |
 
 بسته هاست شامل ۹۷۵ فایل است و از استخراج تازه بدون هیچ مرحله‌ای بوت می‌شود.
 
@@ -52,7 +52,7 @@
 | گام | کار |
 |---|---|
 | ۱ | در cPanel → *MySQL Databases* یک دیتابیس و یک کاربر بسازید و کاربر را با دسترسی ALL به دیتابیس وصل کنید. |
-| ۲ | `ravansanj-host-1.0.0.zip` را در `~/ravansanj` (خارج از `public_html`) آپلود و استخراج کنید. |
+| ۲ | `installion/ravansanj-host-1.0.0.zip` را در `~/ravansanj` (خارج از `public_html`) آپلود و استخراج کنید. |
 | ۳ | در *Setup Node.js App*: Application root = `ravansanj`، Application URL = دامنه، Startup file = `server.js`، سپس **Run NPM Install** را بزنید (برای اطمینان؛ بسته از قبل نصب دارد) و **Restart** کنید. |
 | ۴ | دو متغیر محیطی اضافه کنید: `APP_SECRET` و `SESSION_SECRET` — هر کدام ۳۲ کاراکتر تصادفی. |
 | ۵ | دامنه را باز کنید → ویزارد نصب خودکار باز می‌شود → پیش‌نیازها → اطلاعات MySQL (دکمه «تست اتصال») → حساب سوپرادمین → پایان. |

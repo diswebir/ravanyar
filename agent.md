@@ -112,7 +112,7 @@ GET  /exam/:uuid/report→ computeScores + buildNarrative، ذخیره در resu
 - پاسخ سوالی که قبلاً ثبت شده **قابل تغییر نیست** ⇒ `409 ANSWER_LOCKED`.
 - تنها استثنا: تکرار *همان* درخواست با *همان مقدار* (قطعی شبکه) که بی‌اثر پذیرفته می‌شود.
 - کلاینت (`public/js/exam.js`) با دیدن `ORDER`/`ANSWER_LOCKED` خودش را **همگام می‌کند** و سوال جاری را دوباره می‌گیرد؛ هرگز به صفحه خطای بن‌بست نمی‌رود.
-- تست نگهبان: `tests/http.test.js › آزمون یک‌طرفه است`.
+- تست نگهبان: `tests/integration/http.test.js › آزمون یک‌طرفه است`.
 
 ### تغییر بانک سوال
 فایل‌های `src/content/neo-pir/*.js` فقط داده هستند. اگر متن یا تعداد را تغییر دادید، هم‌زمان اجرا کنید:
@@ -155,7 +155,7 @@ npm test                       # تست‌های engine و یکپارچگی مت
 ### ارتقای اسکیما
 1. `database/schema.sql` را ویرایش کنید (همیشه `IF NOT EXISTS` و `utf8mb4`).
 2. اگر ستون جدید NOT NULL است، `DEFAULT` بگذارید تا نصب‌های قبلی نشکنند.
-3. تست نصب را اجرا کنید: `node --test tests/install.test.js`.
+3. تست نصب را اجرا کنید: `npm run test:integration`.
 
 ---
 
@@ -163,9 +163,10 @@ npm test                       # تست‌های engine و یکپارچگی مت
 
 ```bash
 npm test                 # ۴۰ تست: engine، lib، HTTP کامل، نصب
-node --test tests/exam-engine.test.js   # فقط موتور آزمون
-node --test tests/http.test.js          # جریان کامل HTTP (نیازمند lite4mariadb + supertest)
-node --test tests/install.test.js       # ویزارد نصب
+npm test                                 # همه سوییت‌ها (unit + integration + package)
+npm run test:unit                        # موتور آزمون، کتابخانه‌ها، جلالی، رابط کاربری (بدون DB)
+npm run test:integration                 # HTTP، نصب، لایسنس، ارتقای اسکیمای قدیمی (نیازمند lite4mariadb + supertest)
+npm run test:package                     # بسته‌بندی و نگهبان‌های ساختاری
 ```
 
 - تست‌ها از **MariaDB واقعی کامپایل‌شده به WebAssembly** (`lite4mariadb`) استفاده می‌کنند — نه mock. اسکیمای واقعی MySQL اجرا می‌شود.

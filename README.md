@@ -26,7 +26,7 @@
 
 > راهنمای کامل با تصویر در [`docs/install-guide.md`](docs/install-guide.md)
 
-1. **آپلود**: فایل `ravansanj-host.zip` را در File Manager آپلود و در پوشه `ravansanj` استخراج کنید.
+1. **آپلود**: فایل `installion/ravansanj-host-1.0.0.zip` را در File Manager آپلود و در پوشه `ravansanj` استخراج کنید.
 2. **اپ Node.js**: در cPanel → *Setup Node.js App* → Create Application
    - Application root: `ravansanj`
    - Application startup file: `server.js`

@@ -10,7 +10,7 @@
 - [ ] Node.js نسخه **۱۸ یا ۲۰**
 - [ ] **MySQL** (تقریباً همه هاست‌ها دارند)
 - [ ] دامنه یا زیردامنه متصل (مثلاً `sanj.example.com`)
-- [ ] فایل `ravansanj-host.zip` روی کامپیوتر شما
+- [ ] فایل `ravansanj-host-1.0.0.zip` (پوشه `installion/`) روی کامپیوتر شما
 
 ---
 
@@ -19,7 +19,7 @@
 1. وارد **cPanel** شوید.
 2. به **File Manager** بروید.
 3. وارد پوشه `home/username/` شوید (نه `public_html`).
-4. دکمه **Upload** را بزنید و `ravansanj-host.zip` را آپلود کنید.
+4. دکمه **Upload** را بزنید و `ravansanj-host-1.0.0.zip` را آپلود کنید.
 5. روی فایل zip کلیک راست → **Extract** → مسیر مقصد: `ravansanj`
 
 پس از استخراج، مسیر شما باید این‌طور باشد:
