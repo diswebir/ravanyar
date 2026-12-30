@@ -4,23 +4,49 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title><%= title %> · <%= typeof siteName !== 'undefined' ? siteName : '' %></title>
+  <meta name="color-scheme" content="light">
+  <title><%= title %> · <%= siteName %></title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="<%= typeof bodyClass !== 'undefined' ? bodyClass : '' %>" <%- typeof bodyAttrs !== 'undefined' ? bodyAttrs : '' %>>
-<header class="topbar">
-  <div class="brand"><a href="/"><%= typeof siteName !== 'undefined' ? siteName : '' %></a></div>
-  <% if (typeof user !== 'undefined' && user) { %>
-  <nav>
-    <% if (user.role === 'super_admin') { %><a href="/admin">مدیریت سامانه</a><% } %>
-    <% if (user.role !== 'super_admin') { %>
-      <a href="/c">داشبورد</a>
-      <a href="/c/assignments/new">ارجاع آزمون</a>
-      <a href="/c/patients">مراجعین</a>
-      <% if (user.role === 'center_owner') { %><a href="/c/users">کاربران</a><% } %>
-    <% } %>
-    <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">خروج</button></form>
-  </nav>
-  <% } %>
+<body class="<%= locals.patient ? 'patient' : 'staff' %><%= locals.bodyClass ? ' ' + bodyClass : '' %>"<% if (locals.eventUrl) { %> data-event-url="<%= eventUrl %>"<% } %>>
+<% if (!locals.patient && user) { %>
+<% const isAdmin = user.role === 'super_admin'; %>
+<header class="app-header no-print">
+  <div class="inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">ز</span>
+      <span><%= siteName %></span>
+    </a>
+    <nav class="nav" aria-label="منوی اصلی">
+      <% const items = isAdmin
+        ? [['/admin', 'مدیریت سامانه'], ['/admin/health', 'عیب‌یابی']]
+        : [['/c', 'داشبورد'], ['/c/assignments', 'ارجاع‌ها'], ...(['center_owner','secretary'].includes(user.role) ? [['/c/assignments/new', 'ارجاع جدید']] : []), ['/c/patients', 'مراجعین'], ...(user.role === 'center_owner' ? [['/c/users', 'کاربران مرکز']] : [])]; %>
+      <% items.forEach(([href, label]) => { %>
+        <a href="<%= href %>" class="<%= (currentPath === href || (href !== '/c' && href !== '/admin' && currentPath.startsWith(href + '/'))) ? 'active' : '' %>"><%= label %></a>
+      <% }) %>
+    </nav>
+    <div class="header-end">
+      <div class="user-chip">
+        <strong><%= user.full_name %></strong>
+        <span><%= roleFa[user.role] %><% if (user.center_name) { %> · <%= user.center_name %><% } %></span>
+      </div>
+      <a class="btn secondary sm" href="/account/password">تغییر رمز</a>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn ghost sm">خروج</button>
+      </form>
+    </div>
+  </div>
 </header>
-<main class="container">
+<% } %>
+<% if (locals.patient) { %>
+<header class="patient-top no-print">
+  <div class="inner">
+    <span class="brand"><span class="brand-mark" aria-hidden="true">ز</span><span><%= siteName %></span></span>
+    <span class="muted small">اتصال امن</span>
+  </div>
+</header>
+<% } %>
+<main class="container<%= locals.width ? ' ' + width : '' %>" id="main">
+<% if (locals.flash) { %><div class="alert ok" role="status"><span>✓</span><div><%= flash %></div></div><% } %>
+<% if (locals.flashErr) { %><div class="alert err" role="alert"><span>!</span><div><%= flashErr %></div></div><% } %>

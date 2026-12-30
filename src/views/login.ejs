@@ -1,12 +1,22 @@
-<%- include('_head', { title, user: null, csrf: locals.csrf }) %>
-<section class="card narrow">
-  <h1>ورود به سامانه</h1>
-  <% if (error) { %><p class="alert"><%= error %></p><% } %>
-  <form method="post" action="/login" class="stack">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>ایمیل <input type="email" name="email" required autocomplete="username" dir="ltr"></label>
-    <label>رمز عبور <input type="password" name="password" required autocomplete="current-password" dir="ltr"></label>
-    <button class="btn">ورود</button>
-  </form>
-</section>
+<%- include('_head', { title, width: 'narrow' }) %>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <span class="brand-mark" aria-hidden="true">ز</span>
+    <h1>ورود به سامانه</h1>
+    <p class="lead">ایمیل و رمز عبور خود را وارد کنید.</p>
+    <% if (error) { %><div class="alert err" role="alert"><span>!</span><div><%= error %></div></div><% } %>
+    <form method="post" action="/login" class="stack" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field">
+        <label for="email">ایمیل</label>
+        <input id="email" type="email" name="email" required autocomplete="username" dir="ltr" value="<%= email || '' %>" autofocus>
+      </div>
+      <div class="field">
+        <label for="password">رمز عبور</label>
+        <input id="password" type="password" name="password" required autocomplete="current-password" dir="ltr">
+      </div>
+      <button class="btn block">ورود</button>
+    </form>
+  </div>
+</div>
 <%- include('_foot') %>

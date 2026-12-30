@@ -1,21 +1,24 @@
-<%- include('_head', { title, user, csrf }) %>
-<h1>مراجعین مرکز</h1>
+<%- include('_head', { title, width: 'wide' }) %>
+<div class="page-head"><div><h1>مراجعین مرکز</h1><p>فقط مراجعین همین مرکز نمایش داده می‌شوند.</p></div></div>
 <section class="card">
-  <table>
+  <% if (!patients.length) { %>
+    <div class="empty"><strong>هنوز مراجعه‌کننده‌ای ثبت‌نام نکرده است</strong>پس از اسکن QR و ثبت‌نام، مراجعین اینجا ظاهر می‌شوند.</div>
+  <% } else { %>
+  <div class="table-wrap"><table class="table">
     <thead><tr><th>نام</th><th>سال تولد</th><th>جنسیت</th><th>آخرین آزمون</th><th>ثبت‌نام</th><th></th></tr></thead>
     <tbody>
     <% patients.forEach(p => { %>
       <tr>
-        <td><%= p.first_name %> <%= p.last_name %></td>
-        <td><%= p.birth_year || '—' %></td>
-        <td><%= {female:'زن', male:'مرد', other:'سایر', unspecified:'—'}[p.gender] %></td>
-        <td><%= p.completed_at || p.last_completed_at ? new Date(p.last_completed_at || p.completed_at).toLocaleDateString('fa-IR') : 'در انتظار' %></td>
-        <td><%= new Date(p.created_at).toLocaleDateString('fa-IR') %></td>
-        <td><% if (p.last_assignment_id) { %><a href="/c/assignments/<%= p.last_assignment_id %>">جزئیات</a><% } %></td>
+        <td><strong><%= p.first_name %> <%= p.last_name %></strong></td>
+        <td class="ltr"><%= p.birth_year || '—' %></td>
+        <td><%= GENDER_FA[p.gender] %></td>
+        <td class="nowrap"><%= p.last_completed_at ? new Date(p.last_completed_at).toLocaleDateString('fa-IR') : 'در انتظار' %></td>
+        <td class="nowrap small"><%= new Date(p.created_at).toLocaleDateString('fa-IR') %></td>
+        <td><% if (p.last_assignment_id) { %><a href="/c/assignments/<%= p.last_assignment_id %>">ارجاع</a><% } %></td>
       </tr>
     <% }) %>
     </tbody>
-  </table>
-  <% if (!patients.length) { %><p class="muted">هنوز مراجعه‌کننده‌ای ثبت نشده است.</p><% } %>
+  </table></div>
+  <% } %>
 </section>
 <%- include('_foot') %>

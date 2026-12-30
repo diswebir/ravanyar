@@ -1,0 +1,35 @@
+<%- include('_head', { title, width: 'wide' }) %>
+<div class="page-head">
+  <div><h1>عیب‌یابی سامانه</h1><p>بررسی سلامت سرور، دیتابیس، فایل‌ها و تنظیمات. زمان بررسی: <span class="ltr"><%= new Date(report.at).toLocaleString('fa-IR') %></span></p></div>
+  <div class="page-actions"><a class="btn secondary" href="/admin/health">بررسی دوباره</a></div>
+</div>
+<% if (report.summary.error) { %>
+  <div class="alert err"><span>!</span><div><strong><%= report.summary.error %> خطا</strong> باید برطرف شود تا سامانه درست کار کند.</div></div>
+<% } else if (report.summary.warn) { %>
+  <div class="alert warn"><span>!</span><div><%= report.summary.warn %> هشدار وجود دارد که بهتر است بررسی شود.</div></div>
+<% } else { %>
+  <div class="alert ok"><span>✓</span><div>همه‌ی بررسی‌ها سالم هستند.</div></div>
+<% } %>
+<section class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th style="width:32%">بررسی</th><th style="width:12%">وضعیت</th><th>جزئیات</th></tr></thead>
+    <tbody>
+    <% report.checks.forEach(c => { %>
+      <tr>
+        <td><strong><%= c.label %></strong></td>
+        <td><span class="badge <%= c.level === 'ok' ? 'ok' : c.level === 'warn' ? 'warn' : 'danger' %>"><%= c.level === 'ok' ? 'سالم' : c.level === 'warn' ? 'هشدار' : 'خطا' %></span></td>
+        <td class="small"><%= c.detail %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>راهنمای سریع</h2>
+  <ul class="muted small">
+    <li>اگر «migration ها» خطا دارد، صفحه‌ی ویزارد را دوباره باز نکنید؛ با پشتیبانی تماس بگیرید تا migration باقی‌مانده اجرا شود.</li>
+    <li>اگر اتصال MySQL خطا دارد، مقادیر <code>DB_HOST</code>، <code>DB_NAME</code>، <code>DB_USER</code> و <code>DB_PASSWORD</code> را در فایل <code>.env</code> بررسی کنید.</li>
+    <li>برای اجرای همین بررسی از ترمینال (در صورت دسترسی): <code>node scripts/doctor.js</code></li>
+  </ul>
+</section>
+<%- include('_foot') %>

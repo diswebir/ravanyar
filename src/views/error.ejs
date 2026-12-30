@@ -1,3 +1,7 @@
-<%- include('_head', { title, user: locals.user, csrf: locals.csrf }) %>
-<section class="card"><h1><%= title %></h1><p><%= message %></p><p><a href="/">بازگشت به صفحه‌ی اصلی</a></p></section>
+<%- include('_head', { title, width: 'narrow' }) %>
+<section class="card" style="margin-top:2rem">
+  <h1><%= title %></h1>
+  <p class="muted"><%= message %></p>
+  <div class="actions-row"><a class="btn" href="/">بازگشت به صفحه‌ی اصلی</a></div>
+</section>
 <%- include('_foot') %>

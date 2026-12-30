@@ -4,21 +4,32 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const ENV_FILE = path.join(ROOT, '.env');
+const LOCK_FILE = path.join(ROOT, 'install.lock');
 
-function readEnvFile() {
+/** Parses KEY=VALUE lines. Values written by the installer are JSON strings (safe for quotes, # and spaces). */
+function parseEnvText(text) {
   const out = {};
-  if (!fs.existsSync(ENV_FILE)) return out;
-  for (const raw of fs.readFileSync(ENV_FILE, 'utf8').split(/\r?\n/)) {
+  for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const i = line.indexOf('=');
     if (i < 0) continue;
-    out[line.slice(0, i).trim()] = line.slice(i + 1).trim().replace(/^"(.*)"$/, '$1');
+    const key = line.slice(0, i).trim();
+    let val = line.slice(i + 1).trim();
+    if (val.startsWith('"')) {
+      try { val = JSON.parse(val); } catch (_) { val = val.replace(/^"|"$/g, ''); }
+    }
+    out[key] = val;
   }
   return out;
 }
 
-/** Load .env into process.env without overriding real environment variables. */
+function readEnvFile() {
+  if (!fs.existsSync(ENV_FILE)) return {};
+  return parseEnvText(fs.readFileSync(ENV_FILE, 'utf8'));
+}
+
+/** Loads .env into process.env without overriding real environment variables (Passenger/cPanel wins). */
 function loadEnv() {
   for (const [k, v] of Object.entries(readEnvFile())) {
     if (process.env[k] === undefined) process.env[k] = v;
@@ -38,15 +49,12 @@ function config() {
       user: process.env.DB_USER || '',
       password: process.env.DB_PASSWORD || '',
     },
-    secret: process.env.APP_SECRET || '',
     encKey: process.env.ENCRYPTION_KEY || '',
-    trustProxy: process.env.TRUST_PROXY === '1',
-    installed: fs.existsSync(path.join(ROOT, 'install.lock')),
   };
 }
 
 function isInstalled() {
-  return fs.existsSync(path.join(ROOT, 'install.lock'));
+  return fs.existsSync(LOCK_FILE);
 }
 
-module.exports = { config, loadEnv, readEnvFile, ENV_FILE, ROOT, isInstalled };
+module.exports = { config, loadEnv, readEnvFile, parseEnvText, ENV_FILE, LOCK_FILE, ROOT, isInstalled };

@@ -1,36 +1,50 @@
-<%- include('_head', { title, user, csrf }) %>
-<h1>کاربران مرکز</h1>
-<% if (msg) { %><p class="alert ok"><%= msg %></p><% } %>
-<div class="grid2">
-<section class="card">
-  <h2>افزودن کاربر</h2>
-  <% if (error) { %><p class="alert"><%= error %></p><% } %>
-  <form method="post" action="/c/users" class="stack">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>نام و نام خانوادگی <input name="full_name" required></label>
-    <label>ایمیل <input type="email" name="email" required dir="ltr"></label>
-    <label>رمز اولیه (حداقل ۱۰ کاراکتر) <input type="password" name="password" minlength="10" required dir="ltr"></label>
-    <label>نقش
-      <select name="role">
-        <option value="secretary">منشی (ایجاد ارجاع و QR)</option>
-        <option value="clinician">روان‌شناس (مشاهده‌ی گزارش)</option>
-        <option value="center_owner">مدیر مرکز</option>
-      </select></label>
-    <button class="btn">ایجاد</button>
-  </form>
-</section>
-<section class="card">
-  <h2>لیست کاربران</h2>
-  <table>
-    <thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>آخرین ورود</th></tr></thead>
-    <tbody>
-    <% users.forEach(u => { %>
-      <tr><td><%= u.full_name %></td><td dir="ltr"><%= u.email %></td>
-        <td><%= {center_owner:'مدیر مرکز', secretary:'منشی', clinician:'روان‌شناس'}[u.role] %></td>
-        <td><%= u.last_login_at ? new Date(u.last_login_at).toLocaleString('fa-IR') : '—' %></td></tr>
-    <% }) %>
-    </tbody>
-  </table>
-</section>
+<%- include('_head', { title, width: 'wide' }) %>
+<div class="page-head"><div><h1>کاربران مرکز</h1><p>منشی، روان‌شناس و مدیران مرکز. کاربر غیرفعال نمی‌تواند وارد شود.</p></div></div>
+<div class="grid grid-aside">
+  <section class="card">
+    <div class="card-head"><div><h2>لیست کاربران</h2></div></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>آخرین ورود</th><th>وضعیت</th><th></th></tr></thead>
+      <tbody>
+      <% users.forEach(u => { %>
+        <tr>
+          <td><strong><%= u.full_name %></strong><% if (u.id === me.id) { %> <span class="badge brand">شما</span><% } %></td>
+          <td class="ltr small"><%= u.email %></td>
+          <td><%= roleFa[u.role] %></td>
+          <td class="nowrap small"><%= u.last_login_at ? new Date(u.last_login_at).toLocaleString('fa-IR') : '—' %></td>
+          <td><span class="badge <%= u.active ? 'ok' : 'danger' %>"><%= u.active ? 'فعال' : 'غیرفعال' %></span></td>
+          <td>
+            <% if (u.id !== me.id) { %>
+            <form method="post" action="/c/users/<%= u.id %>/active" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="active" value="<%= u.active ? '0' : '1' %>">
+              <button class="btn sm <%= u.active ? 'danger' : 'secondary' %>"><%= u.active ? 'غیرفعال‌سازی' : 'فعال‌سازی' %></button>
+            </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>افزودن کاربر</h2><p>رمز اولیه را به کاربر بدهید تا آن را تغییر دهد.</p></div></div>
+    <% if (error) { %><div class="alert err"><span>!</span><div><%= error %></div></div><% } %>
+    <form method="post" action="/c/users" class="stack" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label for="u_name">نام و نام خانوادگی</label><input id="u_name" name="full_name" required></div>
+      <div class="field"><label for="u_email">ایمیل</label><input id="u_email" type="email" name="email" required dir="ltr"></div>
+      <div class="field"><label for="u_pw">رمز اولیه (حداقل ۱۰ کاراکتر)</label><input id="u_pw" type="password" name="password" minlength="10" required dir="ltr" autocomplete="new-password"></div>
+      <div class="field"><label for="u_role">نقش</label>
+        <select id="u_role" name="role">
+          <option value="secretary">منشی — ساخت ارجاع و QR</option>
+          <option value="clinician">روان‌شناس — مشاهده‌ی گزارش و تأیید</option>
+          <option value="center_owner">مدیر مرکز — دسترسی کامل</option>
+        </select>
+      </div>
+      <div class="actions-row" style="margin-top:0"><button class="btn">ایجاد کاربر</button></div>
+    </form>
+  </section>
 </div>
 <%- include('_foot') %>

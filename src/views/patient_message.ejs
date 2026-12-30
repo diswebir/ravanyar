@@ -1,3 +1,6 @@
-<%- include('_head', { title, user: null, csrf: locals.csrf, bodyClass: 'patient' }) %>
-<section class="card center"><h1><%= title %></h1><p><%= message %></p></section>
-<%- include('_foot') %>
+<%- include('_head', { title, patient: true, width: 'narrow' }) %>
+<section class="card center" style="margin-top:2rem;text-align:center;padding:2rem 1.5rem">
+  <h1><%= title %></h1>
+  <p class="muted" style="margin-top:.6rem"><%= message %></p>
+</section>
+<%- include('_foot', { patient: true }) %>

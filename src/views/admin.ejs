@@ -1,69 +1,104 @@
-<%- include('_head', { title, user, csrf }) %>
-<h1>مدیریت سامانه</h1>
-<% if (flash) { %><p class="alert ok"><%= flash %></p><% } %>
-<div class="grid2">
-<section class="card">
-  <h2>ایجاد مرکز و مدیر آن</h2>
-  <form method="post" action="/admin/centers" class="stack">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>نام مرکز <input name="name" required></label>
-    <label>تلفن <input name="phone" dir="ltr"></label>
-    <label>آدرس <input name="address"></label>
-    <label>نام مدیر مرکز <input name="owner_name" required></label>
-    <label>ایمیل مدیر مرکز <input type="email" name="owner_email" required dir="ltr"></label>
-    <label>رمز اولیه (حداقل ۱۰ کاراکتر) <input type="password" name="owner_password" minlength="10" required dir="ltr"></label>
-    <button class="btn">ایجاد مرکز</button>
-  </form>
-</section>
-<section class="card">
-  <h2>تعریف پلن (بسته)</h2>
-  <form method="post" action="/admin/plans" class="stack">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>نام پلن <input name="name" required></label>
-    <label>قیمت (تومان) <input name="price" type="number" min="0" value="0" dir="ltr"></label>
-    <label>سقف تعداد مراجعین <input name="max_patients" type="number" min="1" value="50" dir="ltr" required></label>
-    <label>مدت اعتبار (روز) <input name="duration_days" type="number" min="1" value="30" dir="ltr" required></label>
-    <fieldset><legend>آزمون‌های مجاز</legend>
-      <% Object.keys(tests).forEach(k => { %><label class="check"><input type="checkbox" name="tests" value="<%= k %>" checked> <%= tests[k] %></label><% }) %>
-    </fieldset>
-    <button class="btn">ثبت پلن</button>
-  </form>
-</section>
+<%- include('_head', { title, width: 'wide' }) %>
+<% const activeSubs = centers.filter(c => c.sub_id).length; %>
+<div class="page-head">
+  <div><h1>مدیریت سامانه</h1><p>مراکز، بسته‌ها و فعال‌سازی اشتراک‌ها را از اینجا مدیریت کنید.</p></div>
+  <div class="page-actions"><a class="btn secondary" href="/admin/health">عیب‌یابی سامانه</a></div>
 </div>
+
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="stat accent"><div class="label">تعداد مراکز</div><div class="value"><%= centers.length %></div><div class="hint">کل مراکز ثبت‌شده</div></div>
+  <div class="stat"><div class="label">بسته‌ی فعال</div><div class="value"><%= activeSubs %></div><div class="hint">مراکزی که اشتراک معتبر دارند</div></div>
+  <div class="stat"><div class="label">تعلیق‌شده</div><div class="value"><%= centers.filter(c => c.status !== 'active').length %></div><div class="hint">مراکز غیرفعال</div></div>
+  <div class="stat"><div class="label">پلن‌ها</div><div class="value"><%= plans.length %></div><div class="hint">بسته‌های تعریف‌شده</div></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><div><h2>ایجاد مرکز و مدیر آن</h2><p>مدیر مرکز با ایمیل و رمز اولیه وارد می‌شود.</p></div></div>
+    <form method="post" action="/admin/centers" class="form-grid" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field"><label for="c_name">نام مرکز</label><input id="c_name" name="name" required></div>
+      <div class="field"><label for="c_phone">تلفن</label><input id="c_phone" name="phone" dir="ltr"></div>
+      <div class="field full"><label for="c_addr">آدرس</label><input id="c_addr" name="address"></div>
+      <div class="field"><label for="c_owner">نام مدیر مرکز</label><input id="c_owner" name="owner_name" required></div>
+      <div class="field"><label for="c_email">ایمیل مدیر</label><input id="c_email" type="email" name="owner_email" required dir="ltr"></div>
+      <div class="field full"><label for="c_pw">رمز اولیه (حداقل ۱۰ کاراکتر)</label><input id="c_pw" type="password" name="owner_password" minlength="10" required dir="ltr" autocomplete="new-password"></div>
+      <div class="full actions-row" style="margin-top:0"><button class="btn">ایجاد مرکز</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>تعریف پلن (بسته)</h2><p>سقف مراجعین، مدت اعتبار و آزمون‌های مجاز.</p></div></div>
+    <form method="post" action="/admin/plans" class="form-grid" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field full"><label for="p_name">نام پلن</label><input id="p_name" name="name" required></div>
+      <div class="field"><label for="p_price">قیمت (تومان، فقط نمایشی)</label><input id="p_price" name="price" type="number" min="0" value="0" dir="ltr"></div>
+      <div class="field"><label for="p_max">سقف مراجعین</label><input id="p_max" name="max_patients" type="number" min="1" value="50" dir="ltr" required></div>
+      <div class="field"><label for="p_days">مدت اعتبار (روز)</label><input id="p_days" name="duration_days" type="number" min="1" value="30" dir="ltr" required></div>
+      <div class="field"><span class="label">آزمون‌های مجاز</span>
+        <% Object.keys(tests).forEach(k => { %>
+          <label class="check"><input type="checkbox" name="tests" value="<%= k %>" checked> <%= tests[k] %></label>
+        <% }) %>
+      </div>
+      <div class="full actions-row" style="margin-top:0"><button class="btn">ثبت پلن</button></div>
+    </form>
+  </section>
+</div>
+
 <section class="card">
-  <h2>فعال‌سازی بسته برای مرکز (پرداخت دستی)</h2>
-  <form method="post" action="/admin/subscriptions" class="row">
+  <div class="card-head"><div><h2>فعال‌سازی بسته برای مرکز</h2><p>پرداخت در MVP دستی است. بعد از تأیید رسید، بسته را فعال کنید. اشتراک قبلی این مرکز لغو می‌شود.</p></div></div>
+  <% if (!centers.length || !plans.some(p => p.active)) { %>
+    <div class="empty"><strong>ابتدا یک مرکز و یک پلن بسازید</strong>هر دو مورد در بالای همین صفحه قابل تعریف هستند.</div>
+  <% } else { %>
+  <form method="post" action="/admin/subscriptions" class="toolbar">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>مرکز
-      <select name="center_id" required><% centers.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></label>
-    <label>پلن
-      <select name="plan_id" required><% plans.filter(p => p.active).forEach(p => { %><option value="<%= p.id %>"><%= p.name %> — <%= p.max_patients %> مراجعه / <%= p.duration_days %> روز</option><% }) %></select></label>
-    <label>شماره پیگیری پرداخت <input name="payment_ref" dir="ltr"></label>
-    <button class="btn">فعال‌سازی</button>
+    <div class="field" style="min-width:220px"><label for="s_center">مرکز</label>
+      <select id="s_center" name="center_id" required><% centers.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></div>
+    <div class="field" style="min-width:260px"><label for="s_plan">پلن</label>
+      <select id="s_plan" name="plan_id" required><% plans.filter(p => p.active).forEach(p => { %><option value="<%= p.id %>"><%= p.name %> — <%= p.max_patients %> مراجعه · <%= p.duration_days %> روز</option><% }) %></select></div>
+    <div class="field"><label for="s_ref">شماره پیگیری پرداخت</label><input id="s_ref" name="payment_ref" dir="ltr"></div>
+    <button class="btn">فعال‌سازی بسته</button>
   </form>
+  <% } %>
 </section>
+
 <section class="card">
-  <h2>مراکز</h2>
-  <table>
-    <thead><tr><th>مرکز</th><th>وضعیت</th><th>بسته‌ی فعال</th><th>مصرف</th><th>انقضا</th><th></th></tr></thead>
+  <div class="card-head"><div><h2>مراکز</h2><p><%= centers.length %> مرکز</p></div></div>
+  <% if (!centers.length) { %>
+    <div class="empty"><strong>هنوز مرکزی ثبت نشده است</strong>از فرم بالا اولین مرکز را بسازید.</div>
+  <% } else { %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>مرکز</th><th>مدیر (ایمیل)</th><th>وضعیت</th><th>بسته‌ی فعال</th><th>مصرف مراجعین</th><th>انقضا</th><th>عملیات</th></tr></thead>
     <tbody>
     <% centers.forEach(c => { %>
       <tr>
-        <td><%= c.name %></td>
-        <td><%= c.status === 'active' ? 'فعال' : 'تعلیق' %></td>
+        <td><strong><%= c.name %></strong><div class="small muted"><%= c.phone || '' %></div></td>
+        <td class="ltr small"><%= c.owner_email || '—' %></td>
+        <td><span class="badge <%= c.status === 'active' ? 'ok' : 'danger' %>"><%= c.status === 'active' ? 'فعال' : 'تعلیق' %></span></td>
         <td><%= c.plan_name || '—' %></td>
-        <td><%= c.sub_id ? `${c.patients_used}/${c.patients_quota}` : '—' %></td>
-        <td><%= c.ends_at ? new Date(c.ends_at).toLocaleDateString('fa-IR') : '—' %></td>
+        <td class="nowrap"><%= c.sub_id ? `${c.patients_used} / ${c.patients_quota}` : '—' %></td>
+        <td class="nowrap"><%= c.ends_at ? new Date(c.ends_at).toLocaleDateString('fa-IR') : '—' %></td>
         <td>
-          <form method="post" action="/admin/centers/<%= c.id %>/status" class="inline">
-            <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <input type="hidden" name="status" value="<%= c.status === 'active' ? 'suspended' : 'active' %>">
-            <button class="link"><%= c.status === 'active' ? 'تعلیق' : 'فعال‌سازی' %></button>
-          </form>
+          <div class="page-actions">
+            <form method="post" action="/admin/centers/<%= c.id %>/status" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="status" value="<%= c.status === 'active' ? 'suspended' : 'active' %>">
+              <button class="btn sm <%= c.status === 'active' ? 'danger' : 'secondary' %>"><%= c.status === 'active' ? 'تعلیق' : 'فعال‌سازی' %></button>
+            </form>
+            <details>
+              <summary class="link-btn small">بازنشانی رمز مدیر</summary>
+              <form method="post" action="/admin/centers/<%= c.id %>/reset-password" class="toolbar" style="margin-top:.4rem" novalidate>
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="password" name="password" minlength="10" required placeholder="رمز جدید" dir="ltr" style="min-width:150px" autocomplete="new-password">
+                <button class="btn sm">ثبت</button>
+              </form>
+            </details>
+          </div>
         </td>
       </tr>
     <% }) %>
     </tbody>
-  </table>
+  </table></div>
+  <% } %>
 </section>
 <%- include('_foot') %>

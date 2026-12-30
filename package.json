@@ -1,7 +1,7 @@
 {
   "name": "xses-psych-platform",
-  "version": "1.0.0",
-  "description": "Multi-center SaaS platform for psychological assessments (IPIP-NEO-300, Persian)",
+  "version": "1.1.0",
+  "description": "Multi-center SaaS platform for psychological assessments (IPIP-NEO-300, Persian), cPanel-ready",
   "main": "app.js",
   "private": true,
   "engines": {
@@ -9,7 +9,9 @@
   },
   "scripts": {
     "start": "node app.js",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/unit/*.test.js tests/views/*.test.js tests/smoke/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js",
+    "doctor": "node scripts/doctor.js",
     "build:items": "node scripts/build-item-bank.js",
     "build:zip": "node scripts/build-zip.js"
   },
@@ -17,7 +19,6 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
-    "dotenv": "^18.0.10",
     "ejs": "^3.1.10",
     "express": "^4.22.3",
     "express-rate-limit": "^8.7.6",

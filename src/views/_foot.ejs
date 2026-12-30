@@ -1,5 +1,7 @@
 </main>
-<footer class="foot">© <%= new Date().getFullYear() %> · این سامانه جایگزین تشخیص تخصصی نیست.</footer>
-<% if (typeof guard !== 'undefined' && guard) { %><script src="/static/guard.js" defer></script><% } %>
+<% if (!locals.patient) { %>
+<footer class="app-footer no-print">© <%= new Date().getFullYear() %> · این سامانه ابزار کمکی ارزیابی است و جایگزین تشخیص تخصصی نیست.</footer>
+<% } %>
+<script src="/static/guard.js" defer></script>
 </body>
 </html>

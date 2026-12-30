@@ -1,18 +1,22 @@
-<%- include('_head', { title, user, csrf }) %>
-<section class="card narrow">
-  <h1>ارجاع آزمون جدید</h1>
-  <% if (error) { %><p class="alert"><%= error %></p><% } %>
-  <% if (!sub) { %>
-    <p class="alert">بسته‌ی فعال ندارید.</p>
-  <% } else { %>
-  <form method="post" action="/c/assignments" class="stack">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <label>آزمون
-      <select name="test_key" required><% available.forEach(t => { %><option value="<%= t.key %>"><%= t.title %></option><% }) %></select>
-    </label>
-    <p class="muted">با ساخت QR، یک مراجعه از سهمیه‌ی بسته کم می‌شود. لینک ۷۲ ساعت اعتبار دارد و فقط یک‌بار استفاده می‌شود.</p>
+<%- include('_head', { title, width: 'narrow' }) %>
+<div class="page-head"><div><h1>ارجاع آزمون جدید</h1><p>یک آزمون انتخاب کنید تا QR آن ساخته شود.</p></div></div>
+<% if (error) { %><div class="alert err"><span>!</span><div><%= error %></div></div><% } %>
+<% if (!sub) { %>
+  <section class="card"><div class="empty"><strong>بسته‌ی فعال ندارید</strong>برای ساخت QR ابتدا باید بسته فعال شود.</div></section>
+<% } else { %>
+<form method="post" action="/c/assignments" class="card stack" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="field"><label for="tk">آزمون</label>
+    <select id="tk" name="test_key" required><% available.forEach(t => { %><option value="<%= t.key %>"><%= t.title %></option><% }) %></select>
+  </div>
+  <div class="alert info"><span>i</span><div>
+    با ساخت QR، <strong>یک مراجعه</strong> از سهمیه‌ی بسته کم می‌شود (باقی‌مانده: <strong><%= sub.remaining %></strong>).
+    لینک <strong>۷۲ ساعت</strong> اعتبار دارد، فقط یک‌بار برای یک دستگاه استفاده می‌شود و تا قبل از اسکن قابل لغو است (سهمیه برمی‌گردد).
+  </div></div>
+  <div class="actions-row" style="margin-top:0">
     <button class="btn" <%= sub.remaining <= 0 ? 'disabled' : '' %>>ساخت QR</button>
-  </form>
-  <% } %>
-</section>
+    <a class="btn secondary" href="/c/assignments">انصراف</a>
+  </div>
+</form>
+<% } %>
 <%- include('_foot') %>

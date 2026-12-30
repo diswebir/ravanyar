@@ -1,31 +1,55 @@
-<%- include('_head', { title, user, csrf }) %>
-<h1>داشبورد مرکز</h1>
-<% if (msg) { %><p class="alert ok"><%= msg %></p><% } %>
-<section class="card">
-  <h2>وضعیت بسته</h2>
-  <% if (sub) { %>
-    <p>مراجعین باقی‌مانده: <strong><%= sub.remaining %></strong> از <%= sub.patients_quota %> · اعتبار تا: <%= new Date(sub.ends_at).toLocaleDateString('fa-IR') %></p>
-    <% if (sub.remaining > 0 && ['secretary','center_owner'].includes(role)) { %><p><a class="btn" href="/c/assignments/new">ارجاع آزمون و ایجاد QR</a></p><% } %>
-  <% } else { %>
-    <p class="alert">این مرکز بسته‌ی فعال ندارد. برای فعال‌سازی با پشتیبانی تماس بگیرید.</p>
+<%- include('_head', { title, width: 'wide' }) %>
+<div class="page-head">
+  <div><h1>داشبورد مرکز</h1><p>خلاصه‌ی فعالیت مراجعین و وضعیت بسته‌ی مرکز.</p></div>
+  <% if (sub && sub.remaining > 0 && ['center_owner','secretary'].includes(user.role)) { %>
+  <div class="page-actions"><a class="btn" href="/c/assignments/new">+ ارجاع آزمون و ساخت QR</a></div>
   <% } %>
+</div>
+
+<% if (!sub) { %>
+  <div class="alert warn"><span>!</span><div><strong>این مرکز بسته‌ی فعال ندارد.</strong> برای فعال‌سازی با پشتیبانی سامانه تماس بگیرید.</div></div>
+<% } else if (sub.remaining <= 0) { %>
+  <div class="alert warn"><span>!</span><div><strong>سهمیه‌ی مراجعین تمام شده است.</strong> برای ادامه، بسته را تمدید کنید.</div></div>
+<% } %>
+
+<div class="grid grid-4" style="margin-bottom:1rem">
+  <div class="stat accent"><div class="label">مراجعه‌ی باقی‌مانده</div><div class="value"><%= sub ? sub.remaining : 0 %></div><div class="hint"><%= sub ? `از ${sub.patients_quota} مراجعه` : 'بسته‌ی فعال ندارید' %></div></div>
+  <div class="stat"><div class="label">در انتظار اسکن</div><div class="value"><%= Number(stats.pending) || 0 %></div><div class="hint">QR صادر شده و اسکن نشده</div></div>
+  <div class="stat"><div class="label">در حال آزمون</div><div class="value"><%= Number(stats.running) || 0 %></div><div class="hint">مراجعه‌کننده در میانه‌ی آزمون</div></div>
+  <div class="stat"><div class="label">تکمیل‌شده</div><div class="value"><%= Number(stats.completed) || 0 %></div><div class="hint">گزارش آماده‌ی بررسی</div></div>
+</div>
+
+<% if (sub) { %>
+<section class="card" style="margin-bottom:1rem">
+  <div class="card-head"><div><h2>وضعیت بسته</h2><p>اعتبار تا <%= new Date(sub.ends_at).toLocaleDateString('fa-IR') %> · آزمون‌های مجاز: <%= sub.tests.length %></p></div>
+    <span class="badge brand"><%= sub.patients_used %> از <%= sub.patients_quota %> استفاده شده</span></div>
+  <div class="progress" aria-label="میزان مصرف سهمیه"><div style="width: <%= Math.min(100, Math.round(sub.patients_used / sub.patients_quota * 100)) %>%"></div></div>
 </section>
+<% } %>
+
 <section class="card">
-  <h2>آخرین ارجاع‌ها</h2>
-  <table>
-    <thead><tr><th>#</th><th>آزمون</th><th>مراجعه‌کننده</th><th>وضعیت</th><th>ایجاد</th><th></th></tr></thead>
+  <div class="card-head">
+    <div><h2>آخرین ارجاع‌ها</h2><p>۱۰ ارجاع اخیر</p></div>
+    <a class="btn secondary sm" href="/c/assignments">همه‌ی ارجاع‌ها</a>
+  </div>
+  <% if (!assignments.length) { %>
+    <div class="empty"><strong>هنوز ارجاعی ثبت نشده است</strong>با دکمه‌ی «ارجاع آزمون و ساخت QR» اولین مراجعه را ثبت کنید.</div>
+  <% } else { %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>#</th><th>مراجعه‌کننده</th><th>آزمون</th><th>وضعیت</th><th>ایجاد</th><th></th></tr></thead>
     <tbody>
     <% assignments.forEach(a => { %>
       <tr>
-        <td><%= a.id %></td>
-        <td><%= a.test_key %></td>
+        <td class="ltr">#<%= a.id %></td>
         <td><%= a.first_name ? a.first_name + ' ' + a.last_name : '—' %></td>
-        <td><%= {pending:'منتظر اسکن', in_progress:'در حال آزمون', completed:'تکمیل شد', expired:'منقضی', cancelled:'لغو'}[a.status] %></td>
-        <td><%= new Date(a.created_at).toLocaleString('fa-IR') %></td>
+        <td class="small">IPIP-NEO</td>
+        <td><span class="badge <%= {pending:'info',in_progress:'warn',completed:'ok',expired:'',cancelled:'danger'}[a.status] %>"><%= STATUS_FA[a.status] %></span></td>
+        <td class="nowrap small"><%= new Date(a.created_at).toLocaleString('fa-IR') %></td>
         <td><a href="/c/assignments/<%= a.id %>">جزئیات</a></td>
       </tr>
     <% }) %>
     </tbody>
-  </table>
+  </table></div>
+  <% } %>
 </section>
 <%- include('_foot') %>

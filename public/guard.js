@@ -1,46 +1,73 @@
-// Client-side assist for the test page: reports focus loss and blocks copy/paste.
-// This is a deterrent and a signal for the clinician; the server enforces the rules.
+/* xses client helpers — no inline scripts (CSP). Anti-cheat is a deterrent and a signal;
+   the server enforces all rules. */
 (function () {
   'use strict';
+
+  // 1) Confirm dialogs on forms with data-confirm.
+  document.addEventListener('submit', function (ev) {
+    var form = ev.target;
+    var msg = form && form.getAttribute && form.getAttribute('data-confirm');
+    if (msg && !window.confirm(msg)) ev.preventDefault();
+  });
+
+  // 2) Print button.
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-action="print"]') : null;
+    if (t) window.print();
+  });
+
   var body = document.body;
   var eventUrl = body && body.getAttribute('data-event-url');
-  var csrfInput = document.querySelector('input[name="_csrf"]');
+  var answerForm = document.getElementById('answer-form');
 
-  function send(type) {
-    if (!eventUrl) return;
-    try {
-      fetch(eventUrl, {
-        method: 'POST',
-        credentials: 'same-origin',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfInput ? csrfInput.value : '' },
-        body: JSON.stringify({ type: type }),
-      });
-    } catch (e) { /* ignore */ }
-  }
-
+  // 3) Test page only: focus / clipboard events, shortcuts, double-submit lock.
   if (eventUrl) {
+    var csrfInput = document.querySelector('input[name="_csrf"]');
+    var lastSent = {};
+
+    var send = function (type) {
+      // Throttle identical events so a flapping tab does not flood the server.
+      var now = Date.now();
+      if (lastSent[type] && now - lastSent[type] < 1000) return;
+      lastSent[type] = now;
+      try {
+        fetch(eventUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfInput ? csrfInput.value : '' },
+          body: JSON.stringify({ type: type }),
+        });
+      } catch (e) { /* offline: nothing to do */ }
+    };
+
     document.addEventListener('visibilitychange', function () {
       send(document.visibilityState === 'hidden' ? 'visibility_hidden' : 'visibility_visible');
     });
     window.addEventListener('blur', function () { send('window_blur'); });
-    ['copy', 'cut', 'paste'].forEach(function (t) {
-      document.addEventListener(t, function (ev) { ev.preventDefault(); send(t); });
+    ['copy', 'cut', 'paste'].forEach(function (name) {
+      document.addEventListener(name, function (ev) { ev.preventDefault(); send(name); });
     });
     document.addEventListener('contextmenu', function (ev) { ev.preventDefault(); send('contextmenu'); });
-    document.addEventListener('keydown', function (ev) {
-      if ((ev.ctrlKey || ev.metaKey) && ['c', 'v', 'x', 'u', 's', 'p'].indexOf(ev.key.toLowerCase()) !== -1) ev.preventDefault();
-    });
-    document.addEventListener('selectstart', function (ev) { if (!ev.target.closest || !ev.target.closest('input,textarea')) ev.preventDefault(); });
-  }
 
-  // Confirm dialogs without inline handlers (CSP-friendly).
-  document.addEventListener('submit', function (ev) {
-    var msg = ev.target && ev.target.getAttribute('data-confirm');
-    if (msg && !window.confirm(msg)) ev.preventDefault();
-  });
-  document.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('[data-action="print"]');
-    if (b) window.print();
-  });
+    document.addEventListener('keydown', function (ev) {
+      var key = (ev.key || '').toLowerCase();
+      if ((ev.ctrlKey || ev.metaKey) && ['c', 'v', 'x', 'u', 's', 'p', 'a'].indexOf(key) !== -1) ev.preventDefault();
+      // Keys 1–5 choose an answer, as a convenience for keyboard users.
+      if (answerForm && /^[1-5]$/.test(key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        var btn = answerForm.querySelector('button[data-key="' + key + '"]');
+        if (btn) btn.click();
+      }
+    });
+
+    // Lock answers once one is sent, so a double tap cannot submit twice.
+    if (answerForm) {
+      answerForm.addEventListener('submit', function () {
+        // Defer: disabling now would drop the chosen answer from the submitted form data.
+        setTimeout(function () {
+          Array.prototype.forEach.call(answerForm.querySelectorAll('button'), function (b) { b.disabled = true; });
+        }, 0);
+      });
+    }
+  }
 })();

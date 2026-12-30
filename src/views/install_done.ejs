@@ -1,11 +1,14 @@
-<%- include('_head', { title, user: null, csrf: null }) %>
-<section class="card">
+<%- include('_head', { title, width: 'narrow' }) %>
+<section class="card" style="margin-top:1.5rem">
   <h1>نصب با موفقیت انجام شد</h1>
-  <ul>
-    <li>جداول دیتابیس ساخته شد و مدیر اصلی ثبت شد.</li>
-    <li>فایل <code>.env</code> و قفل نصب <code>install.lock</code> ایجاد شد. ویزارد دیگر در دسترس نیست.</li>
-    <li><strong>مهم:</strong> فایل <code>.env</code> را خصوصی نگه دارید؛ کلید <code>ENCRYPTION_KEY</code> داخل آن برای خواندن شماره تماس مراجعین لازم است و نباید گم شود.</li>
+  <p class="muted">جداول دیتابیس ساخته و حساب مدیر سامانه ثبت شد.</p>
+  <div class="alert warn" style="margin-top:1rem"><span>!</span><div>
+    <strong>مهم:</strong> فایل <code>.env</code> را خصوصی نگه دارید و از آن نسخه‌ی پشتیبان بگیرید. مقدار <code>ENCRYPTION_KEY</code> داخل آن برای خواندن شماره‌ی تماس مراجعین لازم است؛ بدون آن این داده‌ها قابل بازیابی نیست.
+  </div></div>
+  <ul class="muted">
+    <li>ویزارد دیگر در دسترس نیست (فایل <code>install.lock</code> ساخته شد).</li>
+    <li>بعد از ورود، از بخش «عیب‌یابی» وضعیت سامانه را بررسی کنید.</li>
   </ul>
-  <p><a class="btn" href="/login">ورود به سامانه</a></p>
+  <div class="actions-row"><a class="btn" href="/login">ورود به سامانه</a></div>
 </section>
 <%- include('_foot') %>

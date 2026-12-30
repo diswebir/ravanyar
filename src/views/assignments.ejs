@@ -1,0 +1,37 @@
+<%- include('_head', { title, width: 'wide' }) %>
+<div class="page-head">
+  <div><h1>ارجاع‌ها</h1><p>همه‌ی QRهای صادرشده‌ی مرکز، با وضعیت هرکدام.</p></div>
+  <% if (canCreate) { %><div class="page-actions"><a class="btn" href="/c/assignments/new">+ ارجاع جدید</a></div><% } %>
+</div>
+<section class="card">
+  <form method="get" action="/c/assignments" class="toolbar" style="margin-bottom:1rem">
+    <div class="field" style="min-width:220px"><label for="st">فیلتر وضعیت</label>
+      <select id="st" name="status" onchange="this.form.submit()">
+        <option value="">همه</option>
+        <% Object.keys(STATUS_FA).forEach(k => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= STATUS_FA[k] %></option><% }) %>
+      </select>
+    </div>
+    <noscript><button class="btn secondary">اعمال فیلتر</button></noscript>
+  </form>
+  <% if (!rows.length) { %>
+    <div class="empty"><strong>موردی پیدا نشد</strong><%= status ? 'برای این وضعیت ارجاعی وجود ندارد.' : 'هنوز ارجاعی ثبت نشده است.' %></div>
+  <% } else { %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>#</th><th>مراجعه‌کننده</th><th>وضعیت</th><th>ایجاد</th><th>انقضای لینک</th><th>گزارش</th><th></th></tr></thead>
+    <tbody>
+    <% rows.forEach(r => { %>
+      <tr>
+        <td class="ltr">#<%= r.id %></td>
+        <td><%= r.first_name ? r.first_name + ' ' + r.last_name : 'ثبت‌نام نشده' %></td>
+        <td><span class="badge <%= {pending:'info',in_progress:'warn',completed:'ok',expired:'',cancelled:'danger'}[r.status] %>"><%= STATUS_FA[r.status] %></span></td>
+        <td class="nowrap small"><%= new Date(r.created_at).toLocaleString('fa-IR') %></td>
+        <td class="nowrap small"><%= new Date(r.expires_at).toLocaleString('fa-IR') %></td>
+        <td><%= r.has_report ? (r.locked ? 'تأیید و قفل' : 'آماده‌ی بررسی') : '—' %></td>
+        <td><a href="/c/assignments/<%= r.id %>">جزئیات</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</section>
+<%- include('_foot') %>

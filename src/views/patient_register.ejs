@@ -1,31 +1,36 @@
-<%- include('_head', { title, user: null, csrf: locals.csrf, bodyClass: 'patient' }) %>
-<section class="card">
+<%- include('_head', { title, patient: true, width: 'narrow' }) %>
+<ol class="steps" aria-label="مراحل">
+  <li class="current">۱. ثبت‌نام</li>
+  <li>۲. پاسخ به سؤال‌ها</li>
+  <li>۳. پایان</li>
+</ol>
+<section class="card" style="padding:1.5rem">
   <h1>ثبت‌نام قبل از آزمون</h1>
-  <p><strong><%= test %></strong></p>
-  <p class="muted">این آزمون حدود ۳۰ تا ۴۵ دقیقه طول می‌کشد. با یک بار پاسخ دادن به هر سؤال، آن را انتخاب کنید. پاسخ‌ها را نمی‌توان به عقب برگرداند و بهتر است در محیط آرام و بدون عجله انجام شود.</p>
-  <% if (error) { %><p class="alert"><%= error %></p><% } %>
-  <form method="post" action="/t/<%= token %>/register" class="stack">
+  <p class="muted">آزمون: <strong><%= test %></strong></p>
+  <div class="reassure" style="margin:1rem 0">
+    <span aria-hidden="true">⏱</span>
+    <div>این آزمون حدود <strong>۳۰ تا ۴۵ دقیقه</strong> طول می‌کشد. لطفاً در محیط آرام و بدون عجله پاسخ دهید. هر پاسخ فقط یک‌بار ثبت می‌شود و امکان بازگشت به سؤال قبلی وجود ندارد.</div>
+  </div>
+  <% if (error) { %><div class="alert err" role="alert"><span>!</span><div><%= error %></div></div><% } %>
+  <form method="post" action="/t/<%= token %>/register" class="stack" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <div class="grid2">
-      <label>نام <input name="first_name" required maxlength="100" value="<%= form.first_name || '' %>"></label>
-      <label>نام خانوادگی <input name="last_name" required maxlength="100" value="<%= form.last_name || '' %>"></label>
-      <label>سال تولد (میلادی) <input name="birth_year" type="number" required min="1900" max="2025" dir="ltr" value="<%= form.birth_year || '' %>"></label>
-      <label>جنسیت
-        <select name="gender">
-          <option value="unspecified">ترجیح می‌دهم نگویم</option>
-          <option value="female">زن</option>
-          <option value="male">مرد</option>
-          <option value="other">سایر</option>
-        </select></label>
-      <label>تحصیلات <input name="education" maxlength="100" value="<%= form.education || '' %>"></label>
-      <label>شماره تماس (اختیاری) <input name="phone" type="tel" maxlength="20" dir="ltr" value="<%= form.phone || '' %>"></label>
+    <div class="form-grid">
+      <div class="field"><label for="fn">نام</label><input id="fn" name="first_name" required maxlength="100" autocomplete="given-name" value="<%= form.first_name || '' %>"></div>
+      <div class="field"><label for="ln">نام خانوادگی</label><input id="ln" name="last_name" required maxlength="100" autocomplete="family-name" value="<%= form.last_name || '' %>"></div>
+      <div class="field"><label for="by">سال تولد (میلادی)</label><input id="by" name="birth_year" type="number" required min="1900" max="2025" inputmode="numeric" dir="ltr" value="<%= form.birth_year || '' %>"></div>
+      <div class="field"><label for="gd">جنسیت</label>
+        <select id="gd" name="gender">
+          <% Object.keys(GENDER_FA).forEach(k => { %><option value="<%= k %>" <%= (form.gender || 'unspecified') === k ? 'selected' : '' %>><%= GENDER_FA[k] %></option><% }) %>
+        </select></div>
+      <div class="field"><label for="ed">تحصیلات <span class="hint">(اختیاری)</span></label><input id="ed" name="education" maxlength="100" value="<%= form.education || '' %>"></div>
+      <div class="field"><label for="ph">شماره‌ی تماس <span class="hint">(اختیاری)</span></label><input id="ph" name="phone" type="tel" maxlength="20" dir="ltr" inputmode="tel" value="<%= form.phone || '' %>"></div>
     </div>
-    <section class="consent">
-      <h2>رضایت‌نامه (نسخه <%= consentVersion %>)</h2>
-      <p>داده‌های شما (نام، سال تولد، پاسخ‌های آزمون و گزارش) تنها برای ارزیابی توسط مرکز مربوط استفاده می‌شود و با دیگر مراکز به اشتراک گذاشته نمی‌شود. تفسیر نتیجه توسط روان‌شناس انجام می‌شود و این آزمون جایگزین تشخیص تخصصی نیست.</p>
+    <section class="consent-box">
+      <h2 style="margin-bottom:.4rem">رضایت‌نامه (نسخه <%= consentVersion %>)</h2>
+      <p>اطلاعات شما (نام، سال تولد، پاسخ‌های آزمون و گزارش) فقط برای ارزیابی توسط <strong>همین مرکز</strong> استفاده می‌شود و با مراکز دیگر به اشتراک گذاشته نمی‌شود. نتیجه توسط روان‌شناس بررسی می‌شود و این آزمون جایگزین تشخیص تخصصی نیست.</p>
       <label class="check"><input type="checkbox" name="consent" value="yes" required> با پردازش اطلاعات خود برای این آزمون موافقم.</label>
     </section>
-    <button class="btn wide">ثبت‌نام و شروع آزمون</button>
+    <div class="actions-row" style="margin-top:.4rem"><button class="btn block">ثبت‌نام و شروع آزمون</button></div>
   </form>
 </section>
-<%- include('_foot') %>
+<%- include('_foot', { patient: true }) %>

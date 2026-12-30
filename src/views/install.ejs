@@ -1,30 +1,54 @@
-<%- include('_head', { title, user: null, csrf: null }) %>
+<%- include('_head', { title, width: 'narrow' }) %>
+<div class="page-head"><div><h1>ویزارد نصب</h1><p>این صفحه فقط یک‌بار اجرا می‌شود. بعد از نصب، دیگر در دسترس نیست.</p></div></div>
+
 <section class="card">
-  <h1>ویزارد نصب</h1>
-  <p class="muted">این صفحه فقط یک‌بار اجرا می‌شود. کلید نصب را از فایل <code>storage/install-key.txt</code> در File Manager هاست بخوانید (نیازی به SSH نیست).</p>
-  <% if (errors && errors.length) { %><ul class="alert"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul><% } %>
-  <form method="post" action="/install" class="grid">
-    <fieldset><legend>۱. کلید نصب</legend>
-      <label>کلید نصب <input name="install_key" required dir="ltr" autocomplete="off"></label>
-    </fieldset>
-    <fieldset><legend>۲. اتصال به MySQL</legend>
-      <label>آدرس سرور (Host) <input name="db_host" value="<%= form.dbHost %>" required dir="ltr"></label>
-      <label>پورت <input name="db_port" value="<%= form.dbPort %>" required dir="ltr"></label>
-      <label>نام دیتابیس <input name="db_name" value="<%= form.dbName || '' %>" required dir="ltr"></label>
-      <label>نام کاربری MySQL <input name="db_user" value="<%= form.dbUser || '' %>" required dir="ltr"></label>
-      <label>رمز MySQL <input type="password" name="db_password" dir="ltr" autocomplete="off"></label>
-      <p class="muted">در cPanel → MySQL Databases دیتابیس و کاربر را بسازید و کاربر را به دیتابیس با تمام دسترسی‌ها متصل کنید.</p>
-    </fieldset>
-    <fieldset><legend>۳. تنظیمات سامانه</legend>
-      <label>آدرس عمومی سایت (مثلاً https://example.com) <input name="base_url" value="<%= form.baseUrl %>" required dir="ltr"></label>
-      <label>نام سامانه <input name="site_name" value="<%= form.siteName || '' %>"></label>
-    </fieldset>
-    <fieldset><legend>۴. مدیر اصلی سامانه</legend>
-      <label>نام و نام خانوادگی <input name="admin_name" value="<%= form.adminName || '' %>" required></label>
-      <label>ایمیل <input type="email" name="admin_email" value="<%= form.adminEmail || '' %>" required dir="ltr"></label>
-      <label>رمز (حداقل ۱۰ کاراکتر) <input type="password" name="admin_password" required minlength="10" dir="ltr" autocomplete="new-password"></label>
-    </fieldset>
-    <button class="btn wide">نصب و راه‌اندازی</button>
-  </form>
+  <h2>۱. بررسی پیش‌نیازها</h2>
+  <div class="table-wrap" style="margin-top:.7rem">
+    <table class="table">
+      <tbody>
+      <% checks.forEach(c => { %>
+        <tr><td><%= c.label %></td><td><span class="badge <%= c.ok ? 'ok' : 'danger' %>"><%= c.ok ? 'OK' : 'نیاز به اقدام' %></span></td><td class="small muted"><%= c.detail %></td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
 </section>
+
+<form method="post" action="/install" class="stack" novalidate>
+  <% if (errors && errors.length) { %>
+  <div class="alert err"><span>!</span><ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+  <section class="card">
+    <h2>۲. کلید نصب</h2>
+    <p class="muted small">کلید را از فایل <code>storage/install-key.txt</code> در File Manager هاست بخوانید (نیازی به SSH نیست).</p>
+    <div class="field" style="margin-top:.7rem"><label for="install_key">کلید نصب</label><input id="install_key" name="install_key" required dir="ltr" autocomplete="off" value=""></div>
+  </section>
+  <section class="card">
+    <h2>۳. اتصال به MySQL</h2>
+    <p class="muted small">در cPanel → MySQL® Databases، دیتابیس و کاربر بسازید، کاربر را با دسترسی کامل به دیتابیس وصل کنید. Host معمولاً <code>localhost</code> است.</p>
+    <div class="form-grid" style="margin-top:.7rem">
+      <div class="field"><label for="db_host">Host</label><input id="db_host" name="db_host" value="<%= form.dbHost || 'localhost' %>" required dir="ltr"></div>
+      <div class="field"><label for="db_port">پورت</label><input id="db_port" name="db_port" value="<%= form.dbPort || 3306 %>" required dir="ltr" inputmode="numeric"></div>
+      <div class="field"><label for="db_name">نام دیتابیس</label><input id="db_name" name="db_name" value="<%= form.dbName || '' %>" required dir="ltr"></div>
+      <div class="field"><label for="db_user">نام کاربری MySQL</label><input id="db_user" name="db_user" value="<%= form.dbUser || '' %>" required dir="ltr"></div>
+      <div class="field full"><label for="db_password">رمز MySQL</label><input id="db_password" type="password" name="db_password" dir="ltr" autocomplete="off"></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>۴. تنظیمات سامانه</h2>
+    <div class="form-grid" style="margin-top:.7rem">
+      <div class="field full"><label for="base_url">آدرس عمومی سایت</label><input id="base_url" name="base_url" value="<%= form.baseUrl || '' %>" required dir="ltr" placeholder="https://example.com"><span class="hint">کدهای QR به همین آدرس ساخته می‌شوند. HTTPS پیشنهاد می‌شود.</span></div>
+      <div class="field full"><label for="site_name">نام سامانه / مرکز</label><input id="site_name" name="site_name" value="<%= form.siteName || '' %>"></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>۵. حساب مدیر سامانه</h2>
+    <div class="form-grid" style="margin-top:.7rem">
+      <div class="field"><label for="admin_name">نام و نام خانوادگی</label><input id="admin_name" name="admin_name" value="<%= form.adminName || '' %>" required></div>
+      <div class="field"><label for="admin_email">ایمیل</label><input id="admin_email" type="email" name="admin_email" value="<%= form.adminEmail || '' %>" required dir="ltr"></div>
+      <div class="field full"><label for="admin_password">رمز (حداقل ۱۰ کاراکتر)</label><input id="admin_password" type="password" name="admin_password" required minlength="10" dir="ltr" autocomplete="new-password"></div>
+    </div>
+  </section>
+  <div class="actions-row"><button class="btn" <%= checks.some(c => !c.ok) ? 'disabled' : '' %>>نصب و راه‌اندازی</button></div>
+</form>
 <%- include('_foot') %>
