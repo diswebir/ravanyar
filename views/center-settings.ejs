@@ -1,0 +1,25 @@
+<%- include('partials/head') %>
+<div class="grid-2 wide-left">
+  <section class="card">
+    <h2 class="h-md">مشخصات مرکز</h2>
+    <form method="post" action="/center/settings" class="stack" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field"><span>نام مرکز</span><input name="name" required minlength="2" maxlength="160" value="<%= center.name %>"></label>
+      <label class="field"><span>تلفن</span><input name="phone" maxlength="40" dir="ltr" value="<%= center.phone || '' %>"></label>
+      <label class="field"><span>نشانی</span><input name="address" maxlength="255" value="<%= center.address || '' %>"></label>
+      <div class="row end"><button class="btn">ذخیره مشخصات</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <h2 class="h-md">بسته و سهمیه</h2>
+    <dl class="kv">
+      <dt>بسته</dt><dd><%= pkg ? pkg.name : '—' %></dd>
+      <dt>سقف مراجعه</dt><dd class="ltr-num"><%= pkg ? pkg.max_assessments : 0 %></dd>
+      <dt>مصرف‌شده</dt><dd class="ltr-num"><%= center.used_assessments %></dd>
+      <dt>باقی‌مانده</dt><dd class="ltr-num"><%= status.ok ? status.remaining : 0 %></dd>
+      <dt>اعتبار تا</dt><dd><%= fmt.date(center.package_expires_at) %></dd>
+    </dl>
+    <p class="muted small top-gap">برای خرید یا تمدید بسته با پشتیبانی تماس بگیرید. پرداخت در این نسخه دستی است.</p>
+  </section>
+</div>
+<%- include('partials/foot') %>

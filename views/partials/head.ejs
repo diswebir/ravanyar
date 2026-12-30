@@ -14,10 +14,15 @@
       menu = [
         { href: '/admin', label: 'داشبورد', match: /^\/admin$/ },
         { href: '/admin/packages', label: 'بسته‌ها', match: /^\/admin\/packages/ },
+        { href: '/admin/audit', label: 'گزارش فعالیت', match: /^\/admin\/audit/ },
       ];
     } else {
       menu = [{ href: '/center', label: 'مراجعین و آزمون‌ها', match: /^\/center(\/(patients|assessments)|$)/ }];
-      if (user.role === 'owner') menu.push({ href: '/center/staff', label: 'منشی‌ها', match: /^\/center\/staff/ });
+      if (user.role === 'owner') {
+        menu.push({ href: '/center/staff', label: 'منشی‌ها', match: /^\/center\/staff/ });
+        menu.push({ href: '/center/settings', label: 'تنظیمات مرکز', match: /^\/center\/settings/ });
+        menu.push({ href: '/center/audit', label: 'گزارش فعالیت', match: /^\/center\/audit/ });
+      }
     }
     menu.push({ href: '/account', label: 'حساب کاربری', match: /^\/account/ });
   }

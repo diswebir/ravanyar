@@ -33,11 +33,14 @@
 
 <section class="card">
   <div class="card-head">
-    <h2 class="h-md">مراجعین مرکز</h2>
-    <form method="get" action="/center" class="search" role="search">
-      <input type="search" name="q" value="<%= q %>" placeholder="جستجوی نام یا تلفن" aria-label="جستجو">
-      <button class="btn ghost sm">جستجو</button>
-    </form>
+    <h2 class="h-md">مراجعین مرکز <span class="muted small ltr-num">(<%= pager.total %>)</span></h2>
+    <div class="row gap">
+      <form method="get" action="/center" class="search" role="search">
+        <input type="search" name="q" value="<%= q %>" placeholder="جستجوی نام یا تلفن" aria-label="جستجو">
+        <button class="btn ghost sm">جستجو</button>
+      </form>
+      <% if (user.role === 'owner') { %><a class="btn ghost sm" href="/center/export.csv">خروجی CSV نتایج</a><% } %>
+    </div>
   </div>
   <% if (!patients.length) { %>
     <p class="muted empty"><%= q ? 'نتیجه‌ای برای این جستجو نیست.' : 'هنوز مراجعه‌ای ثبت نشده است.' %></p>
@@ -58,6 +61,13 @@
       </tbody>
     </table>
   </div>
+  <% if (pager.pages > 1) { %>
+  <nav class="pager" aria-label="صفحه‌بندی">
+    <% if (pager.page > 1) { %><a class="btn ghost sm" href="/center?page=<%= pager.page - 1 %>&q=<%= encodeURIComponent(q) %>">قبلی</a><% } %>
+    <span class="muted small">صفحه <span class="ltr-num"><%= pager.page %></span> از <span class="ltr-num"><%= pager.pages %></span></span>
+    <% if (pager.page < pager.pages) { %><a class="btn ghost sm" href="/center?page=<%= pager.page + 1 %>&q=<%= encodeURIComponent(q) %>">بعدی</a><% } %>
+  </nav>
+  <% } %>
   <% } %>
 </section>
 <%- include('partials/foot') %>

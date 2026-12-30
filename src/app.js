@@ -3,10 +3,13 @@ const path = require('path');
 const express = require('express');
 const session = require('express-session');
 
+const crypto = require('crypto');
 const config = require('./config');
 const db = require('./db');
+const { audit } = require('./audit');
+const { rateLimit } = require('./ratelimit');
 const { securityHeaders, ensureCsrf, checkCsrf, verifyPassword } = require('./security');
-const { makeFmt, ROLE_LABEL, STATUS_LABEL, GENDER_LABEL } = require('./format');
+const { makeFmt, ROLE_LABEL, STATUS_LABEL, GENDER_LABEL, AUDIT_LABEL } = require('./format');
 const { flash } = require('./middleware-utils');
 const reportText = require('./report-text');
 
@@ -120,7 +123,9 @@ function createApp() {
     res.locals.siteName = cfg.siteName;
     res.locals.text = reportText;
     res.locals.fmt = makeFmt(cfg.timezone);
-    res.locals.labels = { role: ROLE_LABEL, status: STATUS_LABEL, gender: GENDER_LABEL };
+    res.locals.labels = { role: ROLE_LABEL, status: STATUS_LABEL, gender: GENDER_LABEL, audit: AUDIT_LABEL };
+    // صفحات داده‌ی شخصی و پنل نباید در کش مرورگر یا پروکسی بمانند
+    res.setHeader('Cache-Control', 'no-store');
     res.locals.user = null;
     res.locals.shell = false;
     res.locals.nav = req.path;
@@ -150,7 +155,8 @@ function createApp() {
     res.render('login', { title: 'ورود', error: null, email: '' });
   });
 
-  app.post('/login', checkCsrf, async (req, res, next) => {
+  const loginLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 30, message: 'تلاش ورود زیاد بود؛ ۱۰ دقیقه بعد دوباره امتحان کنید.' });
+  app.post('/login', loginLimiter, checkCsrf, async (req, res, next) => {
     const email = String(req.body.email || '').trim().toLowerCase().slice(0, 190);
     const key = `${req.ip}|${email}`;
     const fail = (status, msg) => res.status(status).render('login', { title: 'ورود', error: msg, email });
@@ -159,6 +165,10 @@ function createApp() {
       const u = await db.one("SELECT * FROM users WHERE email = ? AND status = 'active'", [email]);
       if (!u || !verifyPassword(req.body.password, u.password_hash)) {
         recordFail(key);
+        await audit(req, 'auth.login_failed', {
+          actorId: null, centerId: null,
+          target: crypto.createHash('sha256').update(email).digest('hex').slice(0, 16),
+        });
         return fail(401, 'ایمیل یا رمز عبور نادرست است.');
       }
       if (u.role !== 'superadmin') {
@@ -172,6 +182,7 @@ function createApp() {
         req.session.save((err2) => {
           if (err2) return next(err2);
           db.query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [u.id]).catch(() => {});
+          audit(req, 'auth.login', { actorId: u.id, centerId: u.center_id });
           res.redirect(u.role === 'superadmin' ? '/admin' : '/center');
         });
       });
@@ -187,7 +198,8 @@ function createApp() {
   app.use('/account', require('./routes/account'));
   app.use('/admin', require('./routes/admin'));
   app.use('/center', require('./routes/center'));
-  app.use('/t', require('./routes/patient'));
+  // آزمون‌دهنده با یک لینک کار می‌کند؛ محدودیت نرخ برای جلوگیری از حدس زدن توکن و سوءاستفاده
+  app.use('/t', rateLimit({ windowMs: 10 * 60 * 1000, max: 3000 }), require('./routes/patient'));
 
   app.use((req, res) => res.status(404).render('error', { title: 'یافت نشد', message: 'صفحه مورد نظر پیدا نشد.' }));
   // eslint-disable-next-line no-unused-vars
@@ -204,7 +216,10 @@ function createApp() {
 async function bootDb() {
   if (!config.isInstalled()) return;
   const cfg = config.loadConfig();
-  db.setPool(db.createPool(cfg.db));
+  const pool = db.createPool(cfg.db);
+  db.setPool(pool);
+  // مهاجرت خودکار: جداول جدید (مثل audit_logs) برای نصب‌های قبلی ساخته می‌شوند؛ دستورها idempotent هستند
+  await db.applySchema(pool);
 }
 
 module.exports = { createApp, bootDb };

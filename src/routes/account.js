@@ -3,6 +3,7 @@ const express = require('express');
 const db = require('../db');
 const { checkCsrf, hashPassword, verifyPassword, passwordError } = require('../security');
 const { flash } = require('../middleware-utils');
+const { audit } = require('../audit');
 
 const router = express.Router();
 router.use((req, res, next) => {
@@ -26,6 +27,7 @@ router.post('/password', checkCsrf, async (req, res, next) => {
       flash(req, 'error', passwordError(b.password));
     } else {
       await db.query('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(b.password), req.user.id]);
+      await audit(req, 'account.password');
       flash(req, 'ok', 'رمز عبور با موفقیت تغییر کرد.');
     }
     res.redirect('/account');

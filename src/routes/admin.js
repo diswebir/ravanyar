@@ -3,6 +3,8 @@ const express = require('express');
 const db = require('../db');
 const { checkCsrf, hashPassword, passwordError } = require('../security');
 const { flash } = require('../middleware-utils');
+const { audit } = require('../audit');
+const { pageOf, pageCount } = require('../paginate');
 
 const router = express.Router();
 router.use((req, res, next) => {
@@ -54,7 +56,8 @@ router.post('/packages', checkCsrf, async (req, res, next) => {
       flash(req, 'error', 'نام بسته، سقف مراجعه (۱ تا ۱۰۰٬۰۰۰) و مدت (۱ تا ۳۶۵۰ روز) را درست وارد کنید.');
       return res.redirect('/admin/packages');
     }
-    await db.query('INSERT INTO packages (name, max_assessments, duration_days, price) VALUES (?, ?, ?, ?)', [name, max, days, price]);
+    const r = await db.query('INSERT INTO packages (name, max_assessments, duration_days, price) VALUES (?, ?, ?, ?)', [name, max, days, price]);
+    await audit(req, 'package.create', { target: `package:${r.insertId}` });
     flash(req, 'ok', 'بسته جدید ثبت شد.');
     res.redirect('/admin/packages');
   } catch (e) { next(e); }
@@ -89,6 +92,7 @@ router.post('/centers', checkCsrf, async (req, res, next) => {
     } finally {
       conn.release();
     }
+    await audit(req, 'center.create', { target: `owner:${email}` });
     flash(req, 'ok', 'مرکز ایجاد و بسته فعال شد.');
     res.redirect('/admin');
   } catch (e) { next(e); }
@@ -105,6 +109,7 @@ router.post('/centers/:id/package', checkCsrf, async (req, res, next) => {
     await db.query(
       'UPDATE centers SET package_id = ?, package_expires_at = DATE_ADD(NOW(), INTERVAL ? DAY), used_assessments = 0 WHERE id = ?',
       [pkg.id, pkg.duration_days, toInt(req.params.id)]);
+    await audit(req, 'center.package', { target: `center:${toInt(req.params.id)}`, meta: { package: pkg.id } });
     flash(req, 'ok', 'بسته مرکز فعال یا تمدید شد و سهمیه از نو شروع شد.');
     res.redirect('/admin');
   } catch (e) { next(e); }
@@ -117,6 +122,7 @@ router.post('/centers/:id/status', checkCsrf, async (req, res, next) => {
     if (!c) return res.redirect('/admin');
     const to = c.status === 'active' ? 'suspended' : 'active';
     await db.query('UPDATE centers SET status = ? WHERE id = ?', [to, id]);
+    await audit(req, 'center.status', { target: `center:${id}`, meta: { to } });
     flash(req, 'ok', to === 'active' ? 'مرکز فعال شد.' : 'مرکز تعلیق شد؛ دسترسی کاربران آن قطع است.');
     res.redirect('/admin');
   } catch (e) { next(e); }
@@ -132,8 +138,20 @@ router.post('/centers/:id/owner-password', checkCsrf, async (req, res, next) => 
     }
     const r = await db.query("UPDATE users SET password_hash = ? WHERE center_id = ? AND role = 'owner'",
       [hashPassword(req.body.password), toInt(req.params.id)]);
+    if (r.affectedRows) await audit(req, 'center.owner_password', { target: `center:${toInt(req.params.id)}` });
     flash(req, r.affectedRows ? 'ok' : 'error', r.affectedRows ? 'رمز مالک مرکز تغییر کرد.' : 'مالک این مرکز پیدا نشد.');
     res.redirect('/admin');
+  } catch (e) { next(e); }
+});
+
+router.get('/audit', async (req, res, next) => {
+  try {
+    const { page, perPage, offset } = pageOf(req.query, 50);
+    const total = Number((await db.one('SELECT COUNT(*) AS n FROM audit_logs')).n) || 0;
+    const rows = await db.query(`SELECT l.id, l.action, l.target, l.meta, l.ip, l.created_at, u.name AS actor_name, c.name AS center_name
+      FROM audit_logs l LEFT JOIN users u ON u.id = l.actor_id LEFT JOIN centers c ON c.id = l.center_id
+      ORDER BY l.id DESC LIMIT ? OFFSET ?`, [perPage, offset]);
+    res.render('audit', { title: 'گزارش فعالیت سیستم', rows, scope: 'admin', pager: { page, pages: pageCount(total, perPage), total } });
   } catch (e) { next(e); }
 });
 

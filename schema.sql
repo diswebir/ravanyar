@@ -91,3 +91,16 @@ CREATE TABLE IF NOT EXISTS sessions (
   data MEDIUMTEXT NOT NULL,
   expires BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  center_id INT NULL,
+  actor_id INT NULL,
+  action VARCHAR(60) NOT NULL,
+  target VARCHAR(120) NULL,
+  meta TEXT NULL,
+  ip VARCHAR(64) NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_center (center_id, id),
+  INDEX idx_audit_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

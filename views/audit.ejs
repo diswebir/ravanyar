@@ -1,0 +1,47 @@
+<%- include('partials/head') %>
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2 class="h-md">رویدادهای ثبت‌شده</h2>
+      <p class="muted small">
+        <% if (scope === 'admin') { %>
+          همه‌ی رویدادهای حساس سیستم (ورود، تغییرات مراکز و بسته‌ها). نشانی IP فقط برای مدیر کل نمایش داده می‌شود.
+        <% } else { %>
+          رویدادهای مرکز شما: ثبت مراجعه، آزمون‌ها، تغییرات منشی‌ها و خروجی‌ها. داده‌ی شخصی مراجعین در این گزارش نیست.
+        <% } %>
+      </p>
+    </div>
+  </div>
+  <% if (!rows.length) { %>
+    <p class="muted empty">هنوز رویدادی ثبت نشده است.</p>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>زمان</th><th>کاربر</th><% if (scope === 'admin') { %><th>مرکز</th><th>IP</th><% } %><th>رویداد</th><th>هدف</th>
+        </tr>
+      </thead>
+      <tbody>
+      <% rows.forEach(function (r) { %>
+        <tr>
+          <td class="small ltr-num"><%= fmt.dateTime(r.created_at) %></td>
+          <td><%= r.actor_name || '—' %></td>
+          <% if (scope === 'admin') { %><td><%= r.center_name || '—' %></td><td class="ltr-num small"><%= r.ip || '—' %></td><% } %>
+          <td><span class="badge"><%= labels.audit[r.action] || r.action %></span></td>
+          <td class="ltr-num small"><%= r.target || '—' %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if (locals.pager && locals.pager.pages > 1) { %>
+  <nav class="pager" aria-label="صفحه‌بندی">
+    <% if (locals.pager.page > 1) { %><a class="btn ghost sm" href="?page=<%= locals.pager.page - 1 %>">قبلی</a><% } %>
+    <span class="muted small">صفحه <span class="ltr-num"><%= locals.pager.page %></span> از <span class="ltr-num"><%= locals.pager.pages %></span></span>
+    <% if (locals.pager.page < locals.pager.pages) { %><a class="btn ghost sm" href="?page=<%= locals.pager.page + 1 %>">بعدی</a><% } %>
+  </nav>
+  <% } %>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

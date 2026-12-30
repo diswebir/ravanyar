@@ -6,7 +6,7 @@
         <h2 class="h-md"><%= a.full_name %></h2>
         <div class="muted small">آزمون #<span class="ltr-num"><%= a.id %></span> · ایجاد <%= fmt.dateTime(a.created_at) %></div>
       </div>
-      <span class="badge <%= a.eff_status %>"><%= labels.status[a.eff_status] %></span>
+      <span class="badge <%= a.validity === 'cancelled' ? 'cancelled' : a.eff_status %>"><%= a.validity === 'cancelled' ? labels.status.cancelled : labels.status[a.eff_status] %></span>
     </div>
     <dl class="kv">
       <dt>پاسخ‌های ثبت‌شده</dt><dd class="ltr-num"><%= answered %></dd>
@@ -18,10 +18,16 @@
       <div class="row gap"><a class="btn" href="/center/assessments/<%= a.id %>/print" target="_blank" rel="noopener">مشاهده گزارش کامل</a></div>
     <% } %>
     <% if (a.eff_status === 'pending') { %>
-      <form method="post" action="/center/assessments/<%= a.id %>/regenerate" class="top-gap">
-        <input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="btn ghost" data-confirm="لینک فعلی باطل می‌شود. ادامه می‌دهید؟">ساخت QR جدید</button>
-      </form>
+      <div class="row gap top-gap">
+        <form method="post" action="/center/assessments/<%= a.id %>/regenerate">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn ghost" data-confirm="لینک فعلی باطل می‌شود. ادامه می‌دهید؟">ساخت QR جدید</button>
+        </form>
+        <form method="post" action="/center/assessments/<%= a.id %>/cancel">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn danger" data-confirm="این آزمون لغو و سهمیه‌اش به بسته برگردانده می‌شود. ادامه می‌دهید؟">لغو آزمون</button>
+        </form>
+      </div>
     <% } %>
   </section>
 

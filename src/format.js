@@ -13,8 +13,30 @@ const STATUS_LABEL = {
   valid: 'معتبر',
   review: 'نیازمند بررسی',
   invalid: 'نامعتبر',
+  cancelled: 'لغو شده',
 };
 const GENDER_LABEL = { female: 'زن', male: 'مرد', other: 'سایر' };
+const AUDIT_LABEL = {
+  'auth.login': 'ورود موفق',
+  'auth.login_failed': 'تلاش ورود ناموفق',
+  'account.password': 'تغییر رمز عبور',
+  'package.create': 'ایجاد بسته',
+  'center.create': 'ایجاد مرکز',
+  'center.package': 'تغییر یا تمدید بسته مرکز',
+  'center.status': 'تغییر وضعیت مرکز',
+  'center.owner_password': 'تغییر رمز مالک مرکز',
+  'center.update': 'ویرایش مشخصات مرکز',
+  'staff.create': 'ایجاد منشی',
+  'staff.status': 'تغییر وضعیت منشی',
+  'staff.password': 'تغییر رمز منشی',
+  'patient.create': 'ثبت مراجعه',
+  'patient.delete': 'حذف مراجعه و داده‌های او',
+  'assessment.create': 'ساخت آزمون',
+  'assessment.regenerate': 'ساخت QR جدید',
+  'assessment.cancel': 'لغو آزمون',
+  'assessment.complete': 'تکمیل آزمون',
+  'export.csv': 'خروجی CSV نتایج',
+};
 
 function safeTz(tz) {
   try {
@@ -38,4 +60,4 @@ function makeFmt(tz) {
   };
 }
 
-module.exports = { ROLE_LABEL, STATUS_LABEL, GENDER_LABEL, makeFmt };
+module.exports = { ROLE_LABEL, STATUS_LABEL, GENDER_LABEL, AUDIT_LABEL, makeFmt };

@@ -9,11 +9,12 @@ const db = require('../db');
 const { tx } = require('../middleware-utils');
 const { nextQuestion, computeResult } = require('../engine');
 const { BANK, LIKERT } = require('../items');
+const { audit } = require('../audit');
 
 const router = express.Router();
 const TOKEN_RE = /^[a-f0-9]{48}$/;
 const IN_PROGRESS_MAX_HOURS = 6;
-const APPROX_TOTAL = 200;
+const BANK_SIZE = BANK.length; // سقف واقعی؛ آزمون تطبیقی ممکن است زودتر تمام شود
 
 async function getByToken(token) {
   if (!TOKEN_RE.test(token)) return null;
@@ -112,7 +113,7 @@ router.get('/:token/q', async (req, res, next) => {
       const q = nextQuestion(r, a.seed);
       if (!q) {
         await finalize(conn, row);
-        return { done: true };
+        return { done: true, centerId: row.center_id, assessmentId: row.id };
       }
       if (row.current_code !== q.code) {
         await conn.query('UPDATE assessments SET current_code = ?, current_shown_at = NOW(3) WHERE id = ?', [q.code, a.id]);
@@ -121,13 +122,16 @@ router.get('/:token/q', async (req, res, next) => {
       return { q, answered: r.length, shownAt: fresh.current_shown_at };
     });
 
+    if (resp && resp.done) {
+      await audit(req, 'assessment.complete', { centerId: resp.centerId, target: `assessment:${resp.assessmentId}` });
+    }
     if (!resp || resp.done) return res.redirect(`/t/${a.token}`);
     page(res, 'patient-question', {
       testMode: true,
       token: a.token,
       q: resp.q,
       likert: LIKERT,
-      progress: { answered: resp.answered, percent: Math.min(99, Math.round((resp.answered / APPROX_TOTAL) * 100)) },
+      progress: { answered: resp.answered, percent: Math.min(99, Math.round((resp.answered / BANK_SIZE) * 100)) },
       error: req.query.err ? 'پاسخ ثبت نشد؛ لطفاً یکی از گزینه‌ها را دوباره انتخاب کنید.' : null,
     });
   } catch (e) { next(e); }
