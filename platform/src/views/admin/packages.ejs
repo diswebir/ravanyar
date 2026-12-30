@@ -1,0 +1,59 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">مدیریت بسته‌ها</h1>
+<p class="page-sub">هر بسته شامل سقف بیمار، مدت اعتبار و آزمون‌های قابل دسترس است</p>
+
+<% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">بسته جدید</div>
+    <form method="post" action="/admin/packages">
+      <div class="field" style="margin-bottom:12px"><label>نام بسته *</label><input type="text" name="name" required placeholder="پایه / حرفه‌ای / نامحدود"></div>
+      <div class="field" style="margin-bottom:12px"><label>توضیحات</label><textarea name="description" rows="2"></textarea></div>
+      <div class="form-grid">
+        <div class="field"><label>سقف بیمار *</label><input type="number" name="max_patients" min="1" value="30" required></div>
+        <div class="field"><label>مدت اعتبار (روز)</label><input type="number" name="duration_days" min="1" value="365"></div>
+      </div>
+      <div class="field" style="margin-top:12px">
+        <label>آزمون‌های قابل دسترس</label>
+        <div class="checkbox-row">
+          <% tests.forEach(function(t) { %>
+            <label><input type="checkbox" name="test_ids" value="<%= t.id %>" checked> <%= t.title %></label>
+          <% }) %>
+        </div>
+      </div>
+      <div class="form-actions"><button class="btn" type="submit">ایجاد بسته</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">فهرست بسته‌ها</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>نام</th><th>سقف بیمار</th><th>اعتبار</th><th>تخصیص‌ها</th><th>وضعیت</th><th></th></tr></thead>
+        <tbody>
+          <% packages.forEach(function(p) { %>
+            <tr>
+              <td><%= p.id %></td>
+              <td>
+                <b><%= p.name %></b>
+                <% if (p.test_titles) { %><div class="muted" style="font-size:.78rem"><%= p.test_titles %></div><% } %>
+              </td>
+              <td><%= p.max_patients %></td>
+              <td class="muted"><%= p.duration_days %> روز</td>
+              <td><%= p.assigned_count %></td>
+              <td><% if (p.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-red">غیرفعال</span><% } %></td>
+              <td>
+                <form method="post" action="/admin/packages/<%= p.id %>/toggle" class="inline">
+                  <button class="btn btn-ghost btn-sm" type="submit"><%= p.is_active ? 'غیرفعال' : 'فعال' %></button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

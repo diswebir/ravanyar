@@ -1,0 +1,47 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">جلسات آزمون و کد QR</h1>
+<p class="page-sub">کد QR را به بیمار نشان دهید؛ بیمار با موبایل اسکن می‌کند و ثبت‌نام اجباری را انجام می‌دهد</p>
+
+<% if (created) { %><div class="alert alert-ok">✅ جلسه آزمون ایجاد شد. کد QR در جدول زیر آماده است.</div><% } %>
+
+<div class="card">
+  <div class="card-title">آخرین جلسات</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>بیمار</th><th>آزمون</th><th>وضعیت</th><th>پرچم</th><th>تاریخ</th><th>QR / لینک</th></tr></thead>
+      <tbody>
+        <% sessions.forEach(function(s) { %>
+          <tr>
+            <td><%= s.id %></td>
+            <td><b><%= s.patient_name || '—' %></b></td>
+            <td class="muted"><%= s.test_title || '—' %></td>
+            <td>
+              <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل</span>
+              <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue">در حال اجرا</span>
+              <% } else if (s.status === 'pending') { %><span class="badge badge-yellow">در انتظار</span>
+              <% } else { %><span class="badge badge-gray"><%= s.status %></span><% } %>
+            </td>
+            <td><%= s.flag_count || 0 %></td>
+            <td class="muted"><%= new Date(s.created_at).toLocaleDateString('fa-IR') %></td>
+            <td>
+              <% if (s.status === 'pending' && s.qr) { %>
+                <div class="qr-box">
+                  <img src="<%= s.qr %>" alt="QR" width="110" height="110">
+                  <div class="qr-url"><%= s.exam_url %></div>
+                </div>
+              <% } else if (s.status === 'completed' && s.report_id) { %>
+                <a class="btn btn-ghost btn-sm" href="/analytics/report/<%= s.report_id %>">مشاهده گزارش</a>
+              <% } else if (s.status === 'pending') { %>
+                <span class="muted">در حال تولید...</span>
+              <% } else { %><span class="muted">—</span><% } %>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!sessions.length) { %><tr><td colspan="7" class="muted">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+  <p class="mt"><a class="btn" href="/center/new-exam">🆕 آزمون جدید</a></p>
+</div>
+<%- include('../partials/footer') %>

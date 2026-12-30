@@ -1,0 +1,54 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">مدیریت مراکز</h1>
+<p class="page-sub">ایجاد و مدیریت مراکز روان‌شناسی — هر مرکز داده‌های خود را به‌صورت منزوی می‌بیند</p>
+
+<% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">مرکز جدید</div>
+    <form method="post" action="/admin/centers">
+      <div class="field" style="margin-bottom:12px"><label>نام مرکز *</label><input type="text" name="name" required placeholder="مرکز مشاوره ..."></div>
+      <div class="form-grid">
+        <div class="field"><label>تلفن</label><input type="text" name="phone" dir="ltr" placeholder="021-..."></div>
+        <div class="field"><label>ایمیل</label><input type="email" name="email" dir="ltr"></div>
+      </div>
+      <div class="field" style="margin-top:12px"><label>آدرس</label><textarea name="address" rows="2"></textarea></div>
+      <div class="card-title mt" style="font-size:.9rem">کاربر ادمین مرکز (اختیاری)</div>
+      <div class="form-grid">
+        <div class="field"><label>نام ادمین</label><input type="text" name="admin_name"></div>
+        <div class="field"><label>ایمیل ادمین</label><input type="email" name="admin_email" dir="ltr"></div>
+        <div class="field"><label>رمز ادمین (حداقل ۶)</label><input type="password" name="admin_password" dir="ltr" minlength="6"></div>
+      </div>
+      <div class="form-actions"><button class="btn" type="submit">ایجاد مرکز</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">فهرست مراکز (<%= centers.length %>)</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>نام</th><th>ادمین</th><th>بیماران</th><th>بسته فعال</th><th>وضعیت</th><th></th></tr></thead>
+        <tbody>
+          <% centers.forEach(function(c) { %>
+            <tr>
+              <td><%= c.id %></td>
+              <td><b><%= c.name %></b></td>
+              <td class="muted"><%= c.admin_name || '—' %></td>
+              <td><%= c.patient_count %></td>
+              <td><%= c.active_packages %></td>
+              <td><% if (c.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-red">غیرفعال</span><% } %></td>
+              <td>
+                <form method="post" action="/admin/centers/<%= c.id %>/toggle" class="inline">
+                  <button class="btn btn-ghost btn-sm" type="submit"><%= c.is_active ? 'غیرفعال' : 'فعال' %></button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

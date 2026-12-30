@@ -1,0 +1,39 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">داشبورد ابرمدیر</h1>
+<p class="page-sub">نمای کلی سامانه</p>
+
+<div class="stats">
+  <div class="stat"><div class="num"><%= stats.centers %></div><div class="lbl">مرکز</div></div>
+  <div class="stat"><div class="num"><%= stats.packages %></div><div class="lbl">بسته فعال</div></div>
+  <div class="stat"><div class="num"><%= stats.patients %></div><div class="lbl">بیمار</div></div>
+  <div class="stat"><div class="num"><%= stats.sessions %></div><div class="lbl">جلسه آزمون</div></div>
+  <div class="stat"><div class="num"><%= stats.reports %></div><div class="lbl">گزارش</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">آخرین جلسات آزمون</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>بیمار</th><th>مرکز</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+      <tbody>
+        <% recent.forEach(function(s) { %>
+          <tr>
+            <td><%= s.id %></td>
+            <td><%= s.patient_name || '—' %></td>
+            <td><%= s.center_name || '—' %></td>
+            <td>
+              <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل</span>
+              <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue">در حال اجرا</span>
+              <% } else if (s.status === 'pending') { %><span class="badge badge-yellow">در انتظار</span>
+              <% } else { %><span class="badge badge-gray"><%= s.status %></span><% } %>
+            </td>
+            <td class="muted"><%= new Date(s.created_at).toLocaleDateString('fa-IR') %></td>
+          </tr>
+        <% }) %>
+        <% if (!recent.length) { %><tr><td colspan="5" class="muted">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

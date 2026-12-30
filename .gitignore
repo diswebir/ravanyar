@@ -1,0 +1,5 @@
+node_modules/
+.env
+.neosaas_installed
+dist/
+*.log

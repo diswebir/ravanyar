@@ -1,0 +1,61 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">تخصیص بسته به مرکز</h1>
+<p class="page-sub">خرید بسته به‌صورت دستی توسط مدیر سیستم انجام می‌شود (بدون درگاه پرداخت در نسخه MVP)</p>
+
+<% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+<% if (ok) { %><div class="alert alert-ok"><%= ok %></div><% } %>
+
+<div class="card">
+  <div class="card-title">تخصیص جدید</div>
+  <form method="post" action="/admin/assign">
+    <div class="form-grid">
+      <div class="field">
+        <label>مرکز *</label>
+        <select name="center_id" required>
+          <option value="">— انتخاب مرکز —</option>
+          <% centers.forEach(function(c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label>بسته *</label>
+        <select name="package_id" required>
+          <option value="">— انتخاب بسته —</option>
+          <% packages.forEach(function(p) { %><option value="<%= p.id %>"><%= p.name %> — سقف <%= p.max_patients %> بیمار</option><% }) %>
+        </select>
+      </div>
+    </div>
+    <div class="form-actions"><button class="btn" type="submit">تخصیص بسته</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-title">تخصیص‌های اخیر</div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>مرکز</th><th>بسته</th><th>سقف بیمار</th><th>تاریخ تخصیص</th><th>انقضا</th><th>وضعیت</th><th></th></tr></thead>
+      <tbody>
+        <% assignments.forEach(function(a) { %>
+          <tr>
+            <td><%= a.id %></td>
+            <td><b><%= a.center_name %></b></td>
+            <td><%= a.package_name %></td>
+            <td><%= a.max_patients_override || '—' %></td>
+            <td class="muted"><%= new Date(a.created_at).toLocaleDateString('fa-IR') %></td>
+            <td class="muted"><%= a.expires_at ? new Date(a.expires_at).toLocaleDateString('fa-IR') : 'نامحدود' %></td>
+            <td><% if (a.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-gray">لغو</span><% } %></td>
+            <td>
+              <% if (a.is_active) { %>
+                <form method="post" action="/admin/assign/<%= a.id %>/revoke" class="inline">
+                  <button class="btn btn-ghost btn-sm" type="submit">لغو</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!assignments.length) { %><tr><td colspan="8" class="muted">هنوز تخصیصی ثبت نشده است.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

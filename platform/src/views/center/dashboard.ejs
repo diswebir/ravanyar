@@ -1,0 +1,53 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">داشبورد مرکز</h1>
+<p class="page-sub">خوش آمدید، <%= user.name %></p>
+
+<div class="stats">
+  <div class="stat"><div class="num"><%= stats.patients %></div><div class="lbl">بیمار ثبت‌شده</div></div>
+  <div class="stat"><div class="num"><%= stats.active %></div><div class="lbl">آزمون فعال</div></div>
+  <div class="stat"><div class="num"><%= stats.reports %></div><div class="lbl">گزارش آماده</div></div>
+</div>
+
+<% if (package) { %>
+  <div class="alert alert-info">
+    📦 بسته فعال: <b><%= package.name %></b> — سقف <%= package.max_patients_override %> بیمار
+    <% if (package.expires_at) { %> — اعتبار تا <%= new Date(package.expires_at).toLocaleDateString('fa-IR') %><% } %>
+  </div>
+<% } else { %>
+  <div class="alert alert-error">هنوز بسته‌ای برای این مرکز فعال نشده است. با مدیر سیستم تماس بگیرید.</div>
+<% } %>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">آخرین جلسات</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>بیمار</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+        <tbody>
+          <% recent.forEach(function(s) { %>
+            <tr>
+              <td><%= s.full_name || '—' %></td>
+              <td>
+                <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل</span>
+                <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue">در حال اجرا</span>
+                <% } else if (s.status === 'pending') { %><span class="badge badge-yellow">در انتظار</span>
+                <% } else { %><span class="badge badge-gray"><%= s.status %></span><% } %>
+              </td>
+              <td class="muted"><%= new Date(s.created_at).toLocaleDateString('fa-IR') %></td>
+            </tr>
+          <% }) %>
+          <% if (!recent.length) { %><tr><td colspan="3" class="muted">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">دسترسی سریع</div>
+    <p><a class="btn" href="/center/new-exam">🆕 درخواست آزمون جدید</a></p>
+    <p class="mt"><a class="btn btn-ghost" href="/center/patients">👥 مدیریت بیماران</a></p>
+    <p class="mt"><a class="btn btn-ghost" href="/center/exams">📱 جلسات و کد QR</a></p>
+    <p class="mt"><a class="btn btn-ghost" href="/analytics/dashboard">📊 داشبورد تحلیلی</a></p>
+  </div>
+</div>
+<%- include('../partials/footer') %>

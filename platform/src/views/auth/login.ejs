@@ -1,0 +1,25 @@
+<%- include('../partials/head') %>
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="logo">🧠</div>
+      <h1><%= siteName %></h1>
+      <p>ورود به پنل کاربری</p>
+    </div>
+    <% if (installed) { %><div class="alert alert-ok">نصب با موفقیت انجام شد. حالا وارد شوید.</div><% } %>
+    <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+    <form method="post" action="/auth/login">
+      <input type="hidden" name="next" value="<%= next %>">
+      <div class="field" style="margin-bottom:14px">
+        <label>ایمیل</label>
+        <input type="email" name="email" required autocomplete="username" placeholder="admin@example.com" dir="ltr">
+      </div>
+      <div class="field" style="margin-bottom:18px">
+        <label>رمز عبور</label>
+        <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••" dir="ltr">
+      </div>
+      <button class="btn" type="submit" style="width:100%">ورود</button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/footer') %>

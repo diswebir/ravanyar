@@ -1,0 +1,49 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">بیماران مرکز</h1>
+<p class="page-sub">فقط بیماران همین مرکز نمایش داده می‌شوند (جداسازی کامل)</p>
+
+<% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">ثبت بیمار جدید</div>
+    <form method="post" action="/center/patients">
+      <div class="form-grid">
+        <div class="field"><label>نام و نام خانوادگی *</label><input type="text" name="full_name" required placeholder="علی رضایی"></div>
+        <div class="field"><label>کد ملی</label><input type="text" name="national_code" dir="ltr" placeholder="0012345678" pattern="\d{5,12}"></div>
+        <div class="field"><label>موبایل</label><input type="text" name="phone" dir="ltr" placeholder="09121234567" pattern="09\d{9}"></div>
+        <div class="field"><label>سال تولد</label><input type="number" name="birth_year" min="1300" max="1420" placeholder="1370"></div>
+        <div class="field">
+          <label>جنسیت</label>
+          <select name="gender"><option value="">—</option><option value="male">مرد</option><option value="female">زن</option></select>
+        </div>
+      </div>
+      <div class="field" style="margin-top:12px"><label>توضیحات</label><textarea name="notes" rows="2" placeholder="مراجعه اول / ارجاع دکتر ..."></textarea></div>
+      <div class="form-actions"><button class="btn" type="submit">ثبت بیمار</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">فهرست بیماران (<%= patients.length %>)</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>نام</th><th>کد ملی</th><th>موبایل</th><th>جلسات</th><th>تاریخ ثبت</th></tr></thead>
+        <tbody>
+          <% patients.forEach(function(p) { %>
+            <tr>
+              <td><%= p.id %></td>
+              <td><b><%= p.full_name %></b></td>
+              <td class="muted" dir="ltr"><%= p.national_code || '—' %></td>
+              <td class="muted" dir="ltr"><%= p.phone || '—' %></td>
+              <td><span class="badge badge-blue"><%= p.session_count %></span></td>
+              <td class="muted"><%= new Date(p.created_at).toLocaleDateString('fa-IR') %></td>
+            </tr>
+          <% }) %>
+          <% if (!patients.length) { %><tr><td colspan="6" class="muted">بیماری ثبت نشده است.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

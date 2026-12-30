@@ -1,0 +1,72 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">گزارش تفصیلی آزمون</h1>
+<p class="page-sub">
+  بیمار: <b><%= report.reg_name || report.patient_name || '—' %></b>
+  <% if (report.reg_age) { %> — سن: <%= report.reg_age %><% } %>
+  <% if (report.center_name) { %> — مرکز: <%= report.center_name %><% } %>
+  — تاریخ: <%= new Date(report.session_date || report.created_at).toLocaleDateString('fa-IR') %>
+</p>
+
+<div class="no-print" style="margin-bottom:16px">
+  <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ چاپ / ذخیره PDF</button>
+  <a class="btn btn-ghost btn-sm" href="/analytics">بازگشت به فهرست</a>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="num"><%= report.overall_score %></div><div class="lbl">امتیاز کل (0-100)</div></div>
+  <div class="stat"><div class="num"><%= Math.round(report.overall_confidence * 100) %>%</div><div class="lbl">اطمینان کلی</div></div>
+  <div class="stat"><div class="num"><%= report.warnings_count %></div><div class="lbl">هشدار اعتبارسنجی</div></div>
+  <div class="stat"><div class="num"><%= report.flag_count || 0 %></div><div class="lbl">رویداد ضدتقلب</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">پنج عامل بزرگ شخصیت</div>
+  <div class="bars">
+    <% chart.forEach(function(c) { %>
+      <div class="bar-row">
+        <div class="bar-label"><%= c.name %></div>
+        <div class="bar-track">
+          <div class="bar-fill <%= c.level === 'low' ? 'low' : (c.level === 'high' ? 'high' : '') %>" style="width:<%= c.norm %>%"></div>
+        </div>
+        <div class="bar-meta"><%= c.norm %> · <%= c.label %> · ⚠<%= c.confidence %>%</div>
+      </div>
+    <% }) %>
+  </div>
+  <p class="muted mt">عداد پاسخ هر عامل: <% chart.forEach(function(c, i) { %><%= c.name %>: <%= c.answered %><%= i < chart.length - 1 ? '، ' : '' %><% }) %></p>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">تفسیر حرفه‌ای</div>
+    <% chart.forEach(function(c) { %>
+      <p style="margin-bottom:10px">
+        <b><%= c.name %></b> (<span class="badge <%= c.level === 'high' ? 'badge-green' : (c.level === 'low' ? 'badge-red' : 'badge-yellow') %>"><%= c.label %></span>)
+        — امتیاز نرمال <b><%= c.norm %></b> از ۱۰۰، اطمینان <%= c.confidence %>٪.
+      </p>
+    <% }) %>
+  </div>
+  <div class="card">
+    <div class="card-title">هشدارهای اعتبارسنجی</div>
+    <% if (warnings.length) { %>
+      <% warnings.forEach(function(w) { %>
+        <div class="alert alert-error" style="margin-bottom:8px">⚠️ <%= w.text %></div>
+      <% }) %>
+    <% } else { %>
+      <div class="alert alert-ok">هیچ هشداری ثبت نشده است. پاسخ‌ها از نظر اعتبار قابل قبول ارزیابی می‌شوند.</div>
+    <% } %>
+    <% if (report.flag_count > 0) { %>
+      <p class="muted">تعداد رویدادهای ضدتقلب ثبت‌شده: <%= report.flag_count %></p>
+    <% } %>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">یادداشت حرفه‌ای</div>
+  <p class="muted">
+    این گزارش با موتور انطباق‌پذیر تولید شده است: تعداد سوال هر عامل تا زمانی ادامه یافته که اطمینان آماری کافی
+    (حداقل ۲۰ سوال و امتیاز اطمینان ≥ ۷۵٪) حاصل شود. تفسیر نهایی بر عهده متخصص بالینی است و این گزارش صرفاً
+    ابزار کمک‌تشخیصی می‌باشد.
+  </p>
+</div>
+<%- include('../partials/footer') %>

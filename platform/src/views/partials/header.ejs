@@ -1,0 +1,29 @@
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="/"><%= siteName %></a>
+    <nav class="nav">
+      <% if (user && user.role === 'super_admin') { %>
+        <a href="/admin">داشبورد</a>
+        <a href="/admin/centers">مراکز</a>
+        <a href="/admin/packages">بسته‌ها</a>
+        <a href="/admin/assign">تخصیص بسته</a>
+        <a href="/admin/users">کاربران</a>
+        <a href="/analytics">گزارش‌ها</a>
+      <% } else if (user) { %>
+        <a href="/center">داشبورد</a>
+        <a href="/center/patients">بیماران</a>
+        <a href="/center/new-exam">آزمون جدید</a>
+        <a href="/center/exams">جلسات و QR</a>
+        <a href="/analytics">گزارش‌ها</a>
+        <a href="/analytics/dashboard">تحلیل مرکز</a>
+      <% } %>
+    </nav>
+    <div class="topbar-user">
+      <% if (user) { %>
+        <span class="user-name"><%= user.name %></span>
+        <form method="post" action="/auth/logout" class="inline"><button class="btn btn-ghost btn-sm" type="submit">خروج</button></form>
+      <% } %>
+    </div>
+  </div>
+</header>
+<main class="container main">

@@ -1,0 +1,45 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">گزارش‌ها و تحلیل‌ها</h1>
+<p class="page-sub">فهرست گزارش‌های آماده — هر مرکز فقط گزارش‌های خودش را می‌بیند</p>
+
+<% if (isSuper) { %>
+<div class="card no-print">
+  <form method="get" action="/analytics" class="form-grid">
+    <div class="field">
+      <label>فیلتر مرکز</label>
+      <select name="center_id" onchange="this.form.submit()">
+        <option value="">همه مراکز</option>
+        <% centers.forEach(function(c) { %>
+          <option value="<%= c.id %>" <%= selectedCenter == c.id ? 'selected' : '' %>><%= c.name %></option>
+        <% }) %>
+      </select>
+    </div>
+  </form>
+</div>
+<% } %>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>بیمار</th><th>آزمون</th><th>مرکز</th><th>امتیاز کل</th><th>اطمینان</th><th>هشدار</th><th>تاریخ</th><th></th></tr></thead>
+      <tbody>
+        <% reports.forEach(function(r) { %>
+          <tr>
+            <td><%= r.id %></td>
+            <td><b><%= r.patient_name || '—' %></b></td>
+            <td class="muted"><%= r.test_title || '—' %></td>
+            <td class="muted"><%= r.center_name || '—' %></td>
+            <td><span class="badge badge-blue"><%= r.overall_score %></span></td>
+            <td class="muted"><%= Math.round(r.overall_confidence * 100) %>%</td>
+            <td><% if (r.warnings_count > 0) { %><span class="badge badge-yellow"><%= r.warnings_count %></span><% } else { %><span class="badge badge-green">0</span><% } %></td>
+            <td class="muted"><%= new Date(r.created_at).toLocaleDateString('fa-IR') %></td>
+            <td><a class="btn btn-ghost btn-sm" href="/analytics/report/<%= r.id %>">مشاهده</a></td>
+          </tr>
+        <% }) %>
+        <% if (!reports.length) { %><tr><td colspan="9" class="muted">هنوز گزارشی ثبت نشده است.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/footer') %>

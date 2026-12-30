@@ -1,0 +1,47 @@
+<%- include('../partials/head') %>
+<%- include('../partials/header') %>
+<h1 class="page-title">داشبورد تحلیلی مرکز</h1>
+<p class="page-sub">بینش‌های آماری از عملکرد آزمون‌های مرکز شما</p>
+
+<div class="stats">
+  <div class="stat"><div class="num"><%= totals.total || 0 %></div><div class="lbl">کل گزارش‌ها</div></div>
+  <div class="stat"><div class="num"><%= totals.with_warnings || 0 %></div><div class="lbl">دارای هشدار</div></div>
+  <div class="stat"><div class="num"><%= totals.avg_score ? Math.round(totals.avg_score) : '—' %></div><div class="lbl">میانگین امتیاز کل</div></div>
+  <div class="stat"><div class="num"><%= avgConf %>%</div><div class="lbl">میانگین اطمینان</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">میانگین امتیاز پارامترها (N=۱۰۰)</div>
+    <div class="bars">
+      <% byLevel.forEach(function(b) { %>
+        <div class="bar-row">
+          <div class="bar-label"><%= b.name %></div>
+          <div class="bar-track"><div class="bar-fill" style="width:<%= Math.min(100, Number(b.avg_norm) || 0) %>%"></div></div>
+          <div class="bar-meta"><%= b.avg_norm ? Number(b.avg_norm).toFixed(1) : '—' %> (n=<%= b.n %>)</div>
+        </div>
+      <% }) %>
+      <% if (!byLevel.length) { %><p class="muted">داده‌ای برای نمایش نیست.</p><% } %>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">جلسات با رویداد ضدتقلب زیاد</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>بیمار</th><th>پرچم</th><th>تاریخ</th></tr></thead>
+        <tbody>
+          <% recentFlags.forEach(function(f) { %>
+            <tr>
+              <td><%= f.full_name || '—' %></td>
+              <td><span class="badge badge-red"><%= f.flag_count %></span></td>
+              <td class="muted"><%= new Date(f.created_at).toLocaleDateString('fa-IR') %></td>
+            </tr>
+          <% }) %>
+          <% if (!recentFlags.length) { %><tr><td colspan="3" class="muted">موردی ثبت نشده است ✅</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+    <p class="mt"><a class="btn btn-ghost btn-sm" href="/analytics">مشاهده همه گزارش‌ها</a></p>
+  </div>
+</div>
+<%- include('../partials/footer') %>
