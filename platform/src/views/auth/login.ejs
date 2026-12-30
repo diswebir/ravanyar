@@ -1,25 +1,26 @@
 <%- include('../partials/head') %>
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="auth-brand">
-      <div class="logo">🧠</div>
+<div class="guest">
+  <div class="guest-card">
+    <div class="guest-brand">
+      <div class="brand-mark">ن</div>
       <h1><%= siteName %></h1>
       <p>ورود به پنل کاربری</p>
     </div>
-    <% if (installed) { %><div class="alert alert-ok">نصب با موفقیت انجام شد. حالا وارد شوید.</div><% } %>
+    <% if (notice) { %><div class="alert alert-ok"><%= notice %></div><% } %>
     <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
-    <form method="post" action="/auth/login">
+    <form method="post" action="/auth/login" data-busy>
       <input type="hidden" name="next" value="<%= next %>">
-      <div class="field" style="margin-bottom:14px">
-        <label>ایمیل</label>
-        <input type="email" name="email" required autocomplete="username" placeholder="admin@example.com" dir="ltr">
+      <div class="field mb">
+        <label for="email">ایمیل</label>
+        <input id="email" type="email" name="email" required autocomplete="username" value="<%= email || '' %>" dir="ltr" autofocus>
       </div>
-      <div class="field" style="margin-bottom:18px">
-        <label>رمز عبور</label>
-        <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••" dir="ltr">
+      <div class="field mb">
+        <label for="password">رمز عبور</label>
+        <input id="password" type="password" name="password" required autocomplete="current-password" dir="ltr">
       </div>
-      <button class="btn" type="submit" style="width:100%">ورود</button>
+      <button class="btn btn-block" type="submit">ورود به سامانه</button>
     </form>
+    <p class="muted small center mt">دسترسی برای مراکز و مدیران سامانه. پس از ۵ تلاش ناموفق، ورود ۱۰ دقیقه قفل می‌شود.</p>
   </div>
 </div>
 <%- include('../partials/footer') %>

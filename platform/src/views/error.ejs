@@ -1,12 +1,12 @@
 <%- include('partials/head') %>
-<div class="auth-page">
-  <div class="auth-card center">
-    <div class="auth-brand">
-      <div class="logo">⚠️</div>
-      <h1><%= title %></h1>
-      <p><%= message %></p>
+<div class="guest">
+  <div class="guest-card center">
+    <div class="done-icon" style="background:#fee2e2;color:#b91c1c;margin-bottom:12px">!</div>
+    <h1 style="font-size:1.3rem"><%= title %></h1>
+    <p class="muted"><%= message %></p>
+    <div class="form-actions" style="justify-content:center">
+      <a class="btn" href="/">بازگشت به صفحه اصلی</a>
     </div>
-    <a class="btn" href="/">بازگشت به خانه</a>
   </div>
 </div>
 <%- include('partials/footer') %>

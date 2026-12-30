@@ -19,7 +19,7 @@ class MysqlStore extends session.Store {
         await query('DELETE FROM web_sessions WHERE sid = ?', [sid]);
         return null;
       }
-      return JSON.parse(row.sess);
+      return parseJsonCol(row.sess, null);
     } catch (err) {
       console.error('[sessionStore] get error:', err.message);
       return null;

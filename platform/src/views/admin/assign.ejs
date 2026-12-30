@@ -1,61 +1,55 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">تخصیص بسته به مرکز</h1>
-<p class="page-sub">خرید بسته به‌صورت دستی توسط مدیر سیستم انجام می‌شود (بدون درگاه پرداخت در نسخه MVP)</p>
-
-<% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
-<% if (ok) { %><div class="alert alert-ok"><%= ok %></div><% } %>
-
-<div class="card">
-  <div class="card-title">تخصیص جدید</div>
-  <form method="post" action="/admin/assign">
-    <div class="form-grid">
-      <div class="field">
-        <label>مرکز *</label>
-        <select name="center_id" required>
-          <option value="">— انتخاب مرکز —</option>
-          <% centers.forEach(function(c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
-        </select>
-      </div>
-      <div class="field">
-        <label>بسته *</label>
-        <select name="package_id" required>
-          <option value="">— انتخاب بسته —</option>
-          <% packages.forEach(function(p) { %><option value="<%= p.id %>"><%= p.name %> — سقف <%= p.max_patients %> بیمار</option><% }) %>
-        </select>
-      </div>
-    </div>
-    <div class="form-actions"><button class="btn" type="submit">تخصیص بسته</button></div>
-  </form>
+<div class="page-head">
+  <div><h1 class="page-title">تخصیص دستی بسته</h1><p class="page-sub">بسته را به مرکز واگذار کنید. هر مرکز در هر لحظه یک بسته فعال دارد؛ واگذاری جدید بسته قبلی را جایگزین می‌کند.</p></div>
 </div>
+<% if (ok) { %><div class="alert alert-ok"><%= ok %></div><% } %>
+<% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
 
-<div class="card">
-  <div class="card-title">تخصیص‌های اخیر</div>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>#</th><th>مرکز</th><th>بسته</th><th>سقف بیمار</th><th>تاریخ تخصیص</th><th>انقضا</th><th>وضعیت</th><th></th></tr></thead>
-      <tbody>
-        <% assignments.forEach(function(a) { %>
-          <tr>
-            <td><%= a.id %></td>
-            <td><b><%= a.center_name %></b></td>
-            <td><%= a.package_name %></td>
-            <td><%= a.max_patients_override || '—' %></td>
-            <td class="muted"><%= new Date(a.created_at).toLocaleDateString('fa-IR') %></td>
-            <td class="muted"><%= a.expires_at ? new Date(a.expires_at).toLocaleDateString('fa-IR') : 'نامحدود' %></td>
-            <td><% if (a.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-gray">لغو</span><% } %></td>
-            <td>
-              <% if (a.is_active) { %>
-                <form method="post" action="/admin/assign/<%= a.id %>/revoke" class="inline">
-                  <button class="btn btn-ghost btn-sm" type="submit">لغو</button>
-                </form>
-              <% } %>
-            </td>
-          </tr>
-        <% }) %>
-        <% if (!assignments.length) { %><tr><td colspan="8" class="muted">هنوز تخصیصی ثبت نشده است.</td></tr><% } %>
-      </tbody>
-    </table>
+<div class="grid" style="grid-template-columns: minmax(300px, 390px) 1fr; align-items:start">
+  <div class="card">
+    <div class="card-head"><div><h2 class="card-title">واگذاری بسته</h2></div></div>
+    <form method="post" action="/admin/assign" data-busy class="stack">
+      <div class="field"><label for="center_id">مرکز *</label>
+        <select id="center_id" name="center_id" required>
+          <option value="">— انتخاب کنید —</option>
+          <% centers.forEach(function (c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+        </select></div>
+      <div class="field"><label for="package_id">بسته *</label>
+        <select id="package_id" name="package_id" required>
+          <option value="">— انتخاب کنید —</option>
+          <% packages.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %> (سقف <%= p.max_patients %> · <%= p.duration_days %> روز)</option><% }) %>
+        </select></div>
+      <div class="alert alert-info small" style="margin:0">پرداخت در MVP وجود ندارد؛ پس از دریافت وجه، این بسته را به‌صورت دستی تخصیص دهید.</div>
+      <button class="btn btn-block" type="submit" data-busy>تخصیص بسته</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2 class="card-title">تاریخچه تخصیص‌ها</h2></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>مرکز</th><th>بسته</th><th>واگذاری</th><th>انقضا</th><th>مصرف</th><th>وضعیت</th><th></th></tr></thead>
+        <tbody>
+          <% assignments.forEach(function (a) { %>
+            <tr>
+              <td><%= a.center_name %></td>
+              <td><%= a.package_name %></td>
+              <td class="small muted"><%= fmtDate(a.granted_at) %></td>
+              <td class="small muted"><%= a.expires_at ? fmtDate(a.expires_at) : 'بدون انقضا' %></td>
+              <td class="num"><%= a.used %> / <%= a.max_patients_override || '—' %></td>
+              <td><span class="badge <%= a.is_active ? 'badge-green' : 'badge-gray' %>"><%= a.is_active ? 'فعال' : 'جایگزین/لغو' %></span></td>
+              <td class="actions">
+                <% if (a.is_active) { %>
+                <form method="post" action="/admin/assign/<%= a.id %>/revoke" data-confirm="این تخصیص لغو شود؟"><button class="btn btn-danger btn-sm" type="submit">لغو</button></form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+          <% if (!assignments.length) { %><tr><td colspan="7" class="empty"><span class="ico">🔑</span>هنوز بسته‌ای واگذار نشده است.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 <%- include('../partials/footer') %>

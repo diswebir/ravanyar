@@ -1,45 +1,27 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="robots" content="noindex, nofollow">
-  <title><%= title %></title>
-  <link rel="stylesheet" href="/css/style.css">
-</head>
-<body class="exam-mode">
-  <div class="exam-shell">
-    <div class="card" style="padding:16px 20px">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px">
-        <b>🧠 <%= testTitle %></b>
-        <span class="muted" id="progressText">سوال <span id="pDone"><%= progress.answered %></span> از <%= progress.total %></span>
-      </div>
-      <div class="exam-progress-bar"><div id="progressFill" style="width:<%= progress.total ? Math.round(progress.answered / progress.total * 100) : 0 %>%"></div></div>
+<%- include('../partials/head') %>
+<div class="exam-shell" id="examShell">
+  <div class="exam-top">
+    <div class="exam-top-row">
+      <div class="exam-title"><span class="logo">ن</span><span><%= testTitle %></span></div>
+      <span class="muted small">پیشرفت <b id="progressPct" class="num">0%</b> · پاسخ‌داده‌شده <b id="pDone" class="num">0</b></span>
     </div>
-
-    <div class="question-card" id="questionCard">
-      <div class="question-text" id="questionText">در حال بارگذاری سوال...</div>
-      <div class="scale-opts" id="scaleOpts"></div>
-      <div class="exam-footer">
-        <span id="qCounter"></span>
-        <span>⏱️ پاسخ با دقت بدهید؛ عجله نکنید</span>
-      </div>
-    </div>
-
-    <div class="exam-warn" id="warnBox" style="display:none"></div>
-
-    <div class="center mt">
-      <button class="btn btn-ghost btn-sm" id="finishBtn" style="display:none">پایان و ثبت نهایی</button>
-    </div>
+    <div class="exam-progress" aria-hidden="true"><div id="progressFill"></div></div>
   </div>
 
-  <script>
-    window.__EXAM__ = {
-      token: <%- JSON.stringify(token) %>,
-      flagLimit: <%= antiCheat.flagLimit %>,
-      minSeconds: <%= antiCheat.minSeconds %>
-    };
-  </script>
-  <script src="/js/exam.js"></script>
-</body>
-</html>
+  <div class="question-card" id="questionCard">
+    <div class="question-meta">سوال را بخوانید و گزینه‌ای را که بیشترین تطابق را با شما دارد انتخاب کنید.</div>
+    <div class="question-text" id="questionText" aria-live="polite">در حال بارگذاری سوال…</div>
+    <div class="scale-opts" id="scaleOpts" role="group" aria-label="گزینه‌های پاسخ"></div>
+  </div>
+
+  <div class="exam-warn" id="warnBox" style="display:none" role="alert"></div>
+  <p class="exam-foot">لطفاً این صفحه را ترک نکنید. پاسخ‌ها به‌صورت خودکار ذخیره می‌شوند.</p>
+</div>
+<script>
+  window.__EXAM__ = {
+    token: <%- JSON.stringify(token) %>,
+    flagLimit: <%= antiCheat.flagLimit %>
+  };
+</script>
+<script src="/js/exam.js" defer></script>
+<%- include('../partials/footer') %>

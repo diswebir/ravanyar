@@ -1,53 +1,60 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">داشبورد مرکز</h1>
-<p class="page-sub">خوش آمدید، <%= user.name %></p>
-
-<div class="stats">
-  <div class="stat"><div class="num"><%= stats.patients %></div><div class="lbl">بیمار ثبت‌شده</div></div>
-  <div class="stat"><div class="num"><%= stats.active %></div><div class="lbl">آزمون فعال</div></div>
-  <div class="stat"><div class="num"><%= stats.reports %></div><div class="lbl">گزارش آماده</div></div>
+<% var pct = usage.quota ? Math.min(100, Math.round(usage.used / usage.quota * 100)) : 0; var cls = pct >= 90 ? 'danger' : pct >= 70 ? 'warn' : ''; %>
+<div class="page-head">
+  <div><h1 class="page-title">داشبورد مرکز</h1><p class="page-sub">خلاصه فعالیت مرکز و وضعیت بسته شما</p></div>
+  <div class="page-actions">
+    <a class="btn" href="/center/patients">🧑‍⚕️ ثبت بیمار</a>
+    <a class="btn btn-ghost" href="/center/new-exam">➕ آزمون جدید</a>
+  </div>
 </div>
 
-<% if (package) { %>
-  <div class="alert alert-info">
-    📦 بسته فعال: <b><%= package.name %></b> — سقف <%= package.max_patients_override %> بیمار
-    <% if (package.expires_at) { %> — اعتبار تا <%= new Date(package.expires_at).toLocaleDateString('fa-IR') %><% } %>
-  </div>
-<% } else { %>
-  <div class="alert alert-error">هنوز بسته‌ای برای این مرکز فعال نشده است. با مدیر سیستم تماس بگیرید.</div>
+<% if (!pkg) { %>
+  <div class="alert alert-warn">مرکز شما بسته فعال ندارد. برای ثبت بیمار و آزمون، با مدیر سامانه تماس بگیرید.</div>
 <% } %>
 
-<div class="grid-2">
+<div class="grid grid-4">
+  <div class="stat"><div class="label">کل بیماران</div><div class="value num"><%= stats.patients %></div><div class="hint">ثبت‌شده در مرکز</div></div>
+  <div class="stat s-blue"><div class="label">آزمون‌های در انتظار/جاری</div><div class="value num"><%= stats.active %></div><div class="hint">دارای لینک فعال</div></div>
+  <div class="stat s-amber"><div class="label">گزارش‌های تکمیل‌شده</div><div class="value num"><%= stats.reports %></div><div class="hint">آماده مشاهده</div></div>
+  <div class="stat s-rose"><div class="label">بسته فعال</div><div class="value" style="font-size:1.1rem;margin-top:10px"><%= pkg ? pkg.package_name : 'ندارد' %></div><div class="hint"><%= pkg && pkg.expires_at ? 'انقضا: ' + fmtDate(pkg.expires_at) : (pkg ? 'بدون تاریخ انقضا' : '—') %></div></div>
+</div>
+
+<div class="grid grid-2 mt-lg">
   <div class="card">
-    <div class="card-title">آخرین جلسات</div>
+    <div class="card-head"><div><h2 class="card-title">سهمیه بیماران</h2><p class="card-sub">تعداد بیمارانی که از زمان واگذاری بسته ثبت شده‌اند</p></div></div>
+    <% if (pkg) { %>
+      <div class="quota">
+        <div class="quota-row"><span>استفاده‌شده</span><span class="num"><b><%= usage.used %></b> از <%= usage.quota %></span></div>
+        <div class="meter <%= cls %>"><div style="width:<%= pct %>%"></div></div>
+        <div class="quota-row muted small"><span>باقی‌مانده</span><span class="num"><%= usage.left %> بیمار</span></div>
+      </div>
+    <% } else { %><div class="empty">بسته فعالی برای نمایش سهمیه وجود ندارد.</div><% } %>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2 class="card-title">آخرین جلسات</h2></div><a class="small" href="/center/exams">همه جلسات</a></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>بیمار</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+        <thead><tr><th>بیمار</th><th>آزمون</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
         <tbody>
-          <% recent.forEach(function(s) { %>
+          <% recent.forEach(function (s) { %>
             <tr>
               <td><%= s.full_name || '—' %></td>
+              <td class="small"><%= s.test_title || '—' %></td>
               <td>
                 <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل</span>
                 <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue">در حال اجرا</span>
                 <% } else if (s.status === 'pending') { %><span class="badge badge-yellow">در انتظار</span>
                 <% } else { %><span class="badge badge-gray"><%= s.status %></span><% } %>
               </td>
-              <td class="muted"><%= new Date(s.created_at).toLocaleDateString('fa-IR') %></td>
+              <td class="small muted"><%= fmtDate(s.created_at) %></td>
             </tr>
           <% }) %>
-          <% if (!recent.length) { %><tr><td colspan="3" class="muted">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
+          <% if (!recent.length) { %><tr><td colspan="4" class="empty">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
         </tbody>
       </table>
     </div>
-  </div>
-  <div class="card">
-    <div class="card-title">دسترسی سریع</div>
-    <p><a class="btn" href="/center/new-exam">🆕 درخواست آزمون جدید</a></p>
-    <p class="mt"><a class="btn btn-ghost" href="/center/patients">👥 مدیریت بیماران</a></p>
-    <p class="mt"><a class="btn btn-ghost" href="/center/exams">📱 جلسات و کد QR</a></p>
-    <p class="mt"><a class="btn btn-ghost" href="/analytics/dashboard">📊 داشبورد تحلیلی</a></p>
   </div>
 </div>
 <%- include('../partials/footer') %>

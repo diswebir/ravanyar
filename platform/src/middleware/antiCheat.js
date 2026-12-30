@@ -1,73 +1,59 @@
 /**
- * antiCheat.js — جلوگیری از تقلب (سطح حرفه‌ای پایه)
- *
- * سمت سرور:
- * - محدودیت زمانی هر سوال (حداقل/حداکثر زمان پاسخ)
- * - ثبت رویدادهای تقلب (tab-switch, copy, right-click, visibility)
- * - محدودیت تعداد رویداد و امتیاز پرچم (flag)
- * - حداکثر مدت مجاز جلسه
+ * antiCheat.js — ضدتقلب سطح حرفه‌ای پایه (سمت سرور)
+ *  - ثبت رویدادهای تقلب و شمارش پرچم‌ها (flag_count)
+ *  - زمان‌سنجی پاسخ: پاسخ‌های خیلی سریع/خیلی کند «پرچم» می‌خورند ولی رد نمی‌شوند
+ *    (بیمار گیر نمی‌کند؛ گزارش نشان می‌دهد)
+ *  - سقف مدت جلسه
  */
 'use strict';
 
 const { query } = require('../db/pool');
 
-/** حداکثر مدت جلسه آزمون (میلی‌ثانیه) — به‌ازای هر سوال حدود ۹۰ ثانیه + ۱۵ دقیقه اضافه */
 const MAX_SESSION_MS = 90 * 60 * 1000; // ۹۰ دقیقه
-
-/** حداقل زمان پاسخ به هر سوال (ثانیه) — زودتر از این یعنی پاسخ تصادفی/خوانده‌نشده */
-const MIN_ANSWER_SECONDS = 3;
-
-/** حداکثر زمان پاسخ به هر سوال (ثانیه) — برای جلوگیری از مکث طولانی/خواندن بیرونی */
+const MIN_ANSWER_SECONDS = 2;
 const MAX_ANSWER_SECONDS = 180;
-
-/** حداکثر رویداد تقلب مجاز قبل از اخطار جدی */
 const FLAG_LIMIT = 5;
+const FLAG_TYPES = ['tab_switch', 'copy', 'paste', 'right_click', 'blur', 'devtools', 'timeout_low', 'timeout_high'];
 
-/** انواع رویداد تقلب قابل ثبت */
-const EVENT_TYPES = ['tab_switch', 'copy', 'paste', 'right_click', 'blur', 'devtools', 'timeout_low', 'timeout_high'];
-
-/**
- * اعتبارسنجی زمان پاسخ سرور-سمت
- * @returns {null|string} پیام خطا یا null
- */
-function validateTiming(seconds) {
-  if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) return 'زمان پاسخ نامعتبر است.';
-  if (seconds < MIN_ANSWER_SECONDS) return 'پاسخ بسیار سریع ثبت شد؛ لطفاً سوال را با دقت بخوانید.';
-  if (seconds > MAX_ANSWER_SECONDS) return 'زمان پاسخ بیش از حد مجاز بود.';
+/** طبقه‌بندی زمان پاسخ: null یعنی طبیعی */
+function classifyTiming(seconds) {
+  if (typeof seconds !== 'number' || !isFinite(seconds) || seconds < 0) return 'timeout_low';
+  if (seconds < MIN_ANSWER_SECONDS) return 'timeout_low';
+  if (seconds > MAX_ANSWER_SECONDS) return 'timeout_high';
   return null;
 }
 
-/**
- * ثبت رویداد تقلب و به‌روزرسانی شمارنده پرچم جلسه
- * @returns {Promise<number>} تعداد کل پرچم‌های جلسه
- */
+/** ثبت رویداد و به‌روزرسانی flag_count؛ برمی‌گرداند تعداد پرچم‌ها */
 async function logEvent(sessionId, type, meta) {
-  if (!EVENT_TYPES.includes(type)) return 0;
+  if (!FLAG_TYPES.includes(type)) return 0;
   try {
     await query(
-      `INSERT INTO session_events (session_id, type, payload, created_at)
-       VALUES (?, ?, ?, NOW())`,
-      [sessionId, type, JSON.stringify(meta || {})]
+      `INSERT INTO session_events (session_id, type, payload, created_at) VALUES (?, ?, ?, NOW())`,
+      [sessionId, type, JSON.stringify(meta || {}).slice(0, 500)]
     );
-    const cnt = await query(
-      `SELECT COUNT(*) AS c FROM session_events WHERE session_id = ? AND type IN (${EVENT_TYPES.map(() => '?').join(',')})`,
-      [sessionId, ...EVENT_TYPES]
+    const [row] = await query(
+      `SELECT COUNT(*) AS c FROM session_events WHERE session_id = ? AND type IN (${FLAG_TYPES.map(() => '?').join(',')})`,
+      [sessionId, ...FLAG_TYPES]
     );
-    const flagCount = Number(cnt[0].c);
-    await query(`UPDATE exam_sessions SET flag_count = ? WHERE id = ?`, [flagCount, sessionId]);
-    return flagCount;
+    const flags = Number(row.c);
+    await query(`UPDATE exam_sessions SET flag_count = ? WHERE id = ?`, [flags, sessionId]);
+    return flags;
   } catch (e) {
-    console.error('logEvent error:', e.message);
+    console.error('logEvent:', e.message);
     return 0;
   }
 }
 
-/** بررسی انقضای مدت جلسه */
+/** انقضا بر اساس ثانیه‌های سپری‌شده که خود MySQL حساب کرده (بدون اختلاف منطقه زمانی) */
+function isExpiredSeconds(elapsedSeconds) {
+  const n = Number(elapsedSeconds);
+  return Number.isFinite(n) && n * 1000 > MAX_SESSION_MS;
+}
+
 function isSessionExpired(startedAt) {
   if (!startedAt) return false;
   const t = new Date(startedAt).getTime();
-  if (!t) return false;
-  return Date.now() - t > MAX_SESSION_MS;
+  return !!t && Date.now() - t > MAX_SESSION_MS;
 }
 
 module.exports = {
@@ -75,8 +61,9 @@ module.exports = {
   MIN_ANSWER_SECONDS,
   MAX_ANSWER_SECONDS,
   FLAG_LIMIT,
-  EVENT_TYPES,
-  validateTiming,
+  FLAG_TYPES,
+  classifyTiming,
   logEvent,
   isSessionExpired,
+  isExpiredSeconds,
 };

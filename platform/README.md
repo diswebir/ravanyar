@@ -23,7 +23,7 @@
 
 > راهنمای کامل تصویری‌وار: `INSTALL.md`
 
-1. **آپلود**: فایل `neosaas-cpanel-install.zip` را در `public_html` (یا زیردامنه) استخراج کنید.
+1. **آپلود**: فایل `neosaas-mvp-install.zip` را در `public_html` (یا زیردامنه) استخراج کنید.
 2. **دیتابیس**: از بخش **MySQL Databases** یک دیتابیس و کاربر بسازید و به دیتابیس متصل کنید.
 3. **Node.js App**: از بخش **Setup Node.js App** یک اپلیکیشن بسازید:
    - نسخه Node: **18 یا بالاتر**
@@ -93,7 +93,11 @@ src/public/        CSS + جاوااسکریپت آزمون
 
 ## خروجی‌ها
 
-- `dist/neosaas-full.zip` — کل پروژه: کد + مستندات (بلوپرینت) + agent.md
-- `dist/neosaas-cpanel-install.zip` — نسخه آماده آپلود روی میزبان
+- `installion/neosaas-mvp-install.zip` — نسخه نهایی MVP آماده نصب روی میزبان (کد + نصب‌کننده + راهنما + تست‌ها)
+
+## تست‌ها
+```bash
+npm test   # node --test tests/*.test.js
+```
 
 نسخه: 1.0.0 — MVP

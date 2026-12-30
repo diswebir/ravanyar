@@ -1,43 +1,36 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">گزارش‌ها و تحلیل‌ها</h1>
-<p class="page-sub">فهرست گزارش‌های آماده — هر مرکز فقط گزارش‌های خودش را می‌بیند</p>
-
-<% if (isSuper) { %>
-<div class="card no-print">
-  <form method="get" action="/analytics" class="form-grid">
-    <div class="field">
-      <label>فیلتر مرکز</label>
-      <select name="center_id" onchange="this.form.submit()">
-        <option value="">همه مراکز</option>
-        <% centers.forEach(function(c) { %>
-          <option value="<%= c.id %>" <%= selectedCenter == c.id ? 'selected' : '' %>><%= c.name %></option>
-        <% }) %>
-      </select>
-    </div>
+<div class="page-head">
+  <div><h1 class="page-title">گزارش‌ها</h1><p class="page-sub">گزارش‌های تکمیل‌شده آزمون‌ها<%= isSuper ? ' در همه مراکز' : ' مرکز شما' %></p></div>
+  <% if (isSuper) { %>
+  <form method="get" action="/analytics" class="toolbar no-print">
+    <select name="center_id" onchange="this.form.submit()" aria-label="فیلتر مرکز">
+      <option value="">همه مراکز</option>
+      <% centers.forEach(function (c) { %><option value="<%= c.id %>" <%= selectedCenter === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+    </select>
   </form>
+  <% } %>
 </div>
-<% } %>
-
 <div class="card">
   <div class="table-wrap">
     <table>
-      <thead><tr><th>#</th><th>بیمار</th><th>آزمون</th><th>مرکز</th><th>امتیاز کل</th><th>اطمینان</th><th>هشدار</th><th>تاریخ</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>بیمار</th><th>آزمون</th><% if (isSuper) { %><th>مرکز</th><% } %><th>نمره کلی</th><th>اطمینان</th><th>هشدار</th><th>پرچم تقلب</th><th>تاریخ</th><th></th></tr></thead>
       <tbody>
-        <% reports.forEach(function(r) { %>
+        <% reports.forEach(function (r) { %>
           <tr>
-            <td><%= r.id %></td>
-            <td><b><%= r.patient_name || '—' %></b></td>
-            <td class="muted"><%= r.test_title || '—' %></td>
-            <td class="muted"><%= r.center_name || '—' %></td>
-            <td><span class="badge badge-blue"><%= r.overall_score %></span></td>
-            <td class="muted"><%= Math.round(r.overall_confidence * 100) %>%</td>
-            <td><% if (r.warnings_count > 0) { %><span class="badge badge-yellow"><%= r.warnings_count %></span><% } else { %><span class="badge badge-green">0</span><% } %></td>
-            <td class="muted"><%= new Date(r.created_at).toLocaleDateString('fa-IR') %></td>
-            <td><a class="btn btn-ghost btn-sm" href="/analytics/report/<%= r.id %>">مشاهده</a></td>
+            <td class="num">#<%= r.session_id %></td>
+            <td><%= r.patient_name || '—' %></td>
+            <td class="small"><%= r.test_title || '—' %></td>
+            <% if (isSuper) { %><td class="small"><%= r.center_name || '—' %></td><% } %>
+            <td class="num"><%= Number(r.overall_score).toFixed(1) %></td>
+            <td class="num"><%= Math.round(Number(r.overall_confidence) * 100) %>٪</td>
+            <td><% if (r.warnings_count > 0) { %><span class="badge badge-yellow"><%= r.warnings_count %> مورد</span><% } else { %><span class="badge badge-green">ندارد</span><% } %></td>
+            <td class="num"><%= r.flag_count > 0 ? r.flag_count : '—' %></td>
+            <td class="small muted"><%= fmtDate(r.created_at) %></td>
+            <td class="actions"><a class="btn btn-ghost btn-sm" href="/analytics/report/<%= r.session_id %>">مشاهده</a></td>
           </tr>
         <% }) %>
-        <% if (!reports.length) { %><tr><td colspan="9" class="muted">هنوز گزارشی ثبت نشده است.</td></tr><% } %>
+        <% if (!reports.length) { %><tr><td colspan="10" class="empty"><span class="ico">📄</span>هنوز گزارشی تکمیل نشده است.</td></tr><% } %>
       </tbody>
     </table>
   </div>

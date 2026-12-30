@@ -1,36 +1,35 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">درخواست آزمون جدید</h1>
-<p class="page-sub">بیمار و آزمون را انتخاب کنید؛ کد QR برای بیمار نمایش داده می‌شود</p>
-
+<% var v = values || {}; %>
+<div class="page-head">
+  <div><h1 class="page-title">درخواست آزمون جدید</h1><p class="page-sub">برای بیمار ثبت‌شده، یک جلسه بسازید. لینک و کد QR برای بیمار صادر می‌شود.</p></div>
+</div>
 <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
-<% if (quotaLeft <= 0) { %>
-  <div class="alert alert-error">سقف بیماران بسته فعال مرکز تکمیل شده است. برای ادامه با مدیر سیستم تماس بگیرید.</div>
-<% } else { %>
-  <div class="alert alert-info">📦 ظرفیت باقی‌مانده بسته: <b><%= quotaLeft %></b> بیمار</div>
+
+<% if (!pkg) { %>
+  <div class="alert alert-warn">بسته فعالی برای مرکز وجود ندارد؛ امکان ساخت آزمون نیست.</div>
+<% } else if (!tests.length) { %>
+  <div class="alert alert-warn">هیچ آزمون فعالی در بسته مرکز قرار ندارد.</div>
+<% } else if (!patients.length) { %>
+  <div class="alert alert-info">ابتدا یک بیمار ثبت کنید. <a href="/center/patients">رفتن به بیماران</a></div>
 <% } %>
 
-<div class="card" style="max-width:640px">
-  <form method="post" action="/center/new-exam">
-    <div class="field" style="margin-bottom:14px">
-      <label>بیمار *</label>
-      <select name="patient_id" required <%= quotaLeft <= 0 ? 'disabled' : '' %>>
-        <option value="">— انتخاب بیمار —</option>
-        <% patients.forEach(function(p) { %><option value="<%= p.id %>"><%= p.full_name %></option><% }) %>
+<div class="card" style="max-width:720px">
+  <form method="post" action="/center/new-exam" data-busy class="stack">
+    <div class="field"><label for="patient_id">بیمار *</label>
+      <select id="patient_id" name="patient_id" required>
+        <option value="">— انتخاب کنید —</option>
+        <% patients.forEach(function (p) { %><option value="<%= p.id %>" <%= String(v.patient_id) === String(p.id) ? 'selected' : '' %>><%= p.full_name %></option><% }) %>
+      </select></div>
+    <div class="field"><label for="test_id">آزمون *</label>
+      <select id="test_id" name="test_id" required>
+        <option value="">— انتخاب کنید —</option>
+        <% tests.forEach(function (t) { %><option value="<%= t.id %>" <%= String(v.test_id) === String(t.id) ? 'selected' : '' %>><%= t.title %></option><% }) %>
       </select>
-      <% if (!patients.length) { %><span class="muted">ابتدا در صفحه «بیماران» یک بیمار ثبت کنید.</span><% } %>
-    </div>
-    <div class="field" style="margin-bottom:18px">
-      <label>آزمون *</label>
-      <select name="test_id" required <%= quotaLeft <= 0 ? 'disabled' : '' %>>
-        <option value="">— انتخاب آزمون —</option>
-        <% tests.forEach(function(t) { %><option value="<%= t.id %>"><%= t.title %></option><% }) %>
-      </select>
-      <% if (!tests.length) { %><span class="muted">آزمونی در بسته فعال مرکز پوشش داده نشده است.</span><% } %>
-    </div>
+      <span class="hint">فقط آزمون‌های بسته فعال مرکز نمایش داده می‌شوند.</span></div>
     <div class="form-actions">
-      <button class="btn" type="submit" <%= quotaLeft <= 0 || !patients.length || !tests.length ? 'disabled' : '' %>>ایجاد جلسه و نمایش QR</button>
-      <a class="btn btn-ghost" href="/center/exams">انصراف</a>
+      <button class="btn" type="submit" data-busy <%= (!pkg || !tests.length || !patients.length) ? 'disabled' : '' %>>ساخت جلسه و صدور QR</button>
+      <a class="btn btn-ghost" href="/center/exams">بازگشت به جلسات</a>
     </div>
   </form>
 </div>

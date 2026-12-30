@@ -1,37 +1,41 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">داشبورد ابرمدیر</h1>
-<p class="page-sub">نمای کلی سامانه</p>
-
-<div class="stats">
-  <div class="stat"><div class="num"><%= stats.centers %></div><div class="lbl">مرکز</div></div>
-  <div class="stat"><div class="num"><%= stats.packages %></div><div class="lbl">بسته فعال</div></div>
-  <div class="stat"><div class="num"><%= stats.patients %></div><div class="lbl">بیمار</div></div>
-  <div class="stat"><div class="num"><%= stats.sessions %></div><div class="lbl">جلسه آزمون</div></div>
-  <div class="stat"><div class="num"><%= stats.reports %></div><div class="lbl">گزارش</div></div>
+<div class="page-head">
+  <div><h1 class="page-title">داشبورد ابرمدیر</h1><p class="page-sub">نمای کلی مراکز، بسته‌ها و فعالیت آزمون‌ها در کل سامانه</p></div>
+  <div class="page-actions">
+    <a class="btn" href="/admin/assign">🔑 تخصیص بسته</a>
+    <a class="btn btn-ghost" href="/admin/centers">🏥 مدیریت مراکز</a>
+  </div>
 </div>
 
-<div class="card">
-  <div class="card-title">آخرین جلسات آزمون</div>
+<div class="grid grid-4">
+  <div class="stat"><div class="label">مراکز فعال</div><div class="value num"><%= stats.centers %></div><div class="hint">مراکز دارای دسترسی</div></div>
+  <div class="stat s-blue"><div class="label">بسته‌های فعال</div><div class="value num"><%= stats.packages %></div><div class="hint">قابل تخصیص به مراکز</div></div>
+  <div class="stat s-amber"><div class="label">کل بیماران</div><div class="value num"><%= stats.patients %></div><div class="hint">در همه مراکز</div></div>
+  <div class="stat s-rose"><div class="label">گزارش‌های تکمیل‌شده</div><div class="value num"><%= stats.reports %></div><div class="hint">از <span class="num"><%= stats.sessions %></span> جلسه</div></div>
+</div>
+
+<div class="card mt-lg">
+  <div class="card-head"><div><h2 class="card-title">آخرین فعالیت‌ها</h2><p class="card-sub">۱۰ جلسه آزمون اخیر در سامانه</p></div></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>#</th><th>بیمار</th><th>مرکز</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+      <thead><tr><th>#</th><th>مرکز</th><th>بیمار</th><th>وضعیت</th><th>زمان ایجاد</th></tr></thead>
       <tbody>
-        <% recent.forEach(function(s) { %>
+        <% recent.forEach(function (s) { %>
           <tr>
-            <td><%= s.id %></td>
-            <td><%= s.patient_name || '—' %></td>
+            <td class="num">#<%= s.id %></td>
             <td><%= s.center_name || '—' %></td>
+            <td><%= s.patient_name || '—' %></td>
             <td>
-              <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل</span>
+              <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل‌شده</span>
               <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue">در حال اجرا</span>
               <% } else if (s.status === 'pending') { %><span class="badge badge-yellow">در انتظار</span>
               <% } else { %><span class="badge badge-gray"><%= s.status %></span><% } %>
             </td>
-            <td class="muted"><%= new Date(s.created_at).toLocaleDateString('fa-IR') %></td>
+            <td class="muted"><%= fmtDate(s.created_at) %></td>
           </tr>
         <% }) %>
-        <% if (!recent.length) { %><tr><td colspan="5" class="muted">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
+        <% if (!recent.length) { %><tr><td colspan="5" class="empty"><span class="ico">🗂️</span>هنوز فعالیتی ثبت نشده است.</td></tr><% } %>
       </tbody>
     </table>
   </div>

@@ -1,29 +1,54 @@
-<header class="topbar">
-  <div class="container topbar-inner">
-    <a class="brand" href="/"><%= siteName %></a>
-    <nav class="nav">
-      <% if (user && user.role === 'super_admin') { %>
-        <a href="/admin">داشبورد</a>
-        <a href="/admin/centers">مراکز</a>
-        <a href="/admin/packages">بسته‌ها</a>
-        <a href="/admin/assign">تخصیص بسته</a>
-        <a href="/admin/users">کاربران</a>
-        <a href="/analytics">گزارش‌ها</a>
-      <% } else if (user) { %>
-        <a href="/center">داشبورد</a>
-        <a href="/center/patients">بیماران</a>
-        <a href="/center/new-exam">آزمون جدید</a>
-        <a href="/center/exams">جلسات و QR</a>
-        <a href="/analytics">گزارش‌ها</a>
-        <a href="/analytics/dashboard">تحلیل مرکز</a>
-      <% } %>
-    </nav>
-    <div class="topbar-user">
-      <% if (user) { %>
-        <span class="user-name"><%= user.name %></span>
-        <form method="post" action="/auth/logout" class="inline"><button class="btn btn-ghost btn-sm" type="submit">خروج</button></form>
-      <% } %>
+<% if (user) {
+  var isSuper = user.role === 'super_admin';
+  var roleLabel = { super_admin: 'ابرمدیر سامانه', center_admin: 'مدیر مرکز', center_staff: 'کارمند مرکز' }[user.role] || '';
+  var here = function (href) { return (path === href || (href !== '/' && path.indexOf(href + '/') === 0)) ? 'active' : ''; };
+  var initial = (user.name || '?').trim().charAt(0);
+%>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">ن</div>
+      <div class="brand-text"><b><%= siteName %></b><span>روان‌سنجی حرفه‌ای</span></div>
     </div>
-  </div>
-</header>
-<main class="container main">
+    <nav class="nav">
+      <% if (isSuper) { %>
+        <div class="nav-group">
+          <div class="nav-title">مدیریت سامانه</div>
+          <a class="<%= here('/admin') === 'active' && path === '/admin' ? 'active' : '' %>" href="/admin"><span class="ico">◧</span>داشبورد</a>
+          <a class="<%= here('/admin/centers') %>" href="/admin/centers"><span class="ico">🏥</span>مراکز</a>
+          <a class="<%= here('/admin/packages') %>" href="/admin/packages"><span class="ico">📦</span>بسته‌ها</a>
+          <a class="<%= here('/admin/assign') %>" href="/admin/assign"><span class="ico">🔑</span>تخصیص بسته</a>
+          <a class="<%= here('/admin/users') %>" href="/admin/users"><span class="ico">👥</span>کاربران</a>
+        </div>
+      <% } else { %>
+        <div class="nav-group">
+          <div class="nav-title">پذیرش و آزمون</div>
+          <a class="<%= path === '/center' ? 'active' : '' %>" href="/center"><span class="ico">◧</span>داشبورد مرکز</a>
+          <a class="<%= here('/center/patients') %>" href="/center/patients"><span class="ico">🧑‍⚕️</span>بیماران</a>
+          <a class="<%= here('/center/new-exam') %>" href="/center/new-exam"><span class="ico">➕</span>آزمون جدید</a>
+          <a class="<%= here('/center/exams') %>" href="/center/exams"><span class="ico">▦</span>جلسات و QR</a>
+        </div>
+      <% } %>
+      <div class="nav-group">
+        <div class="nav-title">گزارش و تحلیل</div>
+        <a class="<%= path === '/analytics' || path.indexOf('/analytics/report') === 0 ? 'active' : '' %>" href="/analytics"><span class="ico">📄</span>گزارش‌ها</a>
+        <% if (!isSuper) { %>
+          <a class="<%= here('/analytics/dashboard') %>" href="/analytics/dashboard"><span class="ico">📊</span>داشبورد تحلیلی</a>
+        <% } %>
+      </div>
+    </nav>
+    <div class="sidebar-foot">نسخه ۱٫۰ · MVP</div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="crumbs">بخش <b><%= (typeof title !== 'undefined' && title) ? title : '' %></b></div>
+      <div class="user-chip">
+        <div class="avatar"><%= initial %></div>
+        <div class="user-meta"><b><%= user.name %></b><span><%= roleLabel %></span></div>
+        <form method="post" action="/auth/logout" class="inline" style="margin-inline-start:8px">
+          <button class="btn btn-ghost btn-sm" type="submit">خروج</button>
+        </form>
+      </div>
+    </header>
+    <main class="content">
+<% } %>

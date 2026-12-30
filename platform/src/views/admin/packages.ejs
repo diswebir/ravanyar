@@ -1,56 +1,53 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">مدیریت بسته‌ها</h1>
-<p class="page-sub">هر بسته شامل سقف بیمار، مدت اعتبار و آزمون‌های قابل دسترس است</p>
-
+<div class="page-head">
+  <div><h1 class="page-title">بسته‌های دسترسی</h1><p class="page-sub">هر بسته مشخص می‌کند کدام آزمون‌ها و چه سقفی از بیمار در اختیار مرکز قرار گیرد. پرداخت در MVP به‌صورت دستی ثبت می‌شود.</p></div>
+</div>
+<% if (ok) { %><div class="alert alert-ok"><%= ok %></div><% } %>
 <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
 
-<div class="grid-2">
+<div class="grid" style="grid-template-columns: minmax(300px, 390px) 1fr; align-items:start">
   <div class="card">
-    <div class="card-title">بسته جدید</div>
-    <form method="post" action="/admin/packages">
-      <div class="field" style="margin-bottom:12px"><label>نام بسته *</label><input type="text" name="name" required placeholder="پایه / حرفه‌ای / نامحدود"></div>
-      <div class="field" style="margin-bottom:12px"><label>توضیحات</label><textarea name="description" rows="2"></textarea></div>
-      <div class="form-grid">
-        <div class="field"><label>سقف بیمار *</label><input type="number" name="max_patients" min="1" value="30" required></div>
-        <div class="field"><label>مدت اعتبار (روز)</label><input type="number" name="duration_days" min="1" value="365"></div>
+    <div class="card-head"><div><h2 class="card-title">بسته جدید</h2></div></div>
+    <form method="post" action="/admin/packages" data-busy class="stack">
+      <div class="field"><label for="name">نام بسته *</label><input id="name" name="name" required minlength="2" value="<%= values.name || '' %>"></div>
+      <div class="field"><label for="description">توضیح</label><textarea id="description" name="description" rows="2"><%= values.description || '' %></textarea></div>
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label for="max_patients">سقف بیمار *</label><input id="max_patients" name="max_patients" type="number" min="1" dir="ltr" required value="<%= values.max_patients || 50 %>"></div>
+        <div class="field"><label for="duration_days">مدت اعتبار (روز) *</label><input id="duration_days" name="duration_days" type="number" min="1" dir="ltr" required value="<%= values.duration_days || 365 %>"></div>
       </div>
-      <div class="field" style="margin-top:12px">
-        <label>آزمون‌های قابل دسترس</label>
-        <div class="checkbox-row">
-          <% tests.forEach(function(t) { %>
-            <label><input type="checkbox" name="test_ids" value="<%= t.id %>" checked> <%= t.title %></label>
+      <div class="field"><label>آزمون‌های دربرگیرنده *</label>
+        <div class="check-list">
+          <% tests.forEach(function (t) { %>
+            <label class="check-item"><input type="checkbox" name="test_ids" value="<%= t.id %>" checked> <span><%= t.title %></span></label>
           <% }) %>
+          <% if (!tests.length) { %><div class="muted small">آزمون فعالی وجود ندارد.</div><% } %>
         </div>
       </div>
-      <div class="form-actions"><button class="btn" type="submit">ایجاد بسته</button></div>
+      <button class="btn btn-block" type="submit" data-busy>ایجاد بسته</button>
     </form>
   </div>
 
   <div class="card">
-    <div class="card-title">فهرست بسته‌ها</div>
+    <div class="card-head"><div><h2 class="card-title">فهرست بسته‌ها</h2></div></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>#</th><th>نام</th><th>سقف بیمار</th><th>اعتبار</th><th>تخصیص‌ها</th><th>وضعیت</th><th></th></tr></thead>
+        <thead><tr><th>بسته</th><th>آزمون‌ها</th><th>سقف</th><th>اعتبار</th><th>تخصیص فعال</th><th>وضعیت</th><th></th></tr></thead>
         <tbody>
-          <% packages.forEach(function(p) { %>
+          <% packages.forEach(function (p) { %>
             <tr>
-              <td><%= p.id %></td>
-              <td>
-                <b><%= p.name %></b>
-                <% if (p.test_titles) { %><div class="muted" style="font-size:.78rem"><%= p.test_titles %></div><% } %>
-              </td>
-              <td><%= p.max_patients %></td>
-              <td class="muted"><%= p.duration_days %> روز</td>
-              <td><%= p.assigned_count %></td>
-              <td><% if (p.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-red">غیرفعال</span><% } %></td>
-              <td>
-                <form method="post" action="/admin/packages/<%= p.id %>/toggle" class="inline">
-                  <button class="btn btn-ghost btn-sm" type="submit"><%= p.is_active ? 'غیرفعال' : 'فعال' %></button>
-                </form>
+              <td><b><%= p.name %></b><div class="small muted"><%= p.description || '' %></div></td>
+              <td class="small"><%= p.test_titles %></td>
+              <td class="num"><%= p.max_patients %></td>
+              <td class="num"><%= p.duration_days %> روز</td>
+              <td class="num"><%= p.active_assignments %></td>
+              <td><span class="badge <%= p.is_active ? 'badge-green' : 'badge-gray' %>"><%= p.is_active ? 'فعال' : 'غیرفعال' %></span></td>
+              <td class="actions">
+                <form method="post" action="/admin/packages/<%= p.id %>/toggle"><button class="btn btn-ghost btn-sm" type="submit"><%= p.is_active ? 'غیرفعال' : 'فعال' %></button></form>
               </td>
             </tr>
           <% }) %>
+          <% if (!packages.length) { %><tr><td colspan="7" class="empty"><span class="ico">📦</span>هنوز بسته‌ای تعریف نشده است.</td></tr><% } %>
         </tbody>
       </table>
     </div>

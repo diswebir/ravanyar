@@ -131,5 +131,4 @@
 ---
 
 ## خروجی‌های نهایی
-1. `dist/neosaas-full.zip` — نسخه کامل (source + blueprint + agent.md + پلن).
-2. `dist/neosaas-cpanel-install.zip` — نسخه آماده نصب روی cPanel.
+1. `installion/neosaas-mvp-install.zip` — نسخه نهایی MVP (source + نصب‌کننده + راهنما + تست‌ها) آماده نصب روی cPanel.

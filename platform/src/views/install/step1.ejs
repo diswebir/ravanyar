@@ -1,86 +1,60 @@
 <%- include('../partials/head') %>
-<div class="auth-page">
-  <div class="auth-card wide">
-    <div class="auth-brand">
-      <div class="logo">⚙️</div>
+<div class="guest">
+  <div class="guest-card wide">
+    <div class="guest-brand">
+      <div class="brand-mark">⚙</div>
       <h1>جادوگر نصب <%= siteName %></h1>
-      <p>اتصال به دیتابیس MySQL و راه‌اندازی کامل سامانه در چند مرحله</p>
+      <p>نصب کامل در چند ثانیه، بدون SSH و بدون ویرایش فایل</p>
     </div>
+    <div class="step-bar" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
     <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
     <div class="alert alert-info">
-      ℹ️ اطلاعات دیتابیس را از بخش <b>MySQL Databases</b> در cPanel بگیرید.
-      نگران نباشید: دیتابیس در صورت نبود، به‌صورت خودکار ساخته می‌شود.
+      اطلاعات دیتابیس را از بخش <b>MySQL Databases</b> در cPanel بگیرید. اگر دیتابیس وجود نداشته باشد، خودکار ساخته می‌شود.
     </div>
     <form method="post" action="/install/run" id="installForm">
-      <div class="card-title">۱) اطلاعات دیتابیس</div>
+      <h3 class="mt">۱) اتصال دیتابیس</h3>
       <div class="form-grid">
-        <div class="field">
-          <label>هاست (DB_HOST)</label>
-          <input type="text" name="DB_HOST" value="<%= (values && values.DB_HOST) || 'localhost' %>" dir="ltr" required>
-        </div>
-        <div class="field">
-          <label>پورت</label>
-          <input type="number" name="DB_PORT" value="<%= (values && values.DB_PORT) || '3306' %>" dir="ltr" required>
-        </div>
-        <div class="field">
-          <label>کاربر دیتابیس (DB_USER)</label>
-          <input type="text" name="DB_USER" value="<%= (values && values.DB_USER) || '' %>" dir="ltr" required placeholder="cpaneluser_dbuser">
-        </div>
-        <div class="field">
-          <label>رمز کاربر (DB_PASS)</label>
-          <input type="password" name="DB_PASS" value="<%= (values && values.DB_PASS) || '' %>" dir="ltr" placeholder="رمز عبور دیتابیس">
-        </div>
-        <div class="field">
-          <label>نام دیتابیس (DB_NAME)</label>
-          <input type="text" name="DB_NAME" value="<%= (values && values.DB_NAME) || 'neosaas' %>" dir="ltr" required>
-        </div>
+        <div class="field"><label for="DB_HOST">هاست</label><input id="DB_HOST" name="DB_HOST" dir="ltr" required value="<%= (values && values.DB_HOST) || 'localhost' %>"></div>
+        <div class="field"><label for="DB_PORT">پورت</label><input id="DB_PORT" name="DB_PORT" type="number" dir="ltr" required value="<%= (values && values.DB_PORT) || '3306' %>"></div>
+        <div class="field"><label for="DB_USER">کاربر دیتابیس</label><input id="DB_USER" name="DB_USER" dir="ltr" required placeholder="cpaneluser_db" value="<%= (values && values.DB_USER) || '' %>"></div>
+        <div class="field"><label for="DB_PASS">رمز دیتابیس</label><input id="DB_PASS" name="DB_PASS" type="password" dir="ltr" autocomplete="off"></div>
+        <div class="field"><label for="DB_NAME">نام دیتابیس</label><input id="DB_NAME" name="DB_NAME" dir="ltr" required value="<%= (values && values.DB_NAME) || 'neosaas' %>"></div>
       </div>
-
-      <div class="card-title mt">۲) اطلاعات مدیر سیستم</div>
+      <h3 class="mt-lg">۲) مدیر سامانه</h3>
       <div class="form-grid">
-        <div class="field">
-          <label>نام مدیر</label>
-          <input type="text" name="ADMIN_NAME" value="<%= (values && values.ADMIN_NAME) || '' %>" placeholder="مدیر سیستم">
-        </div>
-        <div class="field">
-          <label>ایمیل مدیر</label>
-          <input type="email" name="ADMIN_EMAIL" value="<%= (values && values.ADMIN_EMAIL) || '' %>" dir="ltr" required placeholder="admin@example.com">
-        </div>
-        <div class="field">
-          <label>رمز عبور مدیر (حداقل ۶ کاراکتر)</label>
-          <input type="password" name="ADMIN_PASSWORD" dir="ltr" required minlength="6" placeholder="••••••••">
-        </div>
-        <div class="field">
-          <label>نام سایت</label>
-          <input type="text" name="SITE_NAME" value="<%= (values && values.SITE_NAME) || 'سامانه روان‌سنجی NEOSAAS' %>">
-        </div>
+        <div class="field"><label for="ADMIN_NAME">نام مدیر</label><input id="ADMIN_NAME" name="ADMIN_NAME" value="<%= (values && values.ADMIN_NAME) || 'مدیر سامانه' %>"></div>
+        <div class="field"><label for="ADMIN_EMAIL">ایمیل ورود</label><input id="ADMIN_EMAIL" name="ADMIN_EMAIL" type="email" dir="ltr" required value="<%= (values && values.ADMIN_EMAIL) || '' %>"></div>
+        <div class="field"><label for="ADMIN_PASSWORD">رمز عبور</label><input id="ADMIN_PASSWORD" name="ADMIN_PASSWORD" type="password" dir="ltr" required minlength="8" autocomplete="new-password"><span class="hint">حداقل ۸ کاراکتر</span></div>
+        <div class="field"><label for="SITE_NAME">نام سامانه</label><input id="SITE_NAME" name="SITE_NAME" value="<%= (values && values.SITE_NAME) || 'سامانه روان‌سنجی NEOSAAS' %>"></div>
       </div>
-
       <div class="form-actions">
-        <button class="btn" type="submit" id="runBtn">شروع نصب کامل</button>
-        <button class="btn btn-ghost" type="button" id="testBtn">فقط تست اتصال</button>
+        <button class="btn" type="submit" id="runBtn" data-busy>شروع نصب کامل</button>
+        <button class="btn btn-ghost" type="button" id="testBtn">فقط آزمون اتصال</button>
+        <span id="installStatus" class="small" role="status"></span>
       </div>
-      <p class="muted mt" id="installStatus"></p>
     </form>
   </div>
 </div>
 <script>
-document.getElementById('testBtn').addEventListener('click', async function () {
-  const f = document.getElementById('installForm');
-  const status = document.getElementById('installStatus');
-  status.textContent = 'در حال تست اتصال...';
-  const body = new URLSearchParams();
-  ['DB_HOST','DB_PORT','DB_USER','DB_PASS','DB_NAME'].forEach(n => body.append(n, f.elements[n].value));
-  try {
-    const r = await fetch('/install/test', { method: 'POST', headers: {'Content-Type':'application/x-www-form-urlencoded'}, body });
-    const j = await r.json();
-    status.textContent = (j.ok ? '✅ ' : '❌ ') + j.message;
-    status.style.color = j.ok ? '#16a34a' : '#dc2626';
-  } catch (e) { status.textContent = '❌ خطا در تست اتصال'; status.style.color = '#dc2626'; }
-});
-document.getElementById('installForm').addEventListener('submit', function () {
-  document.getElementById('installStatus').textContent = 'در حال نصب... لطفاً صبر کنید (تا ۳۰ ثانیه)';
-  document.getElementById('runBtn').disabled = true;
-});
+(function () {
+  var btn = document.getElementById('testBtn');
+  var status = document.getElementById('installStatus');
+  btn.addEventListener('click', async function () {
+    var f = document.getElementById('installForm');
+    status.textContent = 'در حال آزمون اتصال…';
+    status.style.color = '';
+    var body = new URLSearchParams();
+    ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASS', 'DB_NAME'].forEach(function (n) { body.append(n, f.elements[n].value); });
+    try {
+      var r = await fetch('/install/test', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body });
+      var j = await r.json();
+      status.textContent = (j.ok ? '✓ ' : '✗ ') + j.message;
+      status.style.color = j.ok ? '#15803d' : '#b91c1c';
+    } catch (e) {
+      status.textContent = '✗ خطا در ارتباط با سرور';
+      status.style.color = '#b91c1c';
+    }
+  });
+})();
 </script>
 <%- include('../partials/footer') %>

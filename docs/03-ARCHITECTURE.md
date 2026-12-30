@@ -7,7 +7,7 @@
 - **ورود:** express-session + session store مبتنی بر MySQL
 - **رمزنگاری:** bcryptjs (ساپ JS، بدون compile نیتیو — سازگار با cPanel بدون SSH)
 - **QR:** پکیج `qrcode` (تولید روی سرور)
-- **uploads:** multer
+- **uploads:** در MVP فایل آپلود نمی‌شود (multer حذف شد)
 
 ## 2. ماژل‌های سیستم
 | ماژل | مسئولیت |

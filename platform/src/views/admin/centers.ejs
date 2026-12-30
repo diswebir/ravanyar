@@ -1,51 +1,48 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">مدیریت مراکز</h1>
-<p class="page-sub">ایجاد و مدیریت مراکز روان‌شناسی — هر مرکز داده‌های خود را به‌صورت منزوی می‌بیند</p>
-
+<div class="page-head">
+  <div><h1 class="page-title">مدیریت مراکز</h1><p class="page-sub">ایجاد مرکز همراه با حساب مدیر مرکز. هر مرکز داده‌های خودش را می‌بیند.</p></div>
+</div>
+<% if (ok) { %><div class="alert alert-ok"><%= ok %></div><% } %>
 <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
 
-<div class="grid-2">
+<div class="grid" style="grid-template-columns: minmax(300px, 380px) 1fr; align-items:start">
   <div class="card">
-    <div class="card-title">مرکز جدید</div>
-    <form method="post" action="/admin/centers">
-      <div class="field" style="margin-bottom:12px"><label>نام مرکز *</label><input type="text" name="name" required placeholder="مرکز مشاوره ..."></div>
-      <div class="form-grid">
-        <div class="field"><label>تلفن</label><input type="text" name="phone" dir="ltr" placeholder="021-..."></div>
-        <div class="field"><label>ایمیل</label><input type="email" name="email" dir="ltr"></div>
-      </div>
-      <div class="field" style="margin-top:12px"><label>آدرس</label><textarea name="address" rows="2"></textarea></div>
-      <div class="card-title mt" style="font-size:.9rem">کاربر ادمین مرکز (اختیاری)</div>
-      <div class="form-grid">
-        <div class="field"><label>نام ادمین</label><input type="text" name="admin_name"></div>
-        <div class="field"><label>ایمیل ادمین</label><input type="email" name="admin_email" dir="ltr"></div>
-        <div class="field"><label>رمز ادمین (حداقل ۶)</label><input type="password" name="admin_password" dir="ltr" minlength="6"></div>
-      </div>
-      <div class="form-actions"><button class="btn" type="submit">ایجاد مرکز</button></div>
+    <div class="card-head"><div><h2 class="card-title">مرکز جدید</h2><p class="card-sub">فیلدهای ستاره‌دار الزامی‌اند</p></div></div>
+    <form method="post" action="/admin/centers" data-busy class="stack">
+      <div class="field"><label for="name">نام مرکز *</label><input id="name" name="name" required minlength="2" value="<%= values.name || '' %>"></div>
+      <div class="field"><label for="phone">تلفن</label><input id="phone" name="phone" dir="ltr" value="<%= values.phone || '' %>"></div>
+      <div class="field"><label for="email">ایمیل مرکز</label><input id="email" name="email" type="email" dir="ltr" value="<%= values.email || '' %>"></div>
+      <div class="field"><label for="address">نشانی</label><textarea id="address" name="address" rows="2"><%= values.address || '' %></textarea></div>
+      <div class="card-title" style="font-size:.9rem;margin-top:6px">حساب مدیر مرکز</div>
+      <div class="field"><label for="admin_name">نام مدیر مرکز</label><input id="admin_name" name="admin_name" value="<%= values.admin_name || '' %>"></div>
+      <div class="field"><label for="admin_email">ایمیل ورود مدیر</label><input id="admin_email" name="admin_email" type="email" dir="ltr" value="<%= values.admin_email || '' %>"></div>
+      <div class="field"><label for="admin_password">رمز عبور اولیه</label><input id="admin_password" name="admin_password" type="password" dir="ltr" minlength="8" autocomplete="new-password"><span class="hint">حداقل ۸ کاراکتر</span></div>
+      <button class="btn btn-block" type="submit" data-busy>ایجاد مرکز</button>
     </form>
   </div>
 
   <div class="card">
-    <div class="card-title">فهرست مراکز (<%= centers.length %>)</div>
+    <div class="card-head"><div><h2 class="card-title">فهرست مراکز (<span class="num"><%= centers.length %></span>)</h2></div></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>#</th><th>نام</th><th>ادمین</th><th>بیماران</th><th>بسته فعال</th><th>وضعیت</th><th></th></tr></thead>
+        <thead><tr><th>مرکز</th><th>مدیر مرکز</th><th>بسته فعال</th><th>بیماران</th><th>وضعیت</th><th></th></tr></thead>
         <tbody>
-          <% centers.forEach(function(c) { %>
+          <% centers.forEach(function (c) { %>
             <tr>
-              <td><%= c.id %></td>
-              <td><b><%= c.name %></b></td>
-              <td class="muted"><%= c.admin_name || '—' %></td>
-              <td><%= c.patient_count %></td>
-              <td><%= c.active_packages %></td>
-              <td><% if (c.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-red">غیرفعال</span><% } %></td>
-              <td>
-                <form method="post" action="/admin/centers/<%= c.id %>/toggle" class="inline">
-                  <button class="btn btn-ghost btn-sm" type="submit"><%= c.is_active ? 'غیرفعال' : 'فعال' %></button>
+              <td><b><%= c.name %></b><div class="small muted"><%= c.phone || '' %></div></td>
+              <td><%= c.admin_name || '—' %><div class="small muted ltr"><%= c.admin_email || '' %></div></td>
+              <td><%= c.package_name || '—' %></td>
+              <td class="num"><%= c.patient_count || 0 %></td>
+              <td><span class="badge <%= c.is_active ? 'badge-green' : 'badge-gray' %>"><%= c.is_active ? 'فعال' : 'غیرفعال' %></span></td>
+              <td class="actions">
+                <form method="post" action="/admin/centers/<%= c.id %>/toggle" data-confirm="وضعیت این مرکز تغییر کند؟ (مرکز غیرفعال، کاربرانش را وارد نمی‌کند)">
+                  <button class="btn btn-ghost btn-sm" type="submit"><%= c.is_active ? 'غیرفعال‌سازی' : 'فعال‌سازی' %></button>
                 </form>
               </td>
             </tr>
           <% }) %>
+          <% if (!centers.length) { %><tr><td colspan="6" class="empty"><span class="ico">🏥</span>هنوز مرکزی ثبت نشده است.</td></tr><% } %>
         </tbody>
       </table>
     </div>

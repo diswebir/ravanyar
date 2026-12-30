@@ -1,9 +1,9 @@
 /**
- * center.js — پنل مرکز (منزوی‌سازی کامل داده‌ها بر اساس center_id)
- * - داشبورد مرکز
- * - مدیریت بیماران
- * - ثبت درخواست آزمون + تولید QR (توکن یک‌بارمصرف)
- * - مشاهده نتایج بیماران همان مرکز
+ * center.js — پنل مرکز (جداسازی کامل داده‌ها بر اساس center_id کاربر)
+ *  - داشبورد مرکز و وضعیت بسته/سقف
+ *  - بیماران: ثبت، ویرایش (در سقف بسته)
+ *  - آزمون جدید: فقط آزمون‌های بسته فعال + بیمار همین مرکز
+ *  - جلسات: کد QR، لغو جلسات در انتظار
  */
 'use strict';
 
@@ -13,144 +13,179 @@ const QRCode = require('qrcode');
 const { body, validationResult } = require('express-validator');
 
 const { query, queryOne, withTransaction } = require('../db/pool');
-const { requireCenterStaff, injectCenterScope } = require('../middleware/auth');
+const { requireCenterStaff } = require('../middleware/auth');
+const packages = require('../services/packages');
 
 const router = express.Router();
-router.use(requireCenterStaff, injectCenterScope);
+router.use(requireCenterStaff);
 
-function centerId(req) {
-  return Number(req.session.user.center_id);
-}
+const GENDERS = ['male', 'female'];
 
-/** توکن QR یک‌بارمصرف */
-function makeToken() {
-  return crypto.randomBytes(24).toString('base64url');
+const cid = (req) => Number(req.session.user.center_id);
+const nullable = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
+
+function fail(res, e) {
+  console.error('[center]', e);
+  return res.status(500).render('error', { title: 'خطا', message: 'خطای داخلی سرور.' });
 }
 
 /* ================= داشبورد ================= */
 
 router.get('/', async (req, res) => {
-  const cid = centerId(req);
   try {
-    const [patients, activeSessions, doneReports, pkg] = await Promise.all([
-      query(`SELECT COUNT(*) c FROM patients WHERE center_id = ?`, [cid]),
-      query(`SELECT COUNT(*) c FROM exam_sessions WHERE center_id = ? AND status IN ('pending','in_progress')`, [cid]),
-      query(`SELECT COUNT(*) c FROM reports r JOIN exam_sessions s ON s.id = r.session_id WHERE s.center_id = ?`, [cid]),
+    const centerId = cid(req);
+    const [patients, active, reports, pkg, recent, usage] = await Promise.all([
+      queryOne(`SELECT COUNT(*) c FROM patients WHERE center_id = ?`, [centerId]),
+      queryOne(`SELECT COUNT(*) c FROM exam_sessions WHERE center_id = ? AND status IN ('pending','in_progress')`, [centerId]),
+      queryOne(`SELECT COUNT(*) c FROM reports WHERE center_id = ?`, [centerId]),
+      packages.getActivePackage(centerId),
       query(
-        `SELECT p.name, cp.max_patients_override, cp.expires_at
-         FROM center_packages cp JOIN packages p ON p.id = cp.package_id
-         WHERE cp.center_id = ? AND cp.is_active = 1 AND (cp.expires_at IS NULL OR cp.expires_at > NOW())
-         ORDER BY cp.id DESC LIMIT 1`,
-        [cid]
+        `SELECT s.id, s.status, s.created_at, p.full_name, t.title AS test_title
+           FROM exam_sessions s
+           LEFT JOIN patients p ON p.id = s.patient_id
+           LEFT JOIN tests t ON t.id = s.test_id
+          WHERE s.center_id = ? ORDER BY s.id DESC LIMIT 8`,
+        [centerId]
       ),
+      packages.getQuotaUsage(centerId, await packages.getActivePackage(centerId)),
     ]);
-    const recent = await query(
-      `SELECT s.id, s.status, s.token, s.created_at, p.full_name
-       FROM exam_sessions s LEFT JOIN patients p ON p.id = s.patient_id
-       WHERE s.center_id = ? ORDER BY s.id DESC LIMIT 8`,
-      [cid]
-    );
     res.render('center/dashboard', {
       title: 'داشبورد مرکز',
-      stats: { patients: patients[0].c, active: activeSessions[0].c, reports: doneReports[0].c },
-      package: pkg[0] || null,
+      stats: { patients: patients.c, active: active.c, reports: reports.c },
+      pkg,
+      usage,
       recent,
-      user: req.session.user,
     });
-  } catch (e) {
-    console.error(e);
-    res.status(500).render('error', { title: 'خطا', message: 'خطای داخلی سرور.' });
-  }
+  } catch (e) { fail(res, e); }
 });
 
 /* ================= بیماران ================= */
 
-router.get('/patients', async (req, res) => {
-  const cid = centerId(req);
-  try {
-    const patients = await query(
+const patientRules = [
+  body('full_name').trim().isLength({ min: 2, max: 150 }).withMessage('نام بیمار الزامی است (حداقل ۲ حرف).'),
+  body('national_code').optional({ values: 'falsy' }).trim().matches(/^\d{8,12}$/).withMessage('کد ملی باید ۸ تا ۱۲ رقم باشد.'),
+  body('phone').optional({ values: 'falsy' }).trim().matches(/^09\d{9}$/).withMessage('شماره موبایل باید با 09 شروع و ۱۱ رقم باشد.'),
+  body('birth_year').optional({ values: 'falsy' }).isInt({ min: 1250, max: 1500 }).withMessage('سال تولد نامعتبر است (شمسی).'),
+  body('gender').optional({ values: 'falsy' }).isIn(GENDERS).withMessage('جنسیت نامعتبر است.'),
+];
+
+function patientPayload(b) {
+  return {
+    full_name: String(b.full_name || '').trim(),
+    national_code: nullable(b.national_code),
+    phone: nullable(b.phone),
+    birth_year: nullable(b.birth_year) ? Number(b.birth_year) : null,
+    gender: GENDERS.includes(b.gender) ? b.gender : null,
+    notes: nullable(b.notes),
+  };
+}
+
+async function renderPatients(res, req, error, editing) {
+  const centerId = cid(req);
+  const [patients, pkg] = await Promise.all([
+    query(
       `SELECT p.*, (SELECT COUNT(*) FROM exam_sessions s WHERE s.patient_id = p.id) AS session_count
-       FROM patients p WHERE p.center_id = ? ORDER BY p.id DESC`,
-      [cid]
+         FROM patients p WHERE p.center_id = ? ORDER BY p.id DESC`,
+      [centerId]
+    ),
+    packages.getActivePackage(centerId),
+  ]);
+  const usage = await packages.getQuotaUsage(centerId, pkg);
+  res.render('center/patients', {
+    title: 'بیماران', patients, pkg, usage, error, editing: editing || null,
+    values: {}, ok: req.query.saved ? 'اطلاعات با موفقیت ذخیره شد.' : null,
+  });
+}
+
+router.get('/patients', async (req, res) => {
+  try {
+    const editId = Number(req.query.edit) || null;
+    if (!editId) return await renderPatients(res, req, null, null);
+    const row = await queryOne(`SELECT * FROM patients WHERE id = ? AND center_id = ?`, [editId, cid(req)]);
+    if (!row) return res.status(404).render('error', { title: 'یافت نشد', message: 'بیمار مورد نظر در مرکز شما وجود ندارد.' });
+    return await renderPatientsWithValues(res, req, null, editId, row);
+  } catch (e) { fail(res, e); }
+});
+
+router.post('/patients', patientRules, async (req, res) => {
+  const errors = validationResult(req);
+  const centerId = cid(req);
+  try {
+    if (!errors.isEmpty()) return renderPatientsWithValues(res, req, errors.array()[0].msg, null);
+    const pkg = await packages.getActivePackage(centerId);
+    if (!pkg) return renderPatientsWithValues(res, req, 'مرکز شما بسته فعال ندارد. با مدیر سیستم تماس بگیرید.', null);
+    const usage = await packages.getQuotaUsage(centerId, pkg);
+    if (usage.left <= 0) {
+      return renderPatientsWithValues(res, req, `سقف ${usage.quota} بیمار بسته فعال تکمیل شده است.`, null);
+    }
+    const p = patientPayload(req.body);
+    await query(
+      `INSERT INTO patients (center_id, full_name, national_code, phone, birth_year, gender, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+      [centerId, p.full_name, p.national_code, p.phone, p.birth_year, p.gender, p.notes]
     );
-    res.render('center/patients', { title: 'بیماران', patients, user: req.session.user, error: null });
+    return res.redirect('/center/patients?saved=1');
   } catch (e) {
-    console.error(e);
-    res.status(500).render('error', { title: 'خطا', message: 'خطای داخلی سرور.' });
+    if (e.code === 'ER_DUP_ENTRY') return renderPatientsWithValues(res, req, 'بیماری با این کد ملی در این مرکز ثبت شده است.', null);
+    return fail(res, e);
   }
 });
 
-router.post(
-  '/patients',
-  [
-    body('full_name').trim().isLength({ min: 2 }).withMessage('نام بیمار الزامی است.'),
-    body('national_code').optional({ values: 'falsy' }).trim().matches(/^\d{5,12}$/).withMessage('کد ملی نامعتبر است.'),
-    body('phone').optional({ values: 'falsy' }).trim().matches(/^09\d{9}$/).withMessage('شماره موبایل نامعتبر است.'),
-  ],
-  async (req, res) => {
-    const cid = centerId(req);
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      const patients = await query(`SELECT * FROM patients WHERE center_id = ? ORDER BY id DESC`, [cid]);
-      return res.render('center/patients', { title: 'بیماران', patients, user: req.session.user, error: errors.array()[0].msg });
-    }
-    try {
-      const { full_name, national_code, phone, birth_year, gender, notes } = req.body;
-      await query(
-        `INSERT INTO patients (center_id, full_name, national_code, phone, birth_year, gender, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
-        [cid, full_name, national_code || null, phone || null, birth_year || null, gender || null, notes || null]
-      );
-      res.redirect('/center/patients');
-    } catch (e) {
-      if (e.code === 'ER_DUP_ENTRY') {
-        const patients = await query(`SELECT * FROM patients WHERE center_id = ? ORDER BY id DESC`, [cid]);
-        return res.render('center/patients', { title: 'بیماران', patients, user: req.session.user, error: 'بیماری با این کد ملی قبلاً ثبت شده.' });
-      }
-      console.error(e);
-      res.status(500).render('error', { title: 'خطا', message: 'خطا در ثبت بیمار.' });
-    }
-  }
-);
+async function renderPatientsWithValues(res, req, error, editing, prefill) {
+  const centerId = cid(req);
+  const [patients, pkg] = await Promise.all([
+    query(
+      `SELECT p.*, (SELECT COUNT(*) FROM exam_sessions s WHERE s.patient_id = p.id) AS session_count
+         FROM patients p WHERE p.center_id = ? ORDER BY p.id DESC`,
+      [centerId]
+    ),
+    packages.getActivePackage(centerId),
+  ]);
+  const usage = await packages.getQuotaUsage(centerId, pkg);
+  return res.render('center/patients', {
+    title: 'بیماران', patients, pkg, usage, error, editing,
+    values: prefill || req.body || {}, ok: null,
+  });
+}
 
-/* ============ درخواست آزمون + QR ============ */
+/** ویرایش بیمار (فقط بیماران همان مرکز) */
+router.post('/patients/:id', patientRules, async (req, res) => {
+  const centerId = cid(req);
+  const id = Number(req.params.id);
+  const errors = validationResult(req);
+  try {
+    const owned = await queryOne(`SELECT id FROM patients WHERE id = ? AND center_id = ?`, [id, centerId]);
+    if (!owned) return res.status(404).render('error', { title: 'یافت نشد', message: 'بیمار مورد نظر در مرکز شما وجود ندارد.' });
+    if (!errors.isEmpty()) return renderPatientsWithValues(res, req, errors.array()[0].msg, id);
+    const p = patientPayload(req.body);
+    await query(
+      `UPDATE patients SET full_name = ?, national_code = ?, phone = ?, birth_year = ?, gender = ?, notes = ?
+        WHERE id = ? AND center_id = ?`,
+      [p.full_name, p.national_code, p.phone, p.birth_year, p.gender, p.notes, id, centerId]
+    );
+    return res.redirect('/center/patients?saved=1');
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') return renderPatientsWithValues(res, req, 'کد ملی وارد شده متعلق به بیمار دیگری در این مرکز است.', id);
+    return fail(res, e);
+  }
+});
+
+/* ================= درخواست آزمون ================= */
+
+async function renderNewExam(res, req, error, values) {
+  const centerId = cid(req);
+  const [patients, tests, pkg] = await Promise.all([
+    query(`SELECT id, full_name FROM patients WHERE center_id = ? ORDER BY full_name`, [centerId]),
+    packages.getCoveredTests(centerId),
+    packages.getActivePackage(centerId),
+  ]);
+  return res.render('center/new-exam', {
+    title: 'درخواست آزمون جدید', patients, tests, pkg, error, values: values || {},
+  });
+}
 
 router.get('/new-exam', async (req, res) => {
-  const cid = centerId(req);
-  try {
-    const patients = await query(`SELECT id, full_name FROM patients WHERE center_id = ? ORDER BY full_name`, [cid]);
-    // آزمون‌های فعال در بسته‌های فعال مرکز
-    const tests = await query(
-      `SELECT DISTINCT t.id, t.title
-       FROM tests t
-       JOIN packages p ON JSON_CONTAINS(p.test_ids, JSON_ARRAY(t.id))
-       JOIN center_packages cp ON cp.package_id = p.id
-       WHERE cp.center_id = ? AND cp.is_active = 1
-         AND (cp.expires_at IS NULL OR cp.expires_at > NOW())
-         AND t.is_active = 1`,
-      [cid]
-    );
-    // بررسی سقف بیمار فعال
-    const quota = await queryOne(
-      `SELECT COALESCE(cp.max_patients_override, p.max_patients) AS quota
-       FROM center_packages cp JOIN packages p ON p.id = cp.package_id
-       WHERE cp.center_id = ? AND cp.is_active = 1 AND (cp.expires_at IS NULL OR cp.expires_at > NOW())
-       ORDER BY cp.id DESC LIMIT 1`,
-      [cid]
-    );
-    const used = await queryOne(`SELECT COUNT(*) c FROM patients WHERE center_id = ?`, [cid]);
-    const quotaLeft = quota ? Number(quota.quota) - Number(used.c) : 0;
-    res.render('center/new-exam', {
-      title: 'درخواست آزمون جدید',
-      patients, tests,
-      quotaLeft,
-      user: req.session.user,
-      error: null,
-    });
-  } catch (e) {
-    console.error(e);
-    res.status(500).render('error', { title: 'خطا', message: 'خطای داخلی سرور.' });
-  }
+  try { await renderNewExam(res, req, null, {}); } catch (e) { fail(res, e); }
 });
 
 router.post(
@@ -160,96 +195,63 @@ router.post(
     body('test_id').isInt({ min: 1 }).withMessage('آزمون را انتخاب کنید.'),
   ],
   async (req, res) => {
-    const cid = centerId(req);
-    const errors = validationResult(req);
-    if (errors.isEmpty()) {
-      try {
-        // مالکیت بیمار
-        const patient = await queryOne(`SELECT * FROM patients WHERE id = ? AND center_id = ?`, [req.body.patient_id, cid]);
-        if (!patient) return res.status(403).render('error', { title: 'دسترسی غیرمجاز', message: 'این بیمار متعلق به مرکز شما نیست.' });
+    const centerId = cid(req);
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return renderNewExam(res, req, errors.array()[0].msg, req.body);
 
-        // پوشش آزمون توسط بسته فعال
-        const covered = await queryOne(
-          `SELECT t.id FROM tests t
-           JOIN packages p ON JSON_CONTAINS(p.test_ids, JSON_ARRAY(t.id))
-           JOIN center_packages cp ON cp.package_id = p.id
-           WHERE cp.center_id = ? AND cp.is_active = 1
-             AND (cp.expires_at IS NULL OR cp.expires_at > NOW())
-             AND t.is_active = 1 AND t.id = ?`,
-          [cid, req.body.test_id]
-        );
-        if (!covered) return res.status(403).render('error', { title: 'دسترسی غیرمجاز', message: 'این آزمون در بسته فعال مرکز شما پوشش داده نشده است.' });
+      const patient = await queryOne(`SELECT id FROM patients WHERE id = ? AND center_id = ?`, [req.body.patient_id, centerId]);
+      if (!patient) return renderNewExam(res, req, 'بیمار انتخاب‌شده متعلق به مرکز شما نیست.', req.body);
 
-        const token = makeToken();
-        await query(
-          `INSERT INTO exam_sessions (center_id, patient_id, test_id, token, status, created_by, created_at)
-           VALUES (?, ?, ?, ?, 'pending', ?, NOW())`,
-          [cid, patient.id, covered.id, token, req.session.user.id]
-        );
-        return res.redirect('/center/exams?created=1');
-      } catch (e) {
-        console.error(e);
-        return res.status(500).render('error', { title: 'خطا', message: 'خطا در ایجاد جلسه آزمون.' });
-      }
-    }
-    // بازگشت با خطا
-    const patients = await query(`SELECT id, full_name FROM patients WHERE center_id = ? ORDER BY full_name`, [cid]);
-    const tests = await query(`SELECT id, title FROM tests WHERE is_active = 1`);
-    res.render('center/new-exam', {
-      title: 'درخواست آزمون جدید', patients, tests, quotaLeft: 999,
-      user: req.session.user, error: errors.array()[0].msg,
-    });
+      const covered = (await packages.getCoveredTests(centerId)).find((t) => t.id === Number(req.body.test_id));
+      if (!covered) return renderNewExam(res, req, 'این آزمون در بسته فعال مرکز شما قرار ندارد.', req.body);
+
+      const token = crypto.randomBytes(24).toString('base64url');
+      const r = await query(
+        `INSERT INTO exam_sessions (center_id, patient_id, test_id, token, status, created_by, created_at)
+         VALUES (?, ?, ?, ?, 'pending', ?, NOW())`,
+        [centerId, patient.id, covered.id, token, req.session.user.id]
+      );
+      return res.redirect(`/center/exams?created=${r.insertId}`);
+    } catch (e) { return fail(res, e); }
   }
 );
 
-/* ============ فهرست جلسات آزمون + QR ============ */
+/* ================= جلسات و QR ================= */
 
 router.get('/exams', async (req, res) => {
-  const cid = centerId(req);
   try {
+    const centerId = cid(req);
     const sessions = await query(
-      `SELECT s.id, s.status, s.token, s.flag_count, s.created_at,
-              p.full_name AS patient_name, t.title AS test_title,
-              r.id AS report_id
-       FROM exam_sessions s
-       LEFT JOIN patients p ON p.id = s.patient_id
-       LEFT JOIN tests t ON t.id = s.test_id
-       LEFT JOIN reports r ON r.session_id = s.id
-       WHERE s.center_id = ? ORDER BY s.id DESC LIMIT 100`,
-      [cid]
+      `SELECT s.id, s.status, s.token, s.flag_count, s.created_at, s.completed_at,
+              p.full_name AS patient_name, t.title AS test_title, r.id AS report_id
+         FROM exam_sessions s
+         LEFT JOIN patients p ON p.id = s.patient_id
+         LEFT JOIN tests t ON t.id = s.test_id
+         LEFT JOIN reports r ON r.session_id = s.id
+        WHERE s.center_id = ?
+        ORDER BY s.id DESC LIMIT 100`,
+      [centerId]
     );
-    // تولید QR برای جلسات در انتظار
-    const withQr = await Promise.all(
-      sessions.map(async (s) => {
-        if (s.status === 'pending' && s.token) {
-          const url = `${req.protocol}://${req.get('host')}/exam/${s.token}`;
-          try {
-            s.qr = await QRCode.toDataURL(url, { width: 220, margin: 1 });
-          } catch (_) { s.qr = null; }
-          s.exam_url = url;
-        }
-        return s;
-      })
-    );
-    res.render('center/exams', {
-      title: 'جلسات آزمون',
-      sessions: withQr,
-      created: req.query.created === '1',
-      user: req.session.user,
-    });
-  } catch (e) {
-    console.error(e);
-    res.status(500).render('error', { title: 'خطا', message: 'خطای داخلی سرور.' });
-  }
+    const base = `${req.protocol}://${req.get('host')}`;
+    for (const s of sessions) {
+      if (s.status === 'pending' && s.token) {
+        s.exam_url = `${base}/exam/${s.token}`;
+        try {
+          s.qr = await QRCode.toDataURL(s.exam_url, { width: 200, margin: 1, errorCorrectionLevel: 'M' });
+        } catch (_) { s.qr = null; }
+      }
+    }
+    const createdId = Number(req.query.created) || null;
+    res.render('center/exams', { title: 'جلسات آزمون', sessions, createdId });
+  } catch (e) { fail(res, e); }
 });
 
-/** انصراف/لغو جلسه در انتظار */
 router.post('/exams/:id/cancel', async (req, res) => {
-  const cid = centerId(req);
   try {
     await query(
       `UPDATE exam_sessions SET status = 'cancelled' WHERE id = ? AND center_id = ? AND status = 'pending'`,
-      [req.params.id, cid]
+      [req.params.id, cid(req)]
     );
   } catch (e) { console.error(e); }
   res.redirect('/center/exams');

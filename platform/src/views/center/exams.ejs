@@ -1,47 +1,52 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">جلسات آزمون و کد QR</h1>
-<p class="page-sub">کد QR را به بیمار نشان دهید؛ بیمار با موبایل اسکن می‌کند و ثبت‌نام اجباری را انجام می‌دهد</p>
-
-<% if (created) { %><div class="alert alert-ok">✅ جلسه آزمون ایجاد شد. کد QR در جدول زیر آماده است.</div><% } %>
+<div class="page-head">
+  <div><h1 class="page-title">جلسات آزمون و QR</h1><p class="page-sub">لینک و کد QR هر جلسه در انتظار را به بیمار بدهید. پس از اتمام، گزارش در بخش گزارش‌ها قرار می‌گیرد.</p></div>
+  <div class="page-actions"><a class="btn" href="/center/new-exam">➕ جلسه جدید</a></div>
+</div>
+<% if (createdId) { %><div class="alert alert-ok">جلسه #<span class="num"><%= createdId %></span> ساخته شد. QR را برای بیمار نمایش دهید.</div><% } %>
 
 <div class="card">
-  <div class="card-title">آخرین جلسات</div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>#</th><th>بیمار</th><th>آزمون</th><th>وضعیت</th><th>پرچم</th><th>تاریخ</th><th>QR / لینک</th></tr></thead>
+      <thead><tr><th>#</th><th>بیمار</th><th>آزمون</th><th>وضعیت</th><th>پرچم تقلب</th><th>تاریخ</th><th>دسترسی</th></tr></thead>
       <tbody>
-        <% sessions.forEach(function(s) { %>
+        <% sessions.forEach(function (s) { %>
           <tr>
-            <td><%= s.id %></td>
-            <td><b><%= s.patient_name || '—' %></b></td>
-            <td class="muted"><%= s.test_title || '—' %></td>
+            <td class="num">#<%= s.id %></td>
+            <td><%= s.patient_name || '—' %></td>
+            <td class="small"><%= s.test_title || '—' %></td>
             <td>
-              <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل</span>
-              <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue">در حال اجرا</span>
+              <% if (s.status === 'completed') { %><span class="badge badge-green">تکمیل‌شده</span>
+              <% } else if (s.status === 'in_progress') { %><span class="badge badge-blue"><span class="dot-live"></span> در حال اجرا</span>
               <% } else if (s.status === 'pending') { %><span class="badge badge-yellow">در انتظار</span>
+              <% } else if (s.status === 'cancelled') { %><span class="badge badge-gray">لغو شده</span>
               <% } else { %><span class="badge badge-gray"><%= s.status %></span><% } %>
             </td>
-            <td><%= s.flag_count || 0 %></td>
-            <td class="muted"><%= new Date(s.created_at).toLocaleDateString('fa-IR') %></td>
-            <td>
+            <td class="num"><%= s.flag_count > 0 ? s.flag_count : '—' %><% if (s.flag_count >= 3) { %> <span class="badge badge-red">بررسی</span><% } %></td>
+            <td class="small muted"><%= fmtDate(s.created_at) %></td>
+            <td class="actions">
               <% if (s.status === 'pending' && s.qr) { %>
-                <div class="qr-box">
-                  <img src="<%= s.qr %>" alt="QR" width="110" height="110">
-                  <div class="qr-url"><%= s.exam_url %></div>
-                </div>
-              <% } else if (s.status === 'completed' && s.report_id) { %>
-                <a class="btn btn-ghost btn-sm" href="/analytics/report/<%= s.report_id %>">مشاهده گزارش</a>
-              <% } else if (s.status === 'pending') { %>
-                <span class="muted">در حال تولید...</span>
-              <% } else { %><span class="muted">—</span><% } %>
+                <details>
+                  <summary class="link-btn">QR و لینک</summary>
+                  <div class="qr-box mt">
+                    <img src="<%= s.qr %>" alt="QR آزمون #<%= s.id %>">
+                    <div>
+                      <div class="qr-url"><%= s.exam_url %></div>
+                      <button class="btn btn-ghost btn-sm mt" type="button" data-copy="<%= s.exam_url %>">کپی لینک</button>
+                    </div>
+                  </div>
+                </details>
+                <form method="post" action="/center/exams/<%= s.id %>/cancel" data-confirm="این جلسه لغو شود؟" class="mt"><button class="btn btn-danger btn-sm" type="submit">لغو</button></form>
+              <% } else if (s.report_id) { %>
+                <a class="btn btn-ghost btn-sm" href="/analytics/report/<%= s.id %>">گزارش</a>
+              <% } else { %><span class="muted small">—</span><% } %>
             </td>
           </tr>
         <% }) %>
-        <% if (!sessions.length) { %><tr><td colspan="7" class="muted">هنوز جلسه‌ای ثبت نشده است.</td></tr><% } %>
+        <% if (!sessions.length) { %><tr><td colspan="7" class="empty"><span class="ico">▦</span>هنوز جلسه‌ای ساخته نشده است.</td></tr><% } %>
       </tbody>
     </table>
   </div>
-  <p class="mt"><a class="btn" href="/center/new-exam">🆕 آزمون جدید</a></p>
 </div>
 <%- include('../partials/footer') %>

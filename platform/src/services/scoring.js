@@ -1,177 +1,197 @@
 /**
- * scoring.js — نمره‌دهی و اطمینان حرفه‌ای (NEO-FFI)
+ * scoring.js — نمره‌دهی، دقت اندازه‌گیری و هشدارهای اعتبار (NEO-FFI)
  *
- * - نمره خام هر عامل: میانگین پاسخ‌های استاندارد (با کلیدگذاری معکوس)
- * - Cronbach's alpha پایایی داخلی هر عامل (از پاسخ‌ها)
- * - اطمینان (confidence): تابعی از alpha، تعداد پاسخ و واریانس
- * - تفسیر حرفه‌ای بر اساس نیازک (percentile-like): پایین/متوسط/بالا
- * - هشدارهای اعتبارسنجی: توجه، صداقت، سازگاری
+ * اصول:
+ *  - هیچ ادعای هنجاری بدون داده هنجار: نمره‌ها «شدت نسبی» روی دامنه ۰ تا ۱۰۰ هستند
+ *    (نه صدک جمعیتی). گزارش این موضوع را صریحاً بیان می‌کند.
+ *  - اطمینان هر عامل = دقت برآورد میانگین پاسخ‌های همین فرد:
+ *        SE = max(SD, SD_FLOOR) / sqrt(n)        confidence = min(1, SE_TARGET / SE)
+ *    هرچه پاسخ‌ها پراکنده‌تر یا تعدادشان کمتر باشد، دقت کمتر و سوال بیشتری لازم است.
+ *  - پاسخ‌های یکنواخت (مثلاً همه «بی‌طرف») اطمینان کاذب نمی‌سازند (SD_FLOOR).
  */
 'use strict';
+
+/** دقت هدف روی مقیاس ۰–۴ (SE ≤ 0.25 ⇔ اطمینان ۱٫۰) */
+const SE_TARGET = 0.25;
+/** کف انحراف معیار: جلوگیری از اطمینان کاذب برای پاسخ‌های یکنواخت */
+const SD_FLOOR = 0.8;
 
 function mean(arr) {
   if (!arr.length) return 0;
   return arr.reduce((s, x) => s + x, 0) / arr.length;
 }
 
+/** واریانس نمونه (n-1) */
 function variance(arr) {
   if (arr.length < 2) return 0;
   const m = mean(arr);
   return arr.reduce((s, x) => s + (x - m) * (x - m), 0) / (arr.length - 1);
 }
 
-/** Cronbach's alpha برای آیتم‌های یک عامل (نمرات 0..4) */
-function cronbachAlpha(rows) {
-  // rows: آرایه‌ای از آرایه‌ها؛ هر درونی = پاسخ‌های یک آزمودنی روی آیتم‌های مشترک
-  if (!rows || rows.length < 3) return null;
-  const nItems = rows[0].length;
-  if (nItems < 2) return null;
-  const itemVars = [];
-  const totals = [];
-  for (let i = 0; i < nItems; i++) {
-    const col = rows.map((r) => r[i]);
-    itemVars.push(variance(col));
-  }
-  for (let i = 0; i < rows.length; i++) {
-    totals.push(rows[i].reduce((s, x) => s + x, 0));
-  }
-  const totalVar = variance(totals);
-  if (totalVar === 0) return null;
-  const sumItemVars = itemVars.reduce((s, x) => s + x, 0);
-  if (sumItemVars === 0) return null;
-  return (nItems / (nItems - 1)) * (1 - sumItemVars / totalVar);
+/**
+ * وضعیت دقت یک عامل از پاسخ‌های کلیدگذاری‌شده (0..4)
+ * @returns {{n:number, mean:number, sd:number, se:number|null, confidence:number}}
+ */
+function precision(keyed) {
+  const n = keyed.length;
+  if (n < 2) return { n, mean: n ? keyed[0] : 0, sd: 0, se: null, confidence: 0 };
+  const sd = Math.sqrt(variance(keyed));
+  const se = Math.max(sd, SD_FLOOR) / Math.sqrt(n);
+  const confidence = Math.min(1, SE_TARGET / se);
+  return { n, mean: mean(keyed), sd, se, confidence: Math.round(confidence * 1000) / 1000 };
+}
+
+/** اطمینان 0..1 (سازگار با نام قبلی) */
+function computeConfidence(keyed) {
+  return precision(keyed).confidence;
 }
 
 /**
- * اطمینان 0..1 برای یک عامل
- * ترکیب: پایایی (alpha)، تعداد پاسخ نسبت به baseline، واریانس پاسخ (تنوع)
+ * وضعیت همه عامل‌ها برای موتور انطباق‌پذیر
+ * @param {Array} factors [{id}]
+ * @param {Array} plan برنامه سوالات ({factor_id, item_id, kind, reverse})
+ * @param {Object} answerByItem {item_id: value}
+ * @param {{min_per_factor:number, confidence_threshold:number}} cfg
+ * @returns {Object} {factorId: {n, confidence, reliable}}
  */
-function computeConfidence(alpha, answeredCount, minPerFactor, varianceVal) {
-  // سهم alpha (اهمیت اصلی): alpha از 0.5 تا 0.85 نگاشت به 0..1
-  let alphaScore = 0;
-  if (alpha !== null && alpha !== undefined) {
-    alphaScore = Math.max(0, Math.min(1, (alpha - 0.5) / 0.35));
+function computeFactorStates(factors, plan, answerByItem, cfg) {
+  const states = {};
+  for (const f of factors) {
+    const keyed = [];
+    for (const e of plan) {
+      if (e.kind !== 'standard' || e.factor_id !== f.id) continue;
+      if (!(e.item_id in answerByItem)) continue;
+      const v = answerByItem[e.item_id];
+      keyed.push(e.reverse ? 4 - v : v);
+    }
+    const p = precision(keyed);
+    states[f.id] = {
+      n: p.n,
+      confidence: p.confidence,
+      reliable: p.n >= cfg.min_per_factor && p.confidence >= cfg.confidence_threshold,
+    };
   }
-  // سهم تعداد: تا baseline کامل، 0.6؛ بعد از baseline کامل، 0.6 + 0.4 * (اضافی/حداکثر)
-  const countScore = Math.min(1, (answeredCount / minPerFactor) * 0.6 + Math.max(0, (answeredCount - minPerFactor) / Math.max(1, minPerFactor)) * 0.4);
-  // سهم تنوع پاسخ: اگر همه پاسخ‌ها یکسان باشند، اطمینان پایین است (variance≈0 → 0.35)
-  const varScore = Math.min(1, (varianceVal || 0) / 1.2) * 0.35 + 0.65; // واریانس 0 → 0.65، واریانس>=1.2 → 1
-  const conf = alphaScore * 0.55 + countScore * 0.3 + varScore * 0.15;
-  return Math.max(0, Math.min(1, conf));
+  return states;
 }
 
-/** نیازک تقریبی 0..100 از میانگین خام (مقیاس 0..4) */
-function toNorm(meanRaw) {
-  // نگاشت خطی 0..4 → 0..100 (مرکز 50 = میانگین جمعیتی تقریبی)
+/** تبدیل میانگین خام (۰..۴) به شدت نسبی (۰..۱۰۰) — نه صدک جمعیتی */
+function toRelative(meanRaw) {
   return Math.round((meanRaw / 4) * 100 * 10) / 10;
 }
 
-/** تفسیر حرفه‌ای بر اساس نیازک */
-function interpret(percentile) {
-  if (percentile <= 30) return { level: 'low', label: 'پایین', text: 'در این حوزه، فرد در سطح پایین جامعه قرار دارد.' };
-  if (percentile <= 70) return { level: 'mid', label: 'متوسط', text: 'در این حوزه، فرد در سطح متوسط جامعه قرار دارد.' };
-  return { level: 'high', label: 'بالا', text: 'در این حوزه، فرد در سطح بالای جامعه قرار دارد.' };
+/** برچسب سطح نسبی (ثابت‌های سه‌تایی دامنه) */
+function levelOf(relative) {
+  if (relative <= 33.3) return { level: 'low', label: 'پایین' };
+  if (relative <= 66.6) return { level: 'mid', label: 'متوسط' };
+  return { level: 'high', label: 'بالا' };
 }
 
 /**
- * نمره‌دهی کامل یک جلسه آزمون
+ * نمره‌دهی کامل یک جلسه
  * @param {object} params {
  *   factors: [{id, code, name}],
- *   answers: [{item_id, factor_id, kind, value, reverse, check, expected}],
- *   test: {min_per_factor, confidence_threshold},
- *   validationItems: [{id, check, expected, relatedFactor}]
+ *   answers: [{item_id, factor_id, kind, value, reverse, check, expected, relatedFactor}],
  * }
- * @returns {object} report {scores, confidence, warnings, warningsCount, overall}
  */
 function scoreSession(params) {
-  const { factors, answers, test, validationItems } = params;
-  const stdAnswers = answers.filter((a) => a.kind !== 'validation');
-  const valAnswers = answers.filter((a) => a.kind === 'validation');
+  const { factors, answers } = params;
+  const std = answers.filter((a) => a.kind === 'standard');
+  const val = answers.filter((a) => a.kind === 'validation');
 
   const scores = {};
   const confidence = {};
-  const perFactorRaw = {};
+  let answeredTotal = 0;
 
   for (const f of factors) {
-    const rows = stdAnswers.filter((a) => a.factor_id === f.id);
+    const rows = std.filter((a) => a.factor_id === f.id);
     const keyed = rows.map((a) => (a.reverse ? 4 - a.value : a.value));
-    perFactorRaw[f.id] = keyed;
-    const m = mean(keyed);
+    const p = precision(keyed);
+    answeredTotal += keyed.length;
+    confidence[f.id] = p.confidence;
+    if (!keyed.length) {
+      scores[f.id] = { raw: null, relative: null, answered: 0, level: null, label: '—', sd: null };
+      continue;
+    }
+    const rel = toRelative(p.mean);
     scores[f.id] = {
-      raw: Math.round(m * 100) / 100,
-      norm: toNorm(m),
+      raw: Math.round(p.mean * 100) / 100,
+      relative: rel,
+      norm: rel, // سازگاری با نماهای قدیمی
       answered: keyed.length,
-      ...interpret(toNorm(m)),
+      sd: Math.round(p.sd * 100) / 100,
+      ...levelOf(rel),
     };
-    // alpha از پاسخ‌های تک‌فردی نمی‌شود محاسبه؛ برای MVP از تقریب واریانس داخلی سوالات
-    // استفاده می‌کنیم: برای یک آزمودنی، alpha قابل محاسبه نیست؛
-    // اطمینان بر اساس تعداد + واریانس پاسخ + نسبت به سقف محاسبه می‌شود
-    const alphaProxy = keyed.length >= test.min_per_factor ? 0.75 + Math.min(0.2, (keyed.length - test.min_per_factor) / (test.max_per_factor || 50) * 0.4) : null;
-    confidence[f.id] = computeConfidence(alphaProxy, keyed.length, test.min_per_factor, variance(keyed));
   }
 
-  // هشدارهای اعتبارسنجی
+  // ---------- هشدارهای اعتبار ----------
   const warnings = [];
-  let warningsCount = 0;
+  const addWarning = (code, factor, text) => warnings.push({ code, factor: factor || null, text });
 
-  // 1) توجه: اگر پاسخ validation توجه با expected متفاوت باشد
-  const attentionItems = (validationItems || []).filter((v) => v.check === 'attention');
-  const attAnswers = valAnswers.filter((a) => a.check === 'attention');
-  for (const ai of attentionItems) {
-    const a = attAnswers.find((x) => x.item_id === ai.id);
-    if (a && a.value !== ai.expected) {
-      warnings.push({ code: 'attention', factor: ai.relatedFactor, text: 'به دستور سوال توجه نشده است (آیتم کنترل توجه).' });
-      warningsCount++;
+  // ۱) توجه: سوال دستوری باید دقیقاً پاسخ مشخص‌شده را داشته باشد
+  for (const a of val.filter((x) => x.check === 'attention' || x.check === 'attention2')) {
+    if (a.expected !== null && a.expected !== undefined && a.value !== a.expected) {
+      addWarning('attention', null, 'پاسخ به سوال کنترل توجه با دستور همخوانی نداشت.');
     }
   }
 
-  // 2) صداقت: آیتم صداقت (اگر پاسخ "کاملاً موافقم" غیرمعمول باشد — در MVP فقط ثبت)
-  const honestyItems = (validationItems || []).filter((v) => v.check === 'honesty');
-  for (const hi of honestyItems) {
-    const a = valAnswers.find((x) => x.item_id === hi.id);
-    if (a && a.value !== hi.expected) {
-      warnings.push({ code: 'honesty', factor: hi.relatedFactor, text: 'الگوی پاسخ‌گویی نشان‌دهنده احتمال ارائه تصویر مثبت از خود است.' });
-      warningsCount++;
+  // ۲) مطلوبیت اجتماعی: موافقت قوی با گزاره‌ای که تقریباً هیچ انسانی آن را ندارد
+  for (const a of val.filter((x) => x.check === 'honesty')) {
+    if (a.value >= 3) addWarning('social_desirability', null, 'الگوی پاسخ نشان‌دهنده ارائه تصویری بیش از حد ایده‌آل از خود است.');
+  }
+
+  // ۳) سازگاری: دو گزاره هم‌معنی باید پاسخ نزدیک داشته باشند
+  const ca = val.find((x) => x.check === 'consistency_a');
+  const cb = val.find((x) => x.check === 'consistency_b');
+  if (ca && cb && Math.abs(ca.value - cb.value) >= 2) {
+    addWarning('consistency', 'A', 'پاسخ به دو سوال هم‌معنی ناسازگار است (احتمال بی‌دقتی یا پاسخ تصادفی).');
+  }
+
+  // ۴) الگوی یکنواخت: همه پاسخ‌های یک عامل یکسان (پاسخ‌دهی خط‌صاف)
+  for (const f of factors) {
+    const keyed = std.filter((a) => a.factor_id === f.id).map((a) => (a.reverse ? 4 - a.value : a.value));
+    if (keyed.length >= 15 && variance(keyed) === 0) {
+      addWarning('uniform', f.code, `همه پاسخ‌های عامل ${f.name} یکسان است (الگوی خط‌صاف).`);
     }
   }
 
-  // 3) سازگاری: دو آیتم هم‌سازه (همان ویژگی، دو بیان) — اختلاف زیاد
-  const consistencyItems = (validationItems || []).filter((v) => v.check === 'consistency_a' || v.check === 'consistency_b');
-  const ca = valAnswers.find((x) => x.check === 'consistency_a');
-  const cb = valAnswers.find((x) => x.check === 'consistency_b');
-  if (ca && cb) {
-    const diff = Math.abs((ca.reverse ? 4 - ca.value : ca.value) - (cb.reverse ? 4 - cb.value : cb.value));
-    if (diff >= 2) {
-      const related = consistencyItems.find((v) => v.id === ca.item_id);
-      warnings.push({ code: 'consistency', factor: related ? related.relatedFactor : null, text: 'پاسخ به دو سوال هم‌معنی ناسازگار است (احتمال پاسخ تصادفی یا بی‌دقتی).' });
-      warningsCount++;
-    }
-  }
+  const warningsCount = warnings.length;
+  const validity = warningsCount === 0
+    ? { status: 'valid', label: 'معتبر' }
+    : warningsCount === 1
+      ? { status: 'questionable', label: 'نیازمند بررسی' }
+      : { status: 'invalid', label: 'نامعتبر — تفسیر با احتیاط' };
 
-  // امتیاز کل: میانگین نرمال پارامترها
-  const norms = Object.values(scores).map((s) => s.norm);
-  const overall = norms.length ? Math.round(mean(norms) * 10) / 10 : 0;
-
-  // سطح اطمینان کلی
+  const rels = Object.values(scores).map((s) => s.relative).filter((x) => x !== null);
+  const overall = rels.length ? Math.round(mean(rels) * 10) / 10 : null;
   const confs = Object.values(confidence);
-  const overallConfidence = confs.length ? Math.round(mean(confs) * 100) / 100 : 0;
+  const overallConfidence = confs.length ? Math.round(mean(confs) * 1000) / 1000 : 0;
 
   return {
     scores,
     confidence,
     warnings,
     warningsCount,
+    validity,
     overall,
     overallConfidence,
+    answeredTotal,
   };
 }
 
+/** توضیح روش‌شناختی که در گزارش نمایش داده می‌شود */
+const METHOD_NOTE = 'نمره‌ها «شدت نسبی» روی دامنه ۰ تا ۱۰۰ هستند و صدک هنجاری جمعیت نیستند. '
+  + 'اطمینان هر عامل دقت برآورد میانگین پاسخ‌های همین فرد است. این بانک سوال پیش از کاربرد بالینی باید توسط روان‌سنج اعتباریابی و هنجاریابی شود.';
+
 module.exports = {
+  METHOD_NOTE,
+  SE_TARGET,
+  SD_FLOOR,
   mean,
   variance,
-  cronbachAlpha,
+  precision,
   computeConfidence,
-  toNorm,
-  interpret,
+  computeFactorStates,
+  toRelative,
+  levelOf,
   scoreSession,
 };

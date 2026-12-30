@@ -1,47 +1,44 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">داشبورد تحلیلی مرکز</h1>
-<p class="page-sub">بینش‌های آماری از عملکرد آزمون‌های مرکز شما</p>
-
-<div class="stats">
-  <div class="stat"><div class="num"><%= totals.total || 0 %></div><div class="lbl">کل گزارش‌ها</div></div>
-  <div class="stat"><div class="num"><%= totals.with_warnings || 0 %></div><div class="lbl">دارای هشدار</div></div>
-  <div class="stat"><div class="num"><%= totals.avg_score ? Math.round(totals.avg_score) : '—' %></div><div class="lbl">میانگین امتیاز کل</div></div>
-  <div class="stat"><div class="num"><%= avgConf %>%</div><div class="lbl">میانگین اطمینان</div></div>
+<div class="page-head">
+  <div><h1 class="page-title">داشبورد تحلیلی</h1><p class="page-sub">روند کلی آزمون‌های مرکز شما (فقط داده‌های همین مرکز)</p></div>
+</div>
+<div class="grid grid-4">
+  <div class="stat"><div class="label">گزارش‌های کل</div><div class="value num"><%= totals.total %></div></div>
+  <div class="stat s-blue"><div class="label">میانگین نمره کلی</div><div class="value num"><%= totals.avgScore === null ? '—' : totals.avgScore %></div><div class="hint">مقیاس نسبی ۰ تا ۱۰۰</div></div>
+  <div class="stat s-amber"><div class="label">میانگین اطمینان</div><div class="value num"><%= totals.avgConf === null ? '—' : totals.avgConf + '٪' %></div></div>
+  <div class="stat s-rose"><div class="label">گزارش با هشدار</div><div class="value num"><%= totals.withWarnings %></div><div class="hint">نیازمند بررسی اعتبار</div></div>
 </div>
 
-<div class="grid-2">
+<div class="grid grid-2 mt-lg">
   <div class="card">
-    <div class="card-title">میانگین امتیاز پارامترها (N=۱۰۰)</div>
+    <div class="card-head"><div><h2 class="card-title">میانگین عوامل</h2><p class="card-sub">توزیع سطوح: پایین / متوسط / بالا</p></div></div>
+    <% if (!byFactor.length || !totals.total) { %><div class="empty">هنوز گزارشی برای تحلیل وجود ندارد.</div><% } else { %>
     <div class="bars">
-      <% byLevel.forEach(function(b) { %>
+      <% byFactor.forEach(function (f) { var w = f.avg === null ? 0 : Math.max(0, Math.min(100, f.avg)); %>
         <div class="bar-row">
-          <div class="bar-label"><%= b.name %></div>
-          <div class="bar-track"><div class="bar-fill" style="width:<%= Math.min(100, Number(b.avg_norm) || 0) %>%"></div></div>
-          <div class="bar-meta"><%= b.avg_norm ? Number(b.avg_norm).toFixed(1) : '—' %> (n=<%= b.n %>)</div>
+          <div class="bar-name"><%= f.name %><small><%= f.n %> گزارش · پایین <%= f.levels.low %> · متوسط <%= f.levels.mid %> · بالا <%= f.levels.high %></small></div>
+          <div class="bar-track"><div class="bar-fill" style="width:<%= w %>%"></div></div>
+          <div class="bar-meta num"><b><%= f.avg === null ? '—' : f.avg %></b></div>
         </div>
       <% }) %>
-      <% if (!byLevel.length) { %><p class="muted">داده‌ای برای نمایش نیست.</p><% } %>
     </div>
+    <% } %>
   </div>
+
   <div class="card">
-    <div class="card-title">جلسات با رویداد ضدتقلب زیاد</div>
+    <div class="card-head"><div><h2 class="card-title">جلسات با پرچم تقلب بالا</h2><p class="card-sub">۳ پرچم یا بیشتر برای بررسی</p></div></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>بیمار</th><th>پرچم</th><th>تاریخ</th></tr></thead>
+        <thead><tr><th>#</th><th>بیمار</th><th>پرچم</th><th>تاریخ</th></tr></thead>
         <tbody>
-          <% recentFlags.forEach(function(f) { %>
-            <tr>
-              <td><%= f.full_name || '—' %></td>
-              <td><span class="badge badge-red"><%= f.flag_count %></span></td>
-              <td class="muted"><%= new Date(f.created_at).toLocaleDateString('fa-IR') %></td>
-            </tr>
+          <% recentFlags.forEach(function (f) { %>
+            <tr><td class="num">#<%= f.id %></td><td><%= f.full_name || '—' %></td><td><span class="badge badge-red num"><%= f.flag_count %></span></td><td class="small muted"><%= fmtDate(f.created_at) %></td></tr>
           <% }) %>
-          <% if (!recentFlags.length) { %><tr><td colspan="3" class="muted">موردی ثبت نشده است ✅</td></tr><% } %>
+          <% if (!recentFlags.length) { %><tr><td colspan="4" class="empty">موردی برای بررسی وجود ندارد.</td></tr><% } %>
         </tbody>
       </table>
     </div>
-    <p class="mt"><a class="btn btn-ghost btn-sm" href="/analytics">مشاهده همه گزارش‌ها</a></p>
   </div>
 </div>
 <%- include('../partials/footer') %>

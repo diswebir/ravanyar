@@ -1,60 +1,49 @@
 <%- include('../partials/head') %>
 <%- include('../partials/header') %>
-<h1 class="page-title">مدیریت کاربران</h1>
-<p class="page-sub">کاربران ابرمدیر و کاربران مراکز</p>
-
+<% var roleNames = { super_admin: 'ابرمدیر', center_admin: 'مدیر مرکز', center_staff: 'کارمند مرکز' }; %>
+<div class="page-head">
+  <div><h1 class="page-title">کاربران</h1><p class="page-sub">حساب ابرمدیر، مدیر مرکز و کارمند مرکز. هر کاربر فقط به داده‌های مرکز خودش دسترسی دارد.</p></div>
+</div>
 <% if (error) { %><div class="alert alert-error"><%= error %></div><% } %>
+<% if (locals.created) { %><div class="alert alert-ok">کاربر با موفقیت ایجاد شد.</div><% } %>
 
-<div class="grid-2">
+<div class="grid" style="grid-template-columns: minmax(300px, 390px) 1fr; align-items:start">
   <div class="card">
-    <div class="card-title">کاربر جدید</div>
-    <form method="post" action="/admin/users">
-      <div class="form-grid">
-        <div class="field"><label>نام *</label><input type="text" name="name" required></div>
-        <div class="field"><label>ایمیل *</label><input type="email" name="email" dir="ltr" required></div>
-        <div class="field"><label>رمز عبور * (حداقل ۶)</label><input type="password" name="password" dir="ltr" minlength="6" required></div>
-        <div class="field">
-          <label>نقش *</label>
-          <select name="role" required id="roleSel">
-            <option value="center_staff">کارمند مرکز</option>
-            <option value="center_admin">ادمین مرکز</option>
-            <option value="super_admin">ابرمدیر سیستم</option>
-          </select>
-        </div>
-        <div class="field" id="centerField">
-          <label>مرکز</label>
-          <select name="center_id">
-            <option value="">— بدون مرکز —</option>
-            <% centers.forEach(function(c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
-          </select>
-        </div>
-      </div>
-      <div class="form-actions"><button class="btn" type="submit">ایجاد کاربر</button></div>
+    <div class="card-head"><div><h2 class="card-title">کاربر جدید</h2></div></div>
+    <form method="post" action="/admin/users" data-busy class="stack">
+      <div class="field"><label for="name">نام *</label><input id="name" name="name" required value="<%= values.name || '' %>"></div>
+      <div class="field"><label for="email">ایمیل *</label><input id="email" name="email" type="email" required dir="ltr" value="<%= values.email || '' %>"></div>
+      <div class="field"><label for="password">رمز عبور *</label><input id="password" name="password" type="password" required minlength="8" dir="ltr" autocomplete="new-password"></div>
+      <div class="field"><label for="role">نقش *</label>
+        <select id="role" name="role" required>
+          <option value="center_staff" <%= values.role === 'center_staff' ? 'selected' : '' %>>کارمند مرکز</option>
+          <option value="center_admin" <%= values.role === 'center_admin' ? 'selected' : '' %>>مدیر مرکز</option>
+          <option value="super_admin" <%= values.role === 'super_admin' ? 'selected' : '' %>>ابرمدیر</option>
+        </select></div>
+      <div class="field"><label for="center_id">مرکز (برای نقش‌های مرکز)</label>
+        <select id="center_id" name="center_id">
+          <option value="">— انتخاب کنید —</option>
+          <% centers.forEach(function (c) { %><option value="<%= c.id %>" <%= String(values.center_id) === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% }) %>
+        </select></div>
+      <button class="btn btn-block" type="submit" data-busy>ایجاد کاربر</button>
     </form>
   </div>
 
   <div class="card">
-    <div class="card-title">فهرست کاربران</div>
+    <div class="card-head"><div><h2 class="card-title">فهرست کاربران</h2></div></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>#</th><th>نام</th><th>ایمیل</th><th>نقش</th><th>مرکز</th><th>وضعیت</th><th></th></tr></thead>
+        <thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>مرکز</th><th>وضعیت</th><th></th></tr></thead>
         <tbody>
-          <% users.forEach(function(u) { %>
+          <% users.forEach(function (u) { %>
             <tr>
-              <td><%= u.id %></td>
-              <td><b><%= u.name %></b></td>
-              <td class="muted" dir="ltr"><%= u.email %></td>
-              <td>
-                <% if (u.role === 'super_admin') { %><span class="badge badge-blue">ابرمدیر</span>
-                <% } else if (u.role === 'center_admin') { %><span class="badge badge-yellow">ادمین مرکز</span>
-                <% } else { %><span class="badge badge-gray">کارمند</span><% } %>
-              </td>
-              <td class="muted"><%= u.center_name || '—' %></td>
-              <td><% if (u.is_active) { %><span class="badge badge-green">فعال</span><% } else { %><span class="badge badge-red">غیرفعال</span><% } %></td>
-              <td>
-                <form method="post" action="/admin/users/<%= u.id %>/toggle" class="inline">
-                  <button class="btn btn-ghost btn-sm" type="submit"><%= u.is_active ? 'غیرفعال' : 'فعال' %></button>
-                </form>
+              <td><%= u.name %></td>
+              <td class="ltr small"><%= u.email %></td>
+              <td><%= roleNames[u.role] || u.role %></td>
+              <td><%= u.center_name || '—' %></td>
+              <td><span class="badge <%= u.is_active ? 'badge-green' : 'badge-gray' %>"><%= u.is_active ? 'فعال' : 'غیرفعال' %></span></td>
+              <td class="actions">
+                <form method="post" action="/admin/users/<%= u.id %>/toggle"><button class="btn btn-ghost btn-sm" type="submit"><%= u.is_active ? 'غیرفعال‌سازی' : 'فعال‌سازی' %></button></form>
               </td>
             </tr>
           <% }) %>
@@ -63,9 +52,4 @@
     </div>
   </div>
 </div>
-<script>
-document.getElementById('roleSel').addEventListener('change', function () {
-  document.getElementById('centerField').style.display = (this.value === 'super_admin') ? 'none' : '';
-});
-</script>
 <%- include('../partials/footer') %>

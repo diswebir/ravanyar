@@ -1,17 +1,18 @@
 /**
- * examEngine.js — موتور انطباق‌پذیر هوشمند آزمون
+ * examEngine.js — موتور انطباق‌پذیر آزمون
  *
- * منطق:
- * 1. برنامه کامل از ابتدا ساخته می‌شود: baseline (min_per_factor از هر پارامتر)
- *    + جای ذخیره (تا max_per_factor) به‌صورت round-robin بین پارامترها
- *    → هرگز دو سوال از یک پارامتر پشت‌سرهم قرار نمی‌گیرد
- * 2. سوالات validation در بازه‌های متناوب درج می‌شوند
- * 3. سازگاری در زمان اجرا: بعد از هر پاسخ، اطمینان هر پارامتر محاسبه می‌شود؛
- *    پارامترهایی که به آستانه اطمینان رسیده‌اند، سوالات باقی‌مانده‌شان رد می‌شوند
- *    (پرش انطباقی) — قاعده «بدون پشت‌سرهم» در نمایش رعایت می‌شود
- * 4. پایان: وقتی هیچ سوال نمایش‌دادنی نماند (یا سقف total_max)
+ * ۱. buildPlan: برای هر عامل بانک کامل (تا max_per_factor، پیش‌فرض ۵۰) به ترتیب تصادفی
+ *    در یک برنامه ثابت قرار می‌گیرد؛ عوامل round-robin پخش می‌شوند تا
+ *    هرگز دو سوال یک عامل پشت‌سرهم نباشد. سوال‌های اعتبارسنجی هر N سوال درج می‌شوند.
+ * ۲. nextQuestion (زمان اجرا): سوال‌ها به ترتیب برنامه داده می‌شوند، با دو قاعده:
+ *    - عاملی که «قابل‌اعتماد» شده (n ≥ min_per_factor و دقت ≥ آستانه) دیگر پرسیده نمی‌شود
+ *      (پرش انطباقی)؛ بنابراین ذخایر تا رسیدن به دقت هدف استفاده می‌شوند.
+ *    - سوال هم‌عامل آخرین پاسخ داده‌شده، رد می‌شود (بدون پشت‌سرهم).
+ * ۳. پایان: وقتی سوال نمایش‌دادنی نماند (همه عامل‌ها دقت لازم را دارند یا بانک تمام شد).
  */
 'use strict';
+
+const VALIDATION_EVERY = 10;
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -22,167 +23,109 @@ function shuffle(arr) {
   return a;
 }
 
+function validationEntry(v) {
+  return {
+    factor_id: null,
+    item_id: v.id,
+    kind: 'validation',
+    check: v.check,
+    expected: v.expected,
+    relatedFactor: v.relatedFactor || null,
+  };
+}
+
 /**
- * ساخت برنامه کامل سوالات (baseline + ذخایر + validation)
- * @param {object} test { min_per_factor, max_per_factor, reserve_additional, total_max, confidence_threshold }
- * @param {Array} factors [{id, ...}]
- * @param {Array} items سوالات استاندارد [{id, factor_id, keying}]
- * @param {Array} validationItems [{id, check, expected, relatedFactor}]
+ * ساخت برنامه کامل سوالات
+ * @param {{max_per_factor:number, total_max:number}} test
+ * @param {Array<{id:number}>} factors
+ * @param {Array<{id:number, factor_id:number, keying:string}>} items سوالات استاندارد فعال
+ * @param {Array<{id:number, check:string, expected:number|null, relatedFactor:string|null}>} validationItems
  */
 function buildPlan(test, factors, items, validationItems) {
-  const perFactor = {};
-  for (const f of factors) perFactor[f.id] = [];
-
+  const perFactor = new Map(factors.map((f) => [f.id, []]));
   for (const it of items) {
-    if (it.factor_id in perFactor) perFactor[it.factor_id].push(it);
+    if (perFactor.has(it.factor_id)) perFactor.get(it.factor_id).push(it);
   }
-
-  // baseline + ذخایر: برای هر پارامتر، تا سقف max_per_factor (ولی baseline حداقل min)
-  const pools = {};
-  const target = {};
+  const cap = test.max_per_factor || 50;
+  const queues = new Map();
   for (const f of factors) {
-    const pool = shuffle(perFactor[f.id]);
-    const baseline = Math.min(test.min_per_factor, pool.length);
-    const withReserve = Math.min(
-      baseline + (test.reserve_additional || 0),
-      test.max_per_factor || pool.length,
-      pool.length
-    );
-    target[f.id] = withReserve;
-    pools[f.id] = pool.slice(0, withReserve);
+    queues.set(f.id, shuffle(perFactor.get(f.id)).slice(0, cap));
   }
 
-  // پخش round-roban با چرخش اشاره‌گر (هیچ دو سوال هم‌پارامتر پشت‌سرهم نیست)
-  const factorOrder = shuffle(factors.map((f) => f.id));
-  const planSteps = [];
-  let lastFactor = null;
+  const order = shuffle(factors.map((f) => f.id));
+  const totalMax = test.total_max || 9999;
+  const standard = [];
+  let last = null;
   let cursor = 0;
-  let totalGuard = 0;
-  const totalMax = test.total_max || 999;
 
-  while (totalGuard < totalMax * 2) {
-    let pushed = false;
-    for (let k = 0; k < factorOrder.length; k++) {
-      const idx = (cursor + k) % factorOrder.length;
-      const fid = factorOrder[idx];
-      if (!pools[fid] || !pools[fid].length) continue;
-      if (fid === lastFactor) continue; // عدم پشت‌سرهم‌پرسش
-      const it = pools[fid].shift();
-      planSteps.push({
-        factor_id: fid,
-        item_id: it.id,
-        kind: 'standard',
-        reverse: it.keying === 'reverse',
-      });
-      lastFactor = fid;
-      cursor = (idx + 1) % factorOrder.length;
-      pushed = true;
-      totalGuard++;
+  while (standard.length < totalMax) {
+    let chosen = null;
+    for (let k = 0; k < order.length; k++) {
+      const idx = (cursor + k) % order.length;
+      const fid = order[idx];
+      if (fid === last || !queues.get(fid).length) continue;
+      chosen = { fid, idx };
       break;
     }
-    if (!pushed) {
-      // فقط وقتی یک پارامتر باقی مانده باشد — برای رعایت قاعده، متوقف می‌شویم
-      break;
-    }
-    if (planSteps.length >= totalMax) break;
+    if (!chosen) break; // فقط یک عامل باقی مانده؛ برای رعایت قاعده متوقف می‌شویم
+    const it = queues.get(chosen.fid).shift();
+    standard.push({ factor_id: chosen.fid, item_id: it.id, kind: 'standard', reverse: it.keying === 'reverse' });
+    last = chosen.fid;
+    cursor = (chosen.idx + 1) % order.length;
   }
 
-  // درج سوالات validation هر N سوال
-  const withVal = insertValidationItems(planSteps, validationItems || [], 10);
-  return withVal;
+  // درج سوالات اعتبارسنجی هر N سوال استاندارد
+  const vals = (validationItems || []).slice();
+  const plan = [];
+  standard.forEach((entry, i) => {
+    plan.push(entry);
+    if ((i + 1) % VALIDATION_EVERY === 0 && vals.length) plan.push(validationEntry(vals.shift()));
+  });
+  while (vals.length) plan.push(validationEntry(vals.shift()));
+  return plan;
 }
 
 /**
- * درج سوالات validation در بازه‌های متناوب
- */
-function insertValidationItems(plan, validationItems, everyN = 10) {
-  if (!plan.length) return plan.slice();
-  const result = [];
-  let vi = 0;
-  for (let i = 0; i < plan.length; i++) {
-    result.push(plan[i]);
-    if ((i + 1) % everyN === 0 && vi < validationItems.length) {
-      const v = validationItems[vi];
-      result.push({
-        factor_id: null,
-        item_id: v.id,
-        kind: 'validation',
-        check: v.check,
-        expected: v.expected,
-        relatedFactor: v.relatedFactor,
-      });
-      vi++;
-    }
-  }
-  while (vi < validationItems.length) {
-    const v = validationItems[vi];
-    result.push({
-      factor_id: null,
-      item_id: v.id,
-      kind: 'validation',
-      check: v.check,
-      expected: v.expected,
-      relatedFactor: v.relatedFactor,
-    });
-    vi++;
-  }
-  return result;
-}
-
-/**
- * انتخاب سوال بعدی در زمان اجرا (پرش انطباقی + قاعده بدون پشت‌سرهم)
- *
+ * سوال بعدی بر اساس پاسخ‌های ثبت‌شده
  * @param {Array} plan برنامه کامل
- * @param {Set} answeredItemIds شناسه پاسخ‌داده‌شده‌ها
- * @param {string|null} lastFactor پارامتر آخرین سوال نمایش‌داده‌شده
- * @param {object} confidences اطمینان فعلی هر پارامتر {factorId: 0..1}
- * @param {object} test تنظیمات آزمون
- * @param {Array} factors عوامل
- * @returns {object|null} ورودی بعدی برنامه یا null (پایان آزمون)
+ * @param {Set<number>} answeredIds شناسه سوال‌های پاسخ‌داده‌شده
+ * @param {Object} states وضعیت هر عامل {factorId: {reliable:boolean}}
+ * @returns {Object|null} ورودی برنامه یا null (پایان)
  */
-function getNextQuestion(plan, answeredItemIds, lastFactor, confidences, test, factors) {
-  const factorById = {};
-  for (const f of factors) factorById[f.id] = f;
-
+/**
+ * سوال بعدی را از برنامه انتخاب می‌کند.
+ * @param {Array} plan برنامه کامل جلسه (به ترتیب)
+ * @param {Set<number>} answeredIds شناسه سوال‌های پاسخ‌داده‌شده
+ * @param {Object} states وضعیت دقت هر عامل ({reliable})
+ * @param {number|null} lastItemId آخرین سوالی که «واقعاً» پرسیده شد (ترتیب پاسخ‌ها)
+ */
+function nextQuestion(plan, answeredIds, states, lastItemId) {
+  let lastFactor = null;
+  if (lastItemId !== undefined && lastItemId !== null) {
+    const lastEntry = plan.find((e) => e.item_id === lastItemId);
+    lastFactor = lastEntry && lastEntry.kind === 'standard' ? lastEntry.factor_id : null;
+  } else {
+    // بدون اطلاع از ترتیب واقعی: آخرین عامل در ترتیب برنامه (تقریب)
+    for (const e of plan) {
+      if (e.kind === 'standard' && answeredIds.has(e.item_id)) lastFactor = e.factor_id;
+    }
+  }
+  // کاندیدای پشتیبان: اگر همه عامل‌های ناقص به‌خاطر قاعده «بدون پشت‌سرهم» مسدود باشند،
+  // یک سوال ذخیره (reserve) از عامل قابل‌اعتماد دیگر درج می‌شود تا عامل ناقص به دقت برسد.
+  let filler = null;
+  let blocked = false; // آیا عاملی ناقص مانده که فقط به‌خاطر قاعده پشت‌سرهم مسدود است؟
   for (const entry of plan) {
-    if (answeredItemIds.has(entry.item_id)) continue;
-
-    if (entry.kind === 'validation') {
-      return entry; // سوالات اعتبارسنجی همیشه نمایش داده می‌شوند
+    if (answeredIds.has(entry.item_id)) continue;
+    if (entry.kind === 'validation') return entry;
+    const st = states[entry.factor_id];
+    if (st && st.reliable) {
+      if (!filler && entry.factor_id !== lastFactor) filler = entry;
+      continue; // پرش انطباقی: عامل به دقت هدف رسیده است
     }
-
-    // پرش انطباقی: پارامتری که به اطمینان رسیده و حداقل baseline را دارد
-    const conf = confidences[entry.factor_id];
-    if (
-      conf !== undefined &&
-      conf >= (test.confidence_threshold || 0.75) &&
-      hasMinAnswered(answeredItemIds, plan, entry.factor_id, test)
-    ) {
-      continue;
-    }
-
-    // قاعده بدون پشت‌سرهم
-    if (lastFactor !== null && entry.factor_id === lastFactor) {
-      continue;
-    }
-
+    if (entry.factor_id === lastFactor) { blocked = true; continue; } // هرگز دو سوال پشت‌سرهم از یک عامل
     return entry;
   }
-  return null; // هیچ سوال نمایش‌دادنی نماند → پایان
+  return blocked ? filler : null;
 }
 
-function hasMinAnswered(answeredItemIds, plan, factorId, test) {
-  let n = 0;
-  for (const e of plan) {
-    if (e.factor_id === factorId && e.kind === 'standard' && answeredItemIds.has(e.item_id)) n++;
-  }
-  return n >= (test.min_per_factor || 20);
-}
-
-module.exports = {
-  shuffle,
-  buildPlan,
-  insertValidationItems,
-  getNextQuestion,
-  hasMinAnswered,
-};
+module.exports = { shuffle, buildPlan, nextQuestion, VALIDATION_EVERY };
