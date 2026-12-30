@@ -8,7 +8,7 @@
  * با: پوشه storage خالی + .gitkeep، README نصب سریع
  *
  * اجرا: npm run zip:host
- * خروجی: releases/ravansanj-host-<version>.zip
+ * خروجی: installion/ravansanj-host-<version>.zip
  */
 
 const fs = require('fs');
@@ -17,13 +17,15 @@ const { createZip, ensureDir, listFiles, fmtSize, printHeader } = require('./zip
 
 const ROOT = path.join(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const OUT = path.join(ROOT, 'releases', `ravansanj-host-${pkg.version}.zip`);
+// پوشه تحویل نهایی (در .gitignore است؛ فایل بزرگ نباید وارد Git شود)
+const OUT_DIR = path.join(ROOT, 'installion');
+const OUT = path.join(OUT_DIR, `ravansanj-host-${pkg.version}.zip`);
 
 // پوشه‌ها و فایل‌هایی که در بسته هاست نمی‌آیند
-const EXCLUDE_DIRS = new Set(['.git', 'releases', 'coverage', '.nyc_output', '.cache']);
+const EXCLUDE_DIRS = new Set(['.git', 'releases', 'installion', 'coverage', '.nyc_output', '.cache']);
 // توجه: tools/installer-lib.js در زمان نصب لازم است و باید در بسته هاست بماند
 const EXCLUDE_TOP = new Set(['tests', 'docs', 'storage']);
-const EXCLUDE_TOOLS = new Set(['demo-server.js', 'build-source-zip.js', 'build-host-zip.js', 'build-all.js']);
+const EXCLUDE_TOOLS = new Set(['demo-server.js', 'build-source-zip.js', 'build-host-zip.js', 'build-all.js', 'run-tests.js']);
 const EXCLUDE_FILES = new Set(['.DS_Store', 'Thumbs.db', 'npm-debug.log', '.env', 'package-lock.json']);
 const EXCLUDE_EXT = new Set(['.log', '.zip', '.tmp', '.swp']);
 
@@ -76,7 +78,7 @@ function prodDependencySet() {
 
 async function main() {
   printHeader('ساخت بسته هاست (آماده آپلود)');
-  ensureDir(path.dirname(OUT));
+  ensureDir(OUT_DIR);
 
   if (!fs.existsSync(path.join(ROOT, 'node_modules'))) {
     throw new Error('node_modules پیدا نشد. ابتدا `npm install --omit=dev` را اجرا کنید.');

@@ -9,12 +9,12 @@ const {
   maskMobile,
   safeReturnTo,
   cleanStr,
-} = require('../src/lib/http');
-const { hashPassword, verifyPassword, randomToken, randomHumanCode, encryptSecret, decryptSecret, hmacSha256, hashIp } = require('../src/lib/security');
-const { faNum, faT, faInt, faPct, faMinutes, faToman } = require('../src/lib/format');
-const { formatJalali } = require('../src/lib/jalali');
-const { makeQrSvg } = require('../src/lib/qr');
-const { t } = require('../src/lib/i18n');
+} = require('../../src/lib/http');
+const { hashPassword, verifyPassword, randomToken, randomHumanCode, encryptSecret, decryptSecret, hmacSha256, hashIp } = require('../../src/lib/security');
+const { faNum, faT, faInt, faPct, faMinutes, faToman } = require('../../src/lib/format');
+const { formatJalali } = require('../../src/lib/jalali');
+const { makeQrSvg } = require('../../src/lib/qr');
+const { t } = require('../../src/lib/i18n');
 
 test('تبدیل ارقام فارسی/عربی به لاتین', () => {
   assert.strictEqual(toLatinDigits('۰۹۱۲۱۲۳۴۵۶۷'), '09121234567');
@@ -78,7 +78,7 @@ test('توکن امن و کد انسانی', () => {
 });
 
 test('رمزنگاری AES-256-GCM رفت و برگشت', () => {
-  const key = require('../config').app.appSecret || 'k'.repeat(64);
+  const key = require('../../config').app.appSecret || 'k'.repeat(64);
   const enc = encryptSecret('اطلاعات حساس', key);
   assert.ok(enc && enc.includes(':'), `قالب: ${String(enc).slice(0, 20)}`);
   assert.strictEqual(decryptSecret(enc, key), 'اطلاعات حساس');
@@ -139,7 +139,7 @@ test('تولید QR SVG', () => {
 });
 
 test('اتصال MySQL: حالت سوکت یونیکس و TCP هر دو پشتیبانی می‌شوند', () => {
-  const db = require('../src/db');
+  const db = require('../../src/db');
   const mysql2 = require('mysql2/promise');
   const orig = mysql2.createPool;
   let captured = null;
@@ -164,7 +164,7 @@ test('اتصال MySQL: حالت سوکت یونیکس و TCP هر دو پشتی
 });
 
 test('تست اتصال ویزارد هم سوکت یونیکس را می‌فهمد', async () => {
-  const db = require('../src/db');
+  const db = require('../../src/db');
   const mysql2 = require('mysql2/promise');
   const orig = mysql2.createConnection;
   let captured = null;
@@ -191,7 +191,7 @@ test('تست اتصال ویزارد هم سوکت یونیکس را می‌فه
 test('متن‌های فارسی از حروف عربی استفاده نمی‌کنند (ي/ك/ة)', () => {
   const fs = require('fs');
   const path = require('path');
-  const root = path.join(__dirname, '..');
+  const root = path.join(__dirname, '..', '..');
   const dirs = ['src', 'views', 'public/js'];
   const bad = [];
   const walk = (dir) => {

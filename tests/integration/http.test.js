@@ -8,33 +8,17 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const HAS_LITE4 = (() => {
-  try {
-    // lite4mariadb فقط ESM است؛ وجود فایل build کافی است
-    require('fs').accessSync(require('path').join(__dirname, '..', 'node_modules', 'lite4mariadb', 'dist', 'index.mjs'));
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const request = require('supertest');
 
-let request = null;
-try {
-  request = require('supertest');
-} catch {
-  request = null;
-}
 
-const skip = !HAS_LITE4 || !request;
-
-test('جریان کامل HTTP', { skip: skip && 'نصب lite4mariadb و supertest لازم است' }, async (t) => {
+test('جریان کامل HTTP', async (t) => {
   process.env.RS_TEST_MODE = '1';
   process.env.RS_INSTALLED_OVERRIDE = '1';
   process.env.APP_SECRET = process.env.APP_SECRET || 'test-secret';
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-session';
 
-  const { createTestServer } = require('./helpers/server-harness');
-  const db = require('../src/db');
+  const { createTestServer } = require('../helpers/server-harness');
+  const db = require('../../src/db');
   const { app, adapter } = await createTestServer();
   const centerAgent = request.agent(app);
   const guest = request.agent(app);

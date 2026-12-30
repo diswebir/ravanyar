@@ -13,7 +13,7 @@
   </div>
   <div class="card">
     <div class="card-head"><h3 style="margin:0">سابقه آزمون‌ها</h3></div>
-    <% if (!sessions.length) { %><div class="empty-state"><span class="emoji">📝</span>آزمونی ثبت نشده است.</div><% } else { %>
+    <% if (!sessions.length) { %><div class="empty-state"><span class="emoji"><%- icon('clipboard') %></span>آزمونی ثبت نشده است.</div><% } else { %>
     <div class="table-wrap"><table class="tbl">
       <thead><tr><th>#</th><th>آزمون</th><th>وضعیت</th><th>تاریخ</th><th></th></tr></thead>
       <tbody>

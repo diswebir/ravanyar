@@ -10,25 +10,25 @@
 
 <div class="grid grid-4">
   <div class="card stat">
-    <div class="icon-bubble">🏥</div>
+    <div class="icon-bubble"><%- icon('building') %></div>
     <div class="k">مراکز</div>
     <div class="v"><%= faInt(stats.centers) %> <small>مرکز</small></div>
     <div class="foot"><%= faInt(stats.activeCenters) %> فعال</div>
   </div>
   <div class="card stat">
-    <div class="icon-bubble">🔑</div>
+    <div class="icon-bubble"><%- icon('key') %></div>
     <div class="k">لایسنس فعال</div>
     <div class="v"><%= faInt(stats.licensesActive) %></div>
     <div class="foot">در حال اعتبار</div>
   </div>
   <div class="card stat">
-    <div class="icon-bubble">👥</div>
+    <div class="icon-bubble"><%- icon('users') %></div>
     <div class="k">مراجعین</div>
     <div class="v"><%= faInt(stats.clients) %></div>
     <div class="foot">ثبت‌شده در پلتفرم</div>
   </div>
   <div class="card stat">
-    <div class="icon-bubble">📝</div>
+    <div class="icon-bubble"><%- icon('clipboard') %></div>
     <div class="k">آزمون‌ها</div>
     <div class="v"><%= faInt(stats.sessionsCompleted) %> <small>/ <%= faInt(stats.sessionsTotal) %></small></div>
     <div class="foot">تکمیل‌شده / کل</div>
@@ -42,7 +42,7 @@
       <a href="/admin/centers" class="btn btn-ghost btn-sm">همه</a>
     </div>
     <% if (!recentCenters.length) { %>
-      <div class="empty-state"><span class="emoji">🏥</span>هنوز مرکزی ثبت نشده است.<div class="mt-2"><a href="/admin/centers/new" class="btn btn-primary btn-sm">ایجاد اولین مرکز</a></div></div>
+      <div class="empty-state"><span class="emoji"><%- icon('building') %></span>هنوز مرکزی ثبت نشده است.<div class="mt-2"><a href="/admin/centers/new" class="btn btn-primary btn-sm">ایجاد اولین مرکز</a></div></div>
     <% } else { %>
     <div class="table-wrap">
       <table class="tbl">
@@ -65,7 +65,7 @@
   <div class="card">
     <div class="card-head"><h3 style="margin:0">آزمون‌های اخیر</h3></div>
     <% if (!recentSessions.length) { %>
-      <div class="empty-state"><span class="emoji">📝</span>هنوز آزمونی اجرا نشده است.</div>
+      <div class="empty-state"><span class="emoji"><%- icon('clipboard') %></span>هنوز آزمونی اجرا نشده است.</div>
     <% } else { %>
     <div class="table-wrap">
       <table class="tbl">

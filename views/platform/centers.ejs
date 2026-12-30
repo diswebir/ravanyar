@@ -23,7 +23,7 @@
 <div class="card">
   <% if (!centers.length) { %>
     <div class="empty-state">
-      <span class="emoji">🏥</span>
+      <span class="emoji"><%- icon('building') %></span>
       <h3 style="margin:8px 0 6px">هنوز مرکزی ثبت نشده است</h3>
       <p>با ایجاد اولین مرکز، امکان صدور کارت آزمون و مدیریت مراجعین فراهم می‌شود.</p>
       <a href="/admin/centers/new" class="btn btn-primary mt-2">ایجاد اولین مرکز</a>

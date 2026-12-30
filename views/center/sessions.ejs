@@ -7,7 +7,7 @@
   </select><button class="btn btn-ghost" type="submit">اعمال</button>
 </div></form>
 <div class="card">
-  <% if (!sessions.length) { %><div class="empty-state"><span class="emoji">📝</span>آزمونی یافت نشد</div><% } else { %>
+  <% if (!sessions.length) { %><div class="empty-state"><span class="emoji"><%- icon('clipboard') %></span>آزمونی یافت نشد</div><% } else { %>
   <div class="table-wrap"><table class="tbl">
     <thead><tr><th>#</th><th>مراجع</th><th>وضعیت</th><th>مدت</th><th>تاریخ</th><th></th></tr></thead>
     <tbody>

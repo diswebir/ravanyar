@@ -22,6 +22,14 @@
     });
   });
 
+  // دکمه «بازگشت» به صفحه قبل (بدون لینک javascript:)
+  $$('[data-back]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = '/';
+    });
+  });
+
   // کپی متن
   $$('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', async () => {

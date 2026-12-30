@@ -26,10 +26,7 @@ async function loginAs(app, username, password) {
 }
 
 test('لایسنس و سهمیه', async (t) => {
-  process.env.RS_TEST_MODE = '1';
-  process.env.RS_INSTALLED_OVERRIDE = '1';
-  const { createTestServer: boot } = require('../helpers/server-harness');
-  const { app, adapter, center, db } = await boot();
+  const { app, center, db } = await createTestServer();
   const licensing = require('../../src/services/licensing');
   const { createToken, EXAM_CODE } = require('../../src/services/exam/session');
   const exam = await db.get().get('SELECT id FROM exams WHERE code = ?', [EXAM_CODE]);

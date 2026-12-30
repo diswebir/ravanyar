@@ -9,14 +9,15 @@
   },
   "scripts": {
     "start": "node server.js",
+    "test": "node tools/run-tests.js",
+    "test:unit": "node tools/run-tests.js unit",
+    "test:integration": "node tools/run-tests.js integration",
+    "test:package": "node tools/run-tests.js package",
     "dev": "node --watch server.js",
     "zip:host": "node tools/build-host-zip.js",
     "zip:source": "node tools/build-source-zip.js",
-    "zip:all": "node tools/build-all.js",
-    "test": "node --test \"tests/**/*.test.js\"",
-    "test:all": "node --test \"tests/**/*.test.js\"",
-    "seed:demo": "node tools/seed-demo.js",
-    "demo": "node tools/demo-server.js"
+    "demo": "node tools/demo-server.js",
+    "zip:all": "node tools/build-all.js"
   },
   "dependencies": {
     "cookie-parser": "1.4.7",

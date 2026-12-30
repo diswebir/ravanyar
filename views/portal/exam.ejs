@@ -19,7 +19,7 @@
       data-csrf="<%= csrfToken %>"
       data-remaining="<%= duration * 60 %>">
   <div class="question-card" style="text-align:center" id="loading-card">
-    <div style="font-size:2.6rem;margin-bottom:14px">🧠</div>
+    <div style="font-size:2.6rem;margin-bottom:14px"><%- icon('activity') %></div>
     <h2 style="margin-bottom:8px">آماده‌سازی آزمون</h2>
     <p class="muted small">لطفاً چند لحظه صبر کنید...</p>
     <div class="progress-track" style="max-width:320px;margin:18px auto 0"><div class="progress-fill" style="width:40%; animation: pulse 1.4s infinite"></div></div>
@@ -42,7 +42,7 @@
   </div>
 
   <div class="question-card hidden" id="done-card" style="text-align:center">
-    <div style="font-size:2.8rem;margin-bottom:10px">🎉</div>
+    <div style="font-size:2.8rem;margin-bottom:10px"><%- icon('check') %></div>
     <h2>آزمون کامل شد</h2>
     <p class="muted">در حال آماده‌سازی گزارش تحلیلی شما...</p>
     <div class="progress-track" style="max-width:300px;margin:16px auto 0"><div class="progress-fill" style="width:100%"></div></div>
@@ -50,7 +50,7 @@
   </div>
 
   <div class="question-card hidden" id="error-card" style="text-align:center">
-    <div style="font-size:2.4rem;margin-bottom:10px">⚠️</div>
+    <div style="font-size:2.4rem;margin-bottom:10px"><%- icon('alert') %></div>
     <h2>مشکلی پیش آمد</h2>
     <p class="muted" id="error-message">لطفاً صفحه را بازخوانی کنید.</p>
     <button class="btn btn-primary" onclick="location.reload()">تلاش دوباره</button>

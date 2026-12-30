@@ -72,6 +72,8 @@ function createApp() {
   const app = express();
   app.set('trust proxy', config.app.trustProxy === '1' || config.app.trustProxy === true ? 1 : false);
   app.set('view engine', 'ejs');
+  // آیکون‌های SVG در همه قالب‌ها (از جمله صفحات نصب و خطا) بدون نیاز به locals جدا
+  app.locals.icon = require('./lib/icons').icon;
   app.set('views', path.join(__dirname, '..', 'views'));
   app.disable('x-powered-by');
 
@@ -319,6 +321,7 @@ function renderErrorPage(req, res, status, title, message) {
     title,
     message,
     code: status,
+    icon: require('./lib/icons').icon,
   };
   const layout = req.user ? 'layout' : 'public-layout';
   const ejs = require('ejs');
@@ -330,6 +333,9 @@ function renderErrorPage(req, res, status, title, message) {
     const html = ejs.render(require('fs').readFileSync(layoutFile, 'utf8'), { ...locals, body }, { filename: layoutFile });
     return res.status(status).send(html);
   } catch (e) {
+    // اگر قالب صفحه خطا هم خراب باشد، حداقل خطا در لاگ دیده شود و پاسخ ساده برگردد
+    // eslint-disable-next-line no-console
+    console.error('[error-page] render failed:', e.message);
     return res.status(status).type('html').send(`<html dir="rtl"><body style="font-family:Tahoma;padding:40px"><h1>${title}</h1><p>${message}</p></body></html>`);
   }
 }

@@ -18,6 +18,7 @@ const { setFlash } = require('../middleware/view');
 const { createToken, EXAM_CODE } = require('../services/exam/session');
 const { makeQrSvg } = require('../lib/qr');
 const licensing = require('../services/licensing');
+const { tehranDate, TEHRAN_OFFSET_MINUTES } = require('../lib/jalali');
 
 const router = express.Router();
 router.use(requireCenter);
@@ -68,8 +69,8 @@ router.get('/', async (req, res, next) => {
       tokensOpen: await db.get().scalar('SELECT COUNT(*) AS c FROM tokens WHERE center_id = ? AND status = ?', [cid, 'open']),
       sessionsCompleted: await db.get().scalar('SELECT COUNT(*) AS c FROM sessions WHERE center_id = ? AND status = ?', [cid, 'completed']),
       sessionsToday: await db.get().scalar(
-        'SELECT COUNT(*) AS c FROM sessions WHERE center_id = ? AND DATE(created_at) = DATE(?)',
-        [cid, now]
+        `SELECT COUNT(*) AS c FROM sessions WHERE center_id = ? AND DATE(DATE_ADD(created_at, INTERVAL ${TEHRAN_OFFSET_MINUTES} MINUTE)) = ?`,
+        [cid, tehranDate(now)]
       ),
       reports: await db.get().scalar('SELECT COUNT(*) AS c FROM result_reports WHERE center_id = ?', [cid]),
     };

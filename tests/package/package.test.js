@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 
 /** استخراج وابستگی‌های داخلی از یک فایل */
 function localRequires(file) {
@@ -140,7 +140,7 @@ test('تعداد صفحات EJS با انتظار هم‌خوان است', () =>
 });
 
 test('قواعد ضدتقلب سمت سرور و کلاینت حفظ شده‌اند', () => {
-  const session = fs.readFileSync(path.join(__dirname, '..', 'src/services/exam/session.js'), 'utf8');
+  const session = fs.readFileSync(path.join(__dirname, '..', '..', 'src/services/exam/session.js'), 'utf8');
   assert.match(session, /ANSWER_LOCKED/, 'قفل تغییر پاسخ باید وجود داشته باشد');
   assert.match(session, /'ORDER'/, 'اجبار ترتیب باید وجود داشته باشد');
   assert.match(session, /engine\.nextItem\(/, 'اعتبارسنجی پاسخ جدید با nextItem');
@@ -148,7 +148,7 @@ test('قواعد ضدتقلب سمت سرور و کلاینت حفظ شده‌ا
   const view = session.slice(start, start + 400);
   assert.ok(!/facet_code|domain_code|reverse|validity_type/.test(view), 'getQuestionView نباید فراداده برگرداند');
 
-  const js = fs.readFileSync(path.join(__dirname, '..', 'public/js/exam.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', '..', 'public/js/exam.js'), 'utf8');
   for (const ev of ['contextmenu', 'copy', 'paste', 'visibilitychange', 'blur']) {
     assert.ok(js.includes(ev), 'رخداد ضدتقلب گم شده: ' + ev);
   }

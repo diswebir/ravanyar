@@ -19,20 +19,20 @@
         <span class="badge badge-brand">پیش از شروع</span>
         <span class="small muted">کارت: <span class="mono"><%= token ? token.public_code : '' %></span></span>
       </div>
-      <h1 style="font-size:1.4rem; margin-bottom:8px">خوش آمدید 👋</h1>
+      <h1 style="font-size:1.4rem; margin-bottom:8px">خوش آمدید </h1>
       <p class="muted" style="font-size:.92rem">
         شما در حال انجام آزمون شخصیت <b><%= exam ? exam.name.split('—')[0] : 'NEO PI-R' %></b> هستید که توسط
         <b><%= center ? center.name : 'مرکز مشاوره' %></b> برای شما تنظیم شده است.
       </p>
 
       <div class="grid grid-3" style="gap:10px; margin: 16px 0">
-        <div class="note-box" style="text-align:center"><div style="font-size:1.2rem">🕐</div><div class="tiny" style="margin-top:4px">حدود ۲۰ دقیقه</div></div>
-        <div class="note-box" style="text-align:center"><div style="font-size:1.2rem">📝</div><div class="tiny" style="margin-top:4px">حدود ۱۳۰ سوال</div></div>
-        <div class="note-box" style="text-align:center"><div style="font-size:1.2rem">📱</div><div class="tiny" style="margin-top:4px">با موبایل یا رایانه</div></div>
+        <div class="note-box" style="text-align:center"><div style="font-size:1.2rem"><%- icon('clock') %></div><div class="tiny" style="margin-top:4px">حدود ۲۰ دقیقه</div></div>
+        <div class="note-box" style="text-align:center"><div style="font-size:1.2rem"><%- icon('clipboard') %></div><div class="tiny" style="margin-top:4px">حدود ۱۳۰ سوال</div></div>
+        <div class="note-box" style="text-align:center"><div style="font-size:1.2rem"><%- icon('phone') %></div><div class="tiny" style="margin-top:4px">با موبایل یا رایانه</div></div>
       </div>
 
       <div class="alert alert-info" style="margin-bottom:18px">
-        <span class="ico">💡</span>
+        <span class="ico"><%- icon('info') %></span>
         <div style="font-size:.85rem">
           <b>راهنمای پاسخ‌دهی:</b> به هر جمله فکر کنید و بگویید چقدر با آن موافق‌اید.
           پاسخ صحیح یا غلط وجود ندارد؛ اولین احساس صادقانه‌تان را انتخاب کنید.

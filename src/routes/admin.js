@@ -13,6 +13,7 @@ const express = require('express');
 const db = require('../db');
 const licensing = require('../services/licensing');
 const { addMonths } = licensing;
+const { TEHRAN_OFFSET_MINUTES } = require('../lib/jalali');
 const config = require('../../config');
 const { requireSuperAdmin } = require('../middleware/auth');
 const { hashPassword, randomHumanCode } = require('../lib/security');
@@ -50,8 +51,9 @@ router.get('/', async (req, res, next) => {
     );
     // تعداد تست به تفکیک روز (۱۴ روز اخیر)
     const daily = await db.get().all(
-      `SELECT DATE(created_at) AS d, COUNT(*) AS c FROM sessions
-       WHERE created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 14 DAY) GROUP BY DATE(created_at) ORDER BY d`
+      `SELECT DATE(DATE_ADD(created_at, INTERVAL ${TEHRAN_OFFSET_MINUTES} MINUTE)) AS d, COUNT(*) AS c FROM sessions
+       WHERE created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 14 DAY)
+       GROUP BY DATE(DATE_ADD(created_at, INTERVAL ${TEHRAN_OFFSET_MINUTES} MINUTE)) ORDER BY d`
     );
     res.render('platform/dashboard', {
       title: 'داشبورد',

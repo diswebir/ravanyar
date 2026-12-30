@@ -54,6 +54,13 @@ router.get('/login', (req, res) => {
   loginView(res, 200, {});
 });
 
+let _dummyHash = null;
+/** هش ساختگی برای هم‌زمان‌سازی زمان پاسخ در ورود ناموفق */
+function dummyHash() {
+  if (!_dummyHash) _dummyHash = hashPassword('timing-equalizer-' + Math.random());
+  return _dummyHash;
+}
+
 router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     if (!isInstalled()) return res.redirect('/install');
@@ -61,7 +68,10 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     const password = String(req.body.password || '');
     const remember = req.body.remember === '1';
     const account = await db.get().get('SELECT * FROM accounts WHERE username = ?', [username]);
-    const ok = account ? await verifyPassword(password, account.password_hash) : false;
+    // برای نام کاربری ناموجود هم یک بار هش بررسی می‌شود تا زمان پاسخ نام‌های موجود را لو ندهد
+    const ok = account
+      ? await verifyPassword(password, account.password_hash)
+      : (await verifyPassword(password, await dummyHash())) && false;
     if (!ok || account.status !== 'active') {
       await audit({ actorType: 'system', action: 'login.fail', details: `username=${username}`, ip: clientIp(req) });
       return loginView(res, 200, {

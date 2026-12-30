@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * ساخت هر دو بسته + بررسی نهایی
+ * ساخت بسته نهایی تحویل (installion/ravansanj-host-<version>.zip) + خلاصه
  * اجرا: npm run zip:all
+ * بسته سورس جدا با npm run zip:source ساخته می‌شود (برای توسعه‌دهنده).
  */
 
 const path = require('path');
@@ -15,12 +16,11 @@ function run(script) {
 }
 
 function main() {
-  printHeader('ساخت همه بسته‌ها');
-  run('build-source-zip.js');
+  printHeader('ساخت بسته نهایی تحویل');
   run('build-host-zip.js');
 
   printHeader('خلاصه نهایی');
-  const dir = path.join(__dirname, '..', 'releases');
+  const dir = path.join(__dirname, '..', 'installion');
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.zip'));
   let total = 0;
   for (const f of files.sort()) {

@@ -1,7 +1,7 @@
 <div class="page-head"><div><h1>گزارش‌ها</h1><p class="sub">گزارش‌های تحلیلی NEO PI-R</p></div></div>
 <div class="card">
   <% if (!reports.length) { %>
-    <div class="empty-state"><span class="emoji">📄</span><h3>گزارشی وجود ندارد</h3><p>پس از تکمیل آزمون، گزارش‌ها اینجا نمایش داده می‌شوند.</p></div>
+    <div class="empty-state"><span class="emoji"><%- icon('file') %></span><h3>گزارشی وجود ندارد</h3><p>پس از تکمیل آزمون، گزارش‌ها اینجا نمایش داده می‌شوند.</p></div>
   <% } else { %>
   <div class="table-wrap"><table class="tbl">
     <thead><tr><th>#</th><th>مراجع</th><th>وضعیت اعتبار</th><th>تاریخ</th><th></th></tr></thead>

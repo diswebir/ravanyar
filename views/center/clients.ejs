@@ -24,7 +24,7 @@
 <form method="get" class="card card-pad mb-2"><div class="flex gap-1"><input class="input" name="q" value="<%= q %>" placeholder="جستجو نام / موبایل / کد ملی" aria-label="جستجوی مراجعین" style="max-width:320px"><button class="btn btn-ghost" type="submit">جستجو</button></div></form>
 <div class="card">
   <% if (!clients.length) { %>
-    <div class="empty-state"><span class="emoji">👥</span><h3>مراجعی ثبت نشده است</h3><p>مراجعین با انجام آزمون یا ثبت دستی اضافه می‌شوند.</p></div>
+    <div class="empty-state"><span class="emoji"><%- icon('users') %></span><h3>مراجعی ثبت نشده است</h3><p>مراجعین با انجام آزمون یا ثبت دستی اضافه می‌شوند.</p></div>
   <% } else { %>
   <div class="table-wrap"><table class="tbl">
     <thead><tr><th>نام</th><th>موبایل</th><th>آزمون‌ها</th><th>آخرین فعالیت</th><th></th></tr></thead>

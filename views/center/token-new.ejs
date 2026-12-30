@@ -1,7 +1,7 @@
 <div class="page-head"><div><h1>کارت آزمون جدید</h1><p class="sub"><%= exam ? exam.name : 'NEO PI-R' %></p></div><a href="/center/tokens" class="btn btn-ghost">بازگشت</a></div>
 <% if (error) { %><div class="alert alert-danger"><span class="ico">✕</span><div><%= error %></div></div><% } %>
 <% if (license) { %>
-  <div class="alert alert-info"><span class="ico">ℹ️</span><div class="small">با ساخت هر کارت، یک واحد از سهمیه مراجعین شما (<b><%= faNum(license.client_limit - license.clients_used) %> باقی‌مانده</b>) مصرف می‌شود. اگر کارت لغو شود، سهمیه آزاد می‌شود.</div></div>
+  <div class="alert alert-info"><span class="ico"><%- icon('info') %></span><div class="small">با ساخت هر کارت، یک واحد از سهمیه مراجعین شما (<b><%= faNum(license.client_limit - license.clients_used) %> باقی‌مانده</b>) مصرف می‌شود. اگر کارت لغو شود، سهمیه آزاد می‌شود.</div></div>
 <% } %>
 <form method="post" action="/center/tokens" class="card card-pad" style="max-width:640px" autocomplete="off">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">

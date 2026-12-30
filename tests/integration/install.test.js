@@ -13,25 +13,10 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const HAS_LITE4 = (() => {
-  try {
-    fs.accessSync(path.join(__dirname, '..', 'node_modules', 'lite4mariadb', 'dist', 'index.mjs'));
-    return true;
-  } catch {
-    return false;
-  }
-})();
+const request = require('supertest');
 
-let request = null;
-try {
-  request = require('supertest');
-} catch {
-  request = null;
-}
 
-const skip = !HAS_LITE4 || !request;
-
-test('ویزارد نصب از صفر تا پایان', { skip: skip && 'lite4mariadb و supertest لازم است' }, async () => {
+test('ویزارد نصب از صفر تا پایان', async () => {
   // مسیر storage مجزا برای این تست — باید قبل از بارگذاری config ست شود
   const tmpStorage = fs.mkdtempSync(path.join(os.tmpdir(), 'rs-install-'));
   process.env.RS_STORAGE_DIR = tmpStorage;
@@ -40,16 +25,16 @@ test('ویزارد نصب از صفر تا پایان', { skip: skip && 'lite4ma
   process.env.APP_SECRET = process.env.APP_SECRET || 'install-test-app-secret';
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'install-test-session';
 
-  const { makeTestDb } = require('./helpers/maria');
+  const { makeTestDb } = require('../helpers/maria');
   const wasm = await makeTestDb();
-  const db = require('../src/db');
+  const db = require('../../src/db');
   const realCreate = db.createMysql;
   db.createMysql = () => wasm;
   db.testConnection = async () => ({ ok: true, info: { version: 'wasm' } });
   db.ensureDatabase = async () => ({ ok: true });
   db.setAdapter(wasm);
 
-  const { createApp } = require('../src/app');
+  const { createApp } = require('../../src/app');
   const app = createApp();
   const agent = request.agent(app);
   const csrfOf = (html) => {

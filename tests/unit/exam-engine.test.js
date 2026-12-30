@@ -3,11 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { ExamEngine, DEFAULT_SETTINGS } = require('../src/services/exam/engine');
-const { questionRows } = require('../src/services/exam/loader');
-const { computeScores, toT, levelOf } = require('../src/services/exam/scoring');
-const { buildNarrative } = require('../src/services/exam/narrative');
-const domains = require('../src/content/neo-pir/domains');
+const { ExamEngine, DEFAULT_SETTINGS } = require('../../src/services/exam/engine');
+const { questionRows } = require('../../src/services/exam/loader');
+const { computeScores, toT, levelOf } = require('../../src/services/exam/scoring');
+const { buildNarrative } = require('../../src/services/exam/narrative');
+const domains = require('../../src/content/neo-pir/domains');
 
 function makeItems() {
   return questionRows().map((r, i) => ({ ...r, id: i + 1 }));
@@ -214,10 +214,10 @@ test('اعتبارسنجی: پاسخ‌دهی بی‌دقت (attention شکست)
 });
 
 test('نقاط قوت هرگز زیرمقیاس روان‌رنجوری نیست و توصیه‌ها ساختارمند هستند', () => {
-  const { computeScores } = require('../src/services/exam/scoring');
-  const { buildNarrative } = require('../src/services/exam/narrative');
-  const { ExamEngine, DEFAULT_SETTINGS } = require('../src/services/exam/engine');
-  const { questionRows } = require('../src/services/exam/loader');
+  const { computeScores } = require('../../src/services/exam/scoring');
+  const { buildNarrative } = require('../../src/services/exam/narrative');
+  const { ExamEngine, DEFAULT_SETTINGS } = require('../../src/services/exam/engine');
+  const { questionRows } = require('../../src/services/exam/loader');
 
   const items = questionRows().map((r, i) => ({ ...r, id: i + 1 }));
   const qmap = new Map(items.map((q) => [q.id, q]));

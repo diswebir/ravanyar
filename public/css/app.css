@@ -34,7 +34,7 @@
   --bg-elevated: #ffffff;
   --ink: #182036;
   --ink-2: #4a5670;
-  --ink-3: #7b869e;
+  --ink-3: #667089;
   --line: #e5e8f0;
   --line-2: #eef0f6;
   --brand: #5b4bdb;
@@ -470,3 +470,19 @@ footer.site-foot { border-top: 1px solid var(--line); padding: 30px 0; margin-to
 [dir="rtl"] .facet-line .fbar i { margin-right: 0; margin-left: auto; }
 /* مقدار عددی در انتهای نوار */
 .score-bar::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(24,32,54,.05); }
+
+/* ---------------- آیکون‌های SVG ---------------- */
+.i { width: 1.15em; height: 1.15em; flex: none; display: inline-block; vertical-align: -0.2em; }
+.ico .i { width: 18px; height: 18px; vertical-align: 0; }
+.stat .icon-bubble .i { width: 20px; height: 20px; }
+.feature .f-ico .i { width: 22px; height: 22px; }
+.btn .i { width: 16px; height: 16px; vertical-align: -3px; margin-inline-end: 4px; }
+.empty-state .emoji { color: var(--ink-3); display: flex; justify-content: center; }
+.empty-state .emoji .i { width: 40px; height: 40px; }
+.error-ico { width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; }
+.error-ico .i { width: 34px; height: 34px; }
+.error-ico.is-danger { background: var(--danger-soft); color: var(--danger); }
+.error-ico.is-warning { background: var(--warning-soft); color: var(--warning); }
+.sidebar .nav-item { gap: 10px; }
+.sidebar .nav-item > span:last-child { min-width: 0; }
+.sidebar a.nav-item[aria-current="page"] .ico { color: var(--brand); }

@@ -1,7 +1,7 @@
 <div class="exam-main">
   <div class="exam-card-center">
     <div class="question-card" style="text-align:center">
-      <div style="font-size:2.8rem; margin-bottom:10px">🔗</div>
+      <div style="font-size:2.8rem; margin-bottom:10px"><%- icon('link') %></div>
       <h1 style="margin-bottom:10px"><%= title %></h1>
       <p class="muted"><%= message %></p>
       <% if (typeof code !== 'undefined' && code) { %><span class="badge badge-outline mono" style="margin-top:10px"><%= code %></span><% } %>

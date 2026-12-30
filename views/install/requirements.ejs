@@ -22,7 +22,7 @@
     <% const allOk = checks.every(c => c.ok); %>
     <% if (!allOk) { %>
       <div class="alert alert-warning" style="margin-top:18px">
-        <span class="ico">⚠️</span>
+        <span class="ico"><%- icon('alert') %></span>
         <div>برخی پیش‌نیازها آماده نیستند. معمولاً کافی است دسترسی نوشتن پوشه <span class="mono">storage</span> را روی 755 تنظیم کنید و بسته‌ها را با npm نصب کنید.</div>
       </div>
     <% } %>

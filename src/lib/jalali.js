@@ -171,4 +171,16 @@ function ageFrom(jalaliOrGregorian) {
   return Math.floor(diff / (365.25 * 24 * 3600 * 1000));
 }
 
-module.exports = { toJalali, formatJalali, formatJalaliDateTime, ageFrom, MONTHS };
+/** تاریخ میلادی وقت تهران به فرم YYYY-MM-DD (برای گروه‌بندی روزانه) */
+function tehranDate(input = new Date()) {
+  const t = tehranParts(input);
+  if (!t) return null;
+  return `${t.gy}-${pad2(t.gm)}-${pad2(t.gd)}`;
+}
+
+/** انحراف ثابت تهران از UTC بر حسب دقیقه (+۰۳:۳۰؛ بدون DST از ۱۴۰۱) */
+const TEHRAN_OFFSET_MINUTES = 210;
+
+module.exports = {
+  tehranDate,
+  TEHRAN_OFFSET_MINUTES, toJalali, formatJalali, formatJalaliDateTime, ageFrom, MONTHS };

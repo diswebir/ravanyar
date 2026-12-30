@@ -20,7 +20,7 @@
 </div></form>
 <div class="card">
   <% if (!tokens.length) { %>
-    <div class="empty-state"><span class="emoji">🔳</span><h3>کارت آزمونی وجود ندارد</h3><p>برای شروع، یک کارت جدید بسازید و QR آن را به مراجع نشان دهید.</p><a href="/center/tokens/new" class="btn btn-primary mt-2">ساخت کارت آزمون</a></div>
+    <div class="empty-state"><span class="emoji"><%- icon('qr') %></span><h3>کارت آزمونی وجود ندارد</h3><p>برای شروع، یک کارت جدید بسازید و QR آن را به مراجع نشان دهید.</p><a href="/center/tokens/new" class="btn btn-primary mt-2">ساخت کارت آزمون</a></div>
   <% } else { %>
   <div class="table-wrap"><table class="tbl">
     <thead><tr><th>کد</th><th>مراجع</th><th>وضعیت</th><th>انقضا</th><th>ایجاد</th><th></th></tr></thead>

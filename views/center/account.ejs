@@ -3,7 +3,7 @@
   <div class="card">
     <div class="card-head"><h3 style="margin:0">بسته فعلی</h3></div>
     <div class="card-body">
-      <% if (!license) { %><div class="alert alert-warning"><span class="ico">⚠️</span><div>لایسنس فعالی وجود ندارد. با پشتیبانی تماس بگیرید.</div></div><% } else { %>
+      <% if (!license) { %><div class="alert alert-warning"><span class="ico"><%- icon('alert') %></span><div>لایسنس فعالی وجود ندارد. با پشتیبانی تماس بگیرید.</div></div><% } else { %>
         <p>بسته: <b><%= license.package_name %></b></p>
         <p>کد لایسنس: <span class="mono"><%= license.code %></span></p>
         <p>مصرف مراجعین: <b><%= faNum(license.clients_used) %> / <%= faNum(license.client_limit) %></b></p>
