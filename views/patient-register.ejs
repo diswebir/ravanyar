@@ -1,16 +1,31 @@
-<%- include('partials/head', { hideNav: true }) %>
-<section class="card narrow">
-<h1>ثبت‌نام قبل از آزمون</h1>
-<p class="muted">اطلاعات شما فقط برای مرکز درمانی‌ای که آزمون را تعریف کرده، قابل مشاهده است.</p>
-<% if (error) { %><div class="flash error"><%= error %></div><% } %>
-<form method="post" action="/t/<%= token %>/register">
-<label>نام و نام خانوادگی<input name="full_name" value="<%= name || '' %>" required minlength="2"></label>
-<label>سال تولد (شمسی یا میلادی: میلادی)<input type="number" name="birth_year" min="1920" max="2100" required></label>
-<label>جنسیت
-<select name="gender" required><option value="">انتخاب کنید</option><option value="female">زن</option><option value="male">مرد</option><option value="other">سایر</option></select></label>
-<label><input type="checkbox" name="consent" value="yes" style="width:auto"> با ثبت پاسخ‌ها و استفاده از آن‌ها برای ارزیابی توسط مرکز موافقم.</label>
-<button class="btn">ثبت‌نام و شروع آزمون</button>
-</form>
-<p class="muted">راهنما: در این آزمون جمله‌ها را بخوانید و هرکدام را که بیشتر درباره خودتان صدق می‌کند انتخاب کنید. «درست یا غلط» وجود ندارد؛ سریع و صادقانه پاسخ دهید. پاسخ را نمی‌توانید به عقب برگردانید.</p>
+<%- include('partials/head') %>
+<section class="auth-card patient">
+  <div class="steps-simple"><span class="on">ثبت‌نام</span><span>آزمون</span><span>پایان</span></div>
+  <h1 class="h-lg">ثبت‌نام قبل از آزمون</h1>
+  <p class="muted small">اطلاعات شما فقط برای مرکزی که آزمون را تعریف کرده قابل مشاهده است.</p>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/t/<%= token %>/register" class="stack" data-once>
+    <label class="field"><span>نام و نام خانوادگی</span><input name="full_name" value="<%= name %>" required minlength="2"></label>
+    <div class="form-grid">
+      <label class="field"><span>سال تولد (میلادی)</span><input type="number" name="birth_year" min="1920" max="2100" value="<%= year %>" required dir="ltr"></label>
+      <label class="field"><span>جنسیت</span>
+        <select name="gender" required>
+          <option value="">انتخاب کنید</option>
+          <option value="female" <%= gender === 'female' ? 'selected' : '' %>>زن</option>
+          <option value="male" <%= gender === 'male' ? 'selected' : '' %>>مرد</option>
+          <option value="other" <%= gender === 'other' ? 'selected' : '' %>>سایر</option>
+        </select></label>
+    </div>
+    <label class="check"><input type="checkbox" name="consent" value="yes" required> با ثبت پاسخ‌ها و استفاده از آن‌ها برای ارزیابی توسط مرکز موافقم.</label>
+    <button class="btn block" type="submit">ثبت‌نام و شروع آزمون</button>
+  </form>
+  <div class="guide">
+    <strong>راهنما</strong>
+    <ul>
+      <li>هر جمله را بخوانید و گزینه‌ای را انتخاب کنید که بیشتر درباره‌ی خودتان صدق می‌کند.</li>
+      <li>پاسخ درست یا غلط وجود ندارد؛ سریع و صادقانه پاسخ دهید.</li>
+      <li>آزمون حدود ۲۰ تا ۳۰ دقیقه طول می‌کشد. پاسخ‌های داده‌شده قابل بازگشت نیستند.</li>
+    </ul>
+  </div>
 </section>
 <%- include('partials/foot') %>

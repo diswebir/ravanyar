@@ -1,16 +1,24 @@
-<%- include('partials/head', { hideNav: true, testMode: true }) %>
-<section class="card narrow">
-<div class="muted">پیشرفت تقریبی: <%= progress.percent %>٪</div>
-<div class="progress"><span style="width:<%= progress.percent %>%"></span></div>
-<p class="muted">لطفاً با دقت پاسخ دهید. پاسخ قبلی قابل تغییر نیست.</p>
-<% if (error) { %><div class="flash error"><%= error %></div><% } %>
-<div class="question"><%= q.text %></div>
-<form method="post" action="/t/<%= token %>/answer" id="answerForm" class="likert">
-<input type="hidden" name="code" value="<%= q.code %>">
-<input type="hidden" name="tabs" id="tabsField" value="0">
-<% likert.forEach(function(l){ %>
-<button type="submit" name="value" value="<%= l.value %>"><%= l.label %></button>
-<% }) %>
-</form>
+<%- include('partials/head') %>
+<section class="auth-card patient">
+  <div class="test-meta">
+    <span>سؤال <span class="ltr-num"><%= progress.answered + 1 %></span></span>
+    <span class="muted"><%= progress.percent %>٪ تقریبی</span>
+  </div>
+  <div class="bar" aria-hidden="true"><span style="width: <%= progress.percent %>%"></span></div>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <p class="question" id="question"><%= q.text %></p>
+  <form method="post" action="/t/<%= token %>/answer" id="answerForm" data-once>
+    <input type="hidden" name="code" value="<%= q.code %>">
+    <input type="hidden" name="tabs" id="tabsField" value="0">
+    <div class="scale" role="radiogroup" aria-labelledby="question">
+      <% likert.forEach(function (l) { %>
+        <button class="scale-btn" type="submit" name="value" value="<%= l.value %>">
+          <span class="scale-num"><%= l.value %></span>
+          <span class="scale-label"><%= l.label %></span>
+        </button>
+      <% }) %>
+    </div>
+  </form>
+  <p class="muted small center-text">پاسخ پس از ارسال قابل تغییر نیست. لطفاً صفحه را نبندید.</p>
 </section>
 <%- include('partials/foot') %>

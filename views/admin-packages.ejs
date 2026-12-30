@@ -1,0 +1,33 @@
+<%- include('partials/head') %>
+<div class="grid-2">
+  <section class="card">
+    <h2 class="h-md">بسته جدید</h2>
+    <form method="post" action="/admin/packages" class="stack" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field"><span>نام بسته</span><input name="name" required maxlength="120"></label>
+      <div class="form-grid">
+        <label class="field"><span>سقف مراجعه (آزمون)</span><input type="number" name="max_assessments" min="1" max="100000" required dir="ltr"></label>
+        <label class="field"><span>مدت اعتبار (روز)</span><input type="number" name="duration_days" value="365" min="1" max="3650" required dir="ltr"></label>
+        <label class="field span-2"><span>مبلغ (ریال، اختیاری — فقط ثبت داخلی)</span><input type="number" name="price" value="0" min="0" dir="ltr"></label>
+      </div>
+      <p class="muted small">پرداخت در MVP دستی است. پس از دریافت وجه، این بسته را از داشبورد به مرکز اختصاص دهید.</p>
+      <div class="row end"><button class="btn">ثبت بسته</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <h2 class="h-md">بسته‌های موجود</h2>
+    <% if (!packages.length) { %><p class="muted empty">هنوز بسته‌ای تعریف نشده است.</p><% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>نام</th><th>سقف مراجعه</th><th>مدت</th><th>مبلغ</th><th>مراکز</th></tr></thead>
+        <tbody>
+        <% packages.forEach(function (p) { %>
+          <tr><td><strong><%= p.name %></strong></td><td class="ltr-num"><%= p.max_assessments %></td><td class="ltr-num"><%= p.duration_days %> روز</td><td class="ltr-num"><%= Number(p.price).toLocaleString('fa-IR') %></td><td class="ltr-num"><%= p.centers_count %></td></tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</div>
+<%- include('partials/foot') %>

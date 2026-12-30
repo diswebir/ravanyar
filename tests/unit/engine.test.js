@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BANK, FACETS, ATTENTION } = require('../src/items');
-const { nextQuestion, computeResult, buildPlan, DEFAULTS } = require('../src/engine');
+const { BANK, FACETS, ATTENTION } = require('../../src/items');
+const { nextQuestion, computeResult, buildPlan, DEFAULTS } = require('../../src/engine');
 
 // پاسخ‌دهنده شبیه‌سازی‌شده با ترجیح ثابت به هر مؤلفه (برای تست همگرایی)
 function simulate(seed, pref = () => 4, opts = {}) {

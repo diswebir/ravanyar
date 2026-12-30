@@ -1,7 +1,7 @@
 'use strict';
 const db = require('./db');
 
-// اجرای تراکنش
+// اجرای تراکنش؛ اگر fn خطا بدهد rollback می‌شود
 async function tx(fn) {
   const conn = await db.getPool().getConnection();
   try {
@@ -17,7 +17,7 @@ async function tx(fn) {
   }
 }
 
-// وضعیت پکیج مرکز: آیا می‌تواند مراجعه جدید ثبت کند؟
+// وضعیت بسته مرکز: آیا می‌تواند مراجعه جدید ثبت کند؟
 function packageStatus(center, pkg) {
   if (!center.package_id || !pkg) return { ok: false, reason: 'این مرکز بسته فعال ندارد. با پشتیبانی تماس بگیرید.' };
   if (center.package_expires_at && new Date(center.package_expires_at) < new Date()) {
@@ -29,4 +29,9 @@ function packageStatus(center, pkg) {
   return { ok: true, remaining: pkg.max_assessments - center.used_assessments };
 }
 
-module.exports = { tx, packageStatus };
+// پیام یک‌بارمصرف در سشن (توسط app.js در res.locals قرار می‌گیرد)
+function flash(req, type, text) {
+  req.session.flash = { type, text };
+}
+
+module.exports = { tx, packageStatus, flash };

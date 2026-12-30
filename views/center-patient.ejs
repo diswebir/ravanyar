@@ -1,0 +1,39 @@
+<%- include('partials/head') %>
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2 class="h-md"><%= p.full_name %></h2>
+      <div class="muted small">
+        <% if (p.phone) { %><span class="ltr-num"><%= p.phone %></span> · <% } %>
+        <% if (p.birth_year) { %>سال تولد <span class="ltr-num"><%= p.birth_year %></span> · <% } %>
+        <%= p.gender ? labels.gender[p.gender] : 'جنسیت ثبت نشده' %>
+        · ثبت‌نام: <%= fmt.date(p.created_at) %>
+      </div>
+    </div>
+    <form method="post" action="/center/patients/<%= p.id %>/assessments">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn" <%= status.ok ? '' : 'disabled' %>>آزمون جدید برای این مراجعه</button>
+    </form>
+  </div>
+</section>
+<section class="card">
+  <h2 class="h-md">سوابق آزمون</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>شناسه</th><th>وضعیت</th><th>ایجاد</th><th>تکمیل</th><th>اعتبار پاسخ</th><th></th></tr></thead>
+      <tbody>
+      <% assessments.forEach(function (a) { %>
+        <tr>
+          <td class="ltr-num">#<%= a.id %></td>
+          <td><span class="badge <%= a.status %>"><%= labels.status[a.status] %></span></td>
+          <td class="small"><%= fmt.dateTime(a.created_at) %></td>
+          <td class="small"><%= fmt.dateTime(a.completed_at) %></td>
+          <td><% if (a.validity) { %><span class="badge <%= a.validity %>"><%= labels.status[a.validity] %></span><% } else { %>—<% } %></td>
+          <td class="actions"><a class="btn sm ghost" href="/center/assessments/<%= a.id %>">باز کردن</a></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<%- include('partials/foot') %>

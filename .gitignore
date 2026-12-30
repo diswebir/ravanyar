@@ -4,3 +4,4 @@ config/install.lock
 release/
 *.log
 .env
+.DS_Store

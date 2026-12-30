@@ -1,12 +1,14 @@
-<%- include('partials/head', { hideNav: true }) %>
-<section class="card narrow">
-<h1>ورود</h1>
-<% if (error) { %><div class="flash error"><%= error %></div><% } %>
-<form method="post" action="/login">
-<input type="hidden" name="_csrf" value="<%= csrf %>">
-<label>ایمیل<input type="email" name="email" required autocomplete="username"></label>
-<label>رمز عبور<input type="password" name="password" required autocomplete="current-password"></label>
-<button class="btn">ورود</button>
-</form>
+<%- include('partials/head') %>
+<section class="auth-card">
+  <div class="auth-brand"><span class="brand-mark lg" aria-hidden="true">ψ</span><h2><%= siteName %></h2></div>
+  <h1 class="h-lg">ورود به حساب</h1>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/login" class="stack" data-once>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label class="field"><span>ایمیل</span><input type="email" name="email" value="<%= email %>" required autocomplete="username" dir="ltr"></label>
+    <label class="field"><span>رمز عبور</span><input type="password" name="password" required autocomplete="current-password" dir="ltr"></label>
+    <button class="btn block" type="submit">ورود</button>
+  </form>
+  <p class="muted small center-text">حساب مراجعه‌کننده ندارد؛ برای آزمون، QR را از منشی مرکز دریافت کنید.</p>
 </section>
 <%- include('partials/foot') %>

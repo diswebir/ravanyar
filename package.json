@@ -1,7 +1,7 @@
 {
   "name": "psych-assessment-platform",
-  "version": "1.0.0",
-  "description": "پلتفرم SaaS آزمون‌های روان‌شناسی برای مراکز (Node.js + MySQL) — مناسب cPanel",
+  "version": "1.1.0",
+  "description": "پلتفرم SaaS آزمون‌های روان‌شناسی برای مراکز (Node.js + MySQL) — نصب روی cPanel بدون SSH",
   "main": "server.js",
   "private": true,
   "license": "UNLICENSED",
@@ -10,7 +10,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/engine.test.js"
+    "test": "node tests/run.js",
+    "test:db": "node tests/run.js --db",
+    "build": "bash scripts/build-release.sh"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

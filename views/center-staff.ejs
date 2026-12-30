@@ -1,0 +1,47 @@
+<%- include('partials/head') %>
+<div class="grid-2 wide-left">
+  <section class="card">
+    <h2 class="h-md">منشی جدید</h2>
+    <form method="post" action="/center/staff" class="stack" data-once>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="field"><span>نام</span><input name="name" required></label>
+      <label class="field"><span>ایمیل (ورود)</span><input type="email" name="email" required dir="ltr"></label>
+      <label class="field"><span>رمز (حداقل ۱۰ کاراکتر)</span><input type="password" name="password" minlength="10" required dir="ltr" autocomplete="new-password"></label>
+      <div class="row end"><button class="btn">افزودن منشی</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <h2 class="h-md">منشی‌های مرکز</h2>
+    <% if (!staff.length) { %><p class="muted empty">هنوز منشی‌ای ثبت نشده است.</p><% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>نام</th><th>ایمیل</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+        <tbody>
+        <% staff.forEach(function (s) { %>
+          <tr>
+            <td><strong><%= s.name %></strong><div class="muted small">آخرین ورود: <%= fmt.dateTime(s.last_login_at) %></div></td>
+            <td class="ltr-num small"><%= s.email %></td>
+            <td><span class="badge <%= s.status === 'active' ? 'valid' : 'invalid' %>"><%= labels.status[s.status === 'active' ? 'active' : 'disabled'] %></span></td>
+            <td class="actions">
+              <form method="post" action="/center/staff/<%= s.id %>/status" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn sm ghost"><%= s.status === 'active' ? 'غیرفعال‌سازی' : 'فعال‌سازی' %></button>
+              </form>
+              <details class="disclosure small">
+                <summary>رمز جدید</summary>
+                <form method="post" action="/center/staff/<%= s.id %>/password" class="inline-form">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <input type="password" name="password" minlength="10" required dir="ltr" placeholder="رمز جدید" aria-label="رمز جدید">
+                  <button class="btn sm">ذخیره</button>
+                </form>
+              </details>
+            </td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </section>
+</div>
+<%- include('partials/foot') %>

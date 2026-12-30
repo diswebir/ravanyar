@@ -1,34 +1,59 @@
-<%- include('partials/head', { hideNav: true }) %>
-<section class="card narrow">
-<h1>نصب‌کننده پلتفرم</h1>
-<p class="muted">این مرحله فقط یک‌بار اجرا می‌شود. اطلاعات دیتابیس MySQL را از بخش cPanel → MySQL Databases بردارید.</p>
-<h2>۱. بررسی محیط</h2>
-<ul class="checks">
-<% checks.forEach(function(c){ %><li class="<%= c.ok ? 'ok' : 'bad' %>"><%= c.ok ? '✔' : '✖' %> <%= c.label %>: <%= c.value %></li><% }) %>
-</ul>
-<% if (error) { %><div class="flash error"><%= error %></div><% } %>
-<form method="post" action="/install" id="installForm">
-<input type="hidden" name="_csrf" value="<%= csrf %>">
-<h2>۲. اتصال به MySQL</h2>
-<div class="grid2">
-<label>Host<input name="dbHost" value="<%= values.dbHost || 'localhost' %>" required></label>
-<label>Port<input name="dbPort" value="<%= values.dbPort || 3306 %>" required></label>
-<label>نام دیتابیس<input name="dbName" value="<%= values.dbName || '' %>" required></label>
-<label>نام کاربری MySQL<input name="dbUser" value="<%= values.dbUser || '' %>" required></label>
-<label class="full">رمز MySQL<input type="password" name="dbPass" value=""></label>
-</div>
-<button type="button" class="btn secondary" id="testDb">تست اتصال</button>
-<span id="testResult" class="muted"></span>
-<h2>۳. تنظیمات سایت و مدیر کل</h2>
-<div class="grid2">
-<label>نام پلتفرم / کلینیک<input name="siteName" value="<%= values.siteName || 'پلتفرم آزمون‌های روان‌شناسی' %>"></label>
-<label>آدرس عمومی سایت (اختیاری)<input name="baseUrl" placeholder="https://example.com" value="<%= values.baseUrl || '' %>"></label>
-<label>نام مدیر کل<input name="adminName" value="<%= values.adminName || '' %>" required></label>
-<label>ایمیل مدیر کل<input type="email" name="adminEmail" value="<%= values.adminEmail || '' %>" required></label>
-<label class="full">رمز مدیر کل (حداقل ۱۰ کاراکتر)<input type="password" name="adminPass" minlength="10" required></label>
-</div>
-<button class="btn">نصب و اتصال خودکار به MySQL</button>
-</form>
+<%- include('partials/head') %>
+<section class="wizard">
+  <header class="wizard-head">
+    <div class="auth-brand"><span class="brand-mark lg" aria-hidden="true">ψ</span><div><h1 class="h-lg">نصب‌کننده پلتفرم</h1><div class="muted small">این مرحله فقط یک‌بار انجام می‌شود.</div></div></div>
+    <ol class="steps" aria-label="مراحل نصب">
+      <li class="done">بررسی محیط</li><li>اتصال MySQL</li><li>مدیر کل و تنظیمات</li>
+    </ol>
+  </header>
+
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+
+  <div class="card">
+    <h2 class="h-md">۱. بررسی محیط</h2>
+    <ul class="checks">
+      <% checks.forEach(function (c) { %>
+        <li class="<%= c.ok ? 'ok' : 'bad' %>"><span class="dot"></span><strong><%= c.label %></strong><span class="muted"><%= c.value %></span></li>
+      <% }) %>
+    </ul>
+    <% if (checks.some(function (c) { return !c.ok; })) { %>
+      <div class="alert alert-error">برخی بررسی‌ها ناموفق است. قبل از ادامه آن‌ها را برطرف کنید.</div>
+    <% } %>
+  </div>
+
+  <form method="post" action="/install" id="installForm" class="stack" data-once>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="card">
+      <h2 class="h-md">۲. اتصال به MySQL</h2>
+      <p class="muted small">مشخصات را از cPanel ← MySQL® Databases بردارید. نام دیتابیس و کاربر معمولاً با پیشوند حساب cPanel ساخته می‌شوند.</p>
+      <div class="form-grid">
+        <label class="field"><span>Host</span><input name="dbHost" value="<%= values.dbHost %>" required dir="ltr"></label>
+        <label class="field"><span>Port</span><input name="dbPort" value="<%= values.dbPort %>" required dir="ltr" inputmode="numeric"></label>
+        <label class="field"><span>نام دیتابیس</span><input name="dbName" value="<%= values.dbName %>" required dir="ltr"></label>
+        <label class="field"><span>نام کاربری MySQL</span><input name="dbUser" value="<%= values.dbUser %>" required dir="ltr"></label>
+        <label class="field span-2"><span>رمز MySQL</span><input type="password" name="dbPass" dir="ltr" autocomplete="off"></label>
+      </div>
+      <div class="row gap">
+        <button type="button" class="btn ghost" id="testDb">تست اتصال</button>
+        <span id="testResult" class="small" role="status"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="h-md">۳. تنظیمات سایت و مدیر کل</h2>
+      <div class="form-grid">
+        <label class="field"><span>نام پلتفرم / کلینیک</span><input name="siteName" value="<%= values.siteName %>" required></label>
+        <label class="field"><span>منطقه زمانی</span><input name="timezone" value="<%= values.timezone %>" required dir="ltr"></label>
+        <label class="field span-2"><span>آدرس عمومی سایت (اختیاری، برای لینک QR)</span><input name="baseUrl" placeholder="https://example.ir" value="<%= values.baseUrl %>" dir="ltr"></label>
+        <label class="field"><span>نام مدیر کل</span><input name="adminName" value="<%= values.adminName %>" required></label>
+        <label class="field"><span>ایمیل مدیر کل (ورود)</span><input type="email" name="adminEmail" value="<%= values.adminEmail %>" required dir="ltr"></label>
+        <label class="field span-2"><span>رمز مدیر کل (حداقل ۱۰ کاراکتر)</span><input type="password" name="adminPass" minlength="10" required dir="ltr" autocomplete="new-password"></label>
+      </div>
+    </div>
+
+    <div class="row end">
+      <button class="btn" type="submit" <%= checks.some(function (c) { return !c.ok; }) ? 'disabled' : '' %>>نصب و اتصال خودکار به MySQL</button>
+    </div>
+  </form>
 </section>
-<script src="/install.js"></script>
 <%- include('partials/foot') %>

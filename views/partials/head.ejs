@@ -3,21 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title><%= title %> | <%= siteName %></title>
+<meta name="robots" content="noindex,nofollow">
+<title><%= title %> · <%= siteName %></title>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="<%= locals.hideNav ? 'bare' : '' %>"<%= locals.testMode ? ' data-test="1"' : '' %>>
-<% if (!locals.hideNav) { %>
-<header class="top">
-  <div class="brand"><%= siteName %></div>
-  <% if (user) { %>
-  <nav>
-    <% if (user.role === 'superadmin') { %><a href="/admin">پنل مدیر کل</a><% } else { %><a href="/center">پنل مرکز</a><% } %>
-    <span class="muted"><%= user.name %></span>
-    <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">خروج</button></form>
-  </nav>
-  <% } %>
-</header>
+<%
+  var menu = [];
+  if (shell && user) {
+    if (user.role === 'superadmin') {
+      menu = [
+        { href: '/admin', label: 'داشبورد', match: /^\/admin$/ },
+        { href: '/admin/packages', label: 'بسته‌ها', match: /^\/admin\/packages/ },
+      ];
+    } else {
+      menu = [{ href: '/center', label: 'مراجعین و آزمون‌ها', match: /^\/center(\/(patients|assessments)|$)/ }];
+      if (user.role === 'owner') menu.push({ href: '/center/staff', label: 'منشی‌ها', match: /^\/center\/staff/ });
+    }
+    menu.push({ href: '/account', label: 'حساب کاربری', match: /^\/account/ });
+  }
+%>
+<body class="<%= shell ? 'has-shell' : 'bare' %>"<%- testMode ? ' data-test="1"' : '' %>>
+<% if (shell) { %>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">ψ</span>
+      <span class="brand-text"><%= siteName %></span>
+    </a>
+    <nav class="menu" aria-label="منوی اصلی">
+      <% menu.forEach(function (m) { %>
+        <a href="<%= m.href %>" class="<%= m.match.test(nav) ? 'active' : '' %>"><%= m.label %></a>
+      <% }) %>
+    </nav>
+    <div class="side-user">
+      <div class="side-name"><%= user.name %></div>
+      <div class="side-meta"><%= labels.role[user.role] %><% if (user.center) { %> · <%= user.center.name %><% } %></div>
+    </div>
+    <form method="post" action="/logout" class="side-logout">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn ghost block" type="submit">خروج از حساب</button>
+    </form>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <h1 class="page-title"><%= title %></h1>
+      <div class="topbar-meta"><%= fmt.date(new Date()) %></div>
+    </header>
+    <main class="content">
+      <% if (flash) { %><div class="alert <%= flash.type === 'ok' ? 'alert-ok' : 'alert-error' %>" role="status"><%= flash.text %></div><% } %>
+<% } else { %>
+<main class="bare-wrap">
 <% } %>
-<main class="wrap">

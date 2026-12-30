@@ -18,17 +18,20 @@
 5. **CSP:** اسکریپت inline ننویسید؛ رویداد را در `public/app.js` با `data-*` وصل کنید.
 6. **SQL پارامتری:** هیچ‌گاه مقدار کاربر را در رشته SQL الحاق نکنید.
 7. **ادعای علمی:** نمره‌ها تا هنجاریابی «موقت» هستند. متن‌های UI و گزارش نباید تشخیص قطعی بدهند.
-8. **Git:** فایل‌های `config/app.json`، `config/install.lock`، `release/` و `node_modules/` هرگز commit نشوند.
+8. **Git:** فایل‌های `config/app.json`، `config/install.lock`، `release/` (خروجی موقت) و `node_modules/` هرگز commit نشوند. زیپ‌های داخل `installion/` عمداً commit می‌شوند.
 
 ## ۳. گردش کار توسعه
 ```bash
 npm install
-npm test                     # تست‌های موتور آزمون (بدون نیاز به MySQL)
-PORT=3000 node server.js     # اجرای محلی؛ اگر نصب نشده، /install باز می‌شود
+npm test                     # واحد + HTTP بدون MySQL (tests/run.js)
+npm run test:db              # یکپارچه با MySQL خالی (TEST_DB_* و نام شامل test)
+PSY_CONFIG_DIR=/tmp/psy PORT=3000 node server.js   # اجرای محلی؛ اگر نصب نشده، /install باز می‌شود
 ```
 - تغییر در بانک آیتم یا پارامترهای موتور → باید `npm test` سبز بماند و تست‌ها به‌روز شوند.
 - تغییر در شِما → فقط با `CREATE TABLE IF NOT EXISTS` یا فایل migration جدا؛ داده کاربران را حذف نکنید.
-- ساخت زیپ‌ها: `bash scripts/build-release.sh` (خروجی در `release/`).
+- ساخت زیپ‌ها: `npm run build` (تست‌ها اجرا می‌شوند؛ خروجی در `installion/`، که commit می‌شود).
+- قالب‌های EJS: بدون متغیر تعریف‌نشده؛ هر قالب جدید را در `tests/unit/views.test.js` اضافه کنید.
+- در فرم‌های POST همیشه `_csrf` را بگذارید و مسیر را با `checkCsrf` محافظت کنید.
 
 ## ۴. سبک کد
 - CommonJS، `'use strict'`، بدون build step.
@@ -36,6 +39,8 @@ PORT=3000 node server.js     # اجرای محلی؛ اگر نصب نشده، /i
 - پیام‌های کاربر فارسی؛ نام متغیرها و کد انگلیسی.
 
 ## ۵. کارهای باز (برای عامل بعدی)
+- اجرای `npm run test:db` روی MySQL واقعی (در محیط توسعه انجام نشده).
+- بررسی بصری UI در مرورگر واقعی.
 - روان‌سنجی و هنجاریابی ایرانی (پایایی آلفا/امگا، تحلیل عاملی تأییدی).
 - تست یکپارچه با MySQL واقعی (Docker یا CI).
 - درگاه پرداخت، پنل مراجعه‌کننده، لاگ حسابرسی (audit log).

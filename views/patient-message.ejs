@@ -1,3 +1,7 @@
-<%- include('partials/head', { hideNav: true }) %>
-<section class="card center narrow"><h1><%= heading %></h1><p><%= text %></p></section>
+<%- include('partials/head') %>
+<section class="auth-card center-text">
+  <div class="<%= ok ? 'success-mark' : 'warn-mark' %>" aria-hidden="true"><%= ok ? '✓' : '!' %></div>
+  <h1 class="h-lg"><%= heading %></h1>
+  <p class="muted"><%= text %></p>
+</section>
 <%- include('partials/foot') %>

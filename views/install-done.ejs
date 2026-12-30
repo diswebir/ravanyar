@@ -1,5 +1,8 @@
-<%- include('partials/head', { hideNav: true }) %>
-<section class="card center narrow"><h1>نصب با موفقیت انجام شد ✔</h1>
-<p>جداول دیتابیس ساخته و به MySQL متصل شد. برای امنیت، پوشه <code>config/install.lock</code> را نگه دارید و این صفحه دیگر در دسترس نیست.</p>
-<p><a class="btn" href="/login">ورود به پنل مدیر</a></p></section>
+<%- include('partials/head') %>
+<section class="auth-card center-text">
+  <div class="success-mark" aria-hidden="true">✓</div>
+  <h1 class="h-lg">نصب با موفقیت انجام شد</h1>
+  <p class="muted">جداول دیتابیس ساخته و به MySQL متصل شد. این صفحه دیگر در دسترس نیست.</p>
+  <p><a class="btn" href="/login">ورود به پنل</a></p>
+</section>
 <%- include('partials/foot') %>

@@ -1,67 +1,79 @@
 <%- include('partials/head') %>
-<% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.text %></div><% } %>
-<section class="card">
-<h1>پنل مدیر کل</h1>
-<div class="grid-cards">
-  <div class="stat"><span class="muted">تعداد مراکز</span><b><%= centers.length %></b></div>
-  <div class="stat"><span class="muted">تعداد بسته‌ها</span><b><%= packages.length %></b></div>
-  <div class="stat"><span class="muted">آزمون‌های تکمیل‌شده</span><b><%= centers.reduce(function(s,c){return s + Number(c.completed_count)},0) %></b></div>
+<% const activeCenters = centers.filter(function (c) { return c.status === 'active'; }).length; %>
+<div class="kpis">
+  <div class="kpi"><span class="kpi-label">مراکز فعال</span><b class="kpi-value"><%= activeCenters %></b><span class="kpi-sub">از <%= centers.length %> مرکز</span></div>
+  <div class="kpi"><span class="kpi-label">آزمون‌های تکمیل‌شده</span><b class="kpi-value"><%= Number(totals.completed) %></b></div>
+  <div class="kpi"><span class="kpi-label">آزمون‌های در جریان</span><b class="kpi-value"><%= Number(totals.open_count) %></b></div>
+  <div class="kpi"><span class="kpi-label">تعداد مراجعین</span><b class="kpi-value"><%= Number(totals.patients) %></b></div>
 </div>
-</section>
 
 <section class="card">
-<h2>بسته‌ها (دستی — پرداخت آفلاین)</h2>
-<form method="post" action="/admin/packages" class="grid2">
-<input type="hidden" name="_csrf" value="<%= csrf %>">
-<label>نام بسته<input name="name" required></label>
-<label>تعداد مجاز مراجعه (آزمون)<input type="number" name="max_assessments" min="1" required></label>
-<label>مدت اعتبار (روز)<input type="number" name="duration_days" value="365" min="1"></label>
-<label>مبلغ (ریال، اختیاری)<input type="number" name="price" value="0" min="0"></label>
-<div class="full"><button class="btn">افزودن بسته</button></div>
-</form>
-<table><thead><tr><th>نام</th><th>سقف مراجعه</th><th>مدت (روز)</th><th>مبلغ</th></tr></thead>
-<tbody><% packages.forEach(function(p){ %><tr><td><%= p.name %></td><td><%= p.max_assessments %></td><td><%= p.duration_days %></td><td><%= p.price %></td></tr><% }) %></tbody></table>
-</section>
+  <div class="card-head">
+    <h2 class="h-md">مراکز</h2>
+    <details class="disclosure">
+      <summary class="btn">+ افزودن مرکز</summary>
+      <form method="post" action="/admin/centers" class="form-grid card-inset" data-once>
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="field"><span>نام مرکز</span><input name="name" required></label>
+        <label class="field"><span>تلفن</span><input name="phone" dir="ltr"></label>
+        <label class="field span-2"><span>آدرس</span><input name="address"></label>
+        <label class="field"><span>بسته</span>
+          <select name="package_id" required>
+            <% packages.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %> — <%= p.max_assessments %> مراجعه</option><% }) %>
+          </select></label>
+        <label class="field"><span>نام مالک مرکز</span><input name="ownerName"></label>
+        <label class="field"><span>ایمیل مالک (ورود)</span><input type="email" name="ownerEmail" required dir="ltr"></label>
+        <label class="field span-2"><span>رمز مالک (حداقل ۱۰ کاراکتر)</span><input type="password" name="ownerPass" minlength="10" required dir="ltr" autocomplete="new-password"></label>
+        <div class="row end span-2"><button class="btn" <%= packages.length ? '' : 'disabled' %>>ایجاد مرکز و فعال‌سازی بسته</button></div>
+        <% if (!packages.length) { %><p class="alert alert-error span-2">ابتدا از بخش «بسته‌ها» یک بسته بسازید.</p><% } %>
+      </form>
+    </details>
+  </div>
 
-<section class="card">
-<h2>افزودن مرکز جدید</h2>
-<form method="post" action="/admin/centers" class="grid2">
-<input type="hidden" name="_csrf" value="<%= csrf %>">
-<label>نام مرکز<input name="name" required></label>
-<label>تلفن<input name="phone"></label>
-<label class="full">آدرس<input name="address"></label>
-<label>بسته<select name="package_id" required><% packages.forEach(function(p){ %><option value="<%= p.id %>"><%= p.name %> (<%= p.max_assessments %> مراجعه)</option><% }) %></select></label>
-<label>نام مالک مرکز<input name="ownerName"></label>
-<label>ایمیل مالک (ورود)<input type="email" name="ownerEmail" required></label>
-<label class="full">رمز مالک (حداقل ۱۰ کاراکتر)<input type="password" name="ownerPass" minlength="10" required></label>
-<div class="full"><button class="btn" <%= packages.length ? '' : 'disabled' %>>ایجاد مرکز و فعال‌سازی بسته</button></div>
-</form>
-</section>
-
-<section class="card">
-<h2>مراکز</h2>
-<table><thead><tr><th>مرکز</th><th>بسته</th><th>مصرف / سقف</th><th>انقضا</th><th>وضعیت</th><th>عملیات</th></tr></thead>
-<tbody>
-<% centers.forEach(function(c){ %>
-<tr>
-<td><%= c.name %><div class="muted"><%= c.phone || '' %></div></td>
-<td><%= c.package_name || '—' %></td>
-<td><%= c.used_assessments %> / <%= c.max_assessments || 0 %></td>
-<td><%= c.package_expires_at ? new Date(c.package_expires_at).toISOString().slice(0,10) : '—' %></td>
-<td><span class="badge <%= c.status %>"><%= c.status === 'active' ? 'فعال' : 'تعلیق' %></span></td>
-<td>
-  <form method="post" action="/admin/centers/<%= c.id %>/package" class="inline">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <select name="package_id" style="width:auto;display:inline"><% packages.forEach(function(p){ %><option value="<%= p.id %>" <%= p.id===c.package_id?'selected':'' %>><%= p.name %></option><% }) %></select>
-    <button class="btn secondary">فعال/تمدید</button>
-  </form>
-  <form method="post" action="/admin/centers/<%= c.id %>/status" class="inline">
-    <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <button class="btn secondary"><%= c.status === 'active' ? 'تعلیق' : 'فعال‌سازی' %></button>
-  </form>
-</td>
-</tr>
-<% }) %>
-</tbody></table>
+  <% if (!centers.length) { %>
+    <p class="muted empty">هنوز مرکزی ثبت نشده است.</p>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>مرکز</th><th>بسته</th><th>مصرف / سقف</th><th>اعتبار تا</th><th>آزمون‌ها</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+      <tbody>
+      <% centers.forEach(function (c) { %>
+        <tr>
+          <td><strong><%= c.name %></strong><div class="muted small ltr-num"><%= c.phone || '' %></div></td>
+          <td><%= c.package_name || '—' %></td>
+          <td>
+            <div class="ltr-num"><%= c.used_assessments %> / <%= c.max_assessments || 0 %></div>
+            <div class="bar sm"><span style="width: <%= c.max_assessments ? Math.min(100, Math.round(c.used_assessments * 100 / c.max_assessments)) : 0 %>%"></span></div>
+          </td>
+          <td><%= fmt.date(c.package_expires_at) %></td>
+          <td class="small"><span class="ltr-num"><%= c.completed_count %></span> تکمیل · <span class="ltr-num"><%= c.open_count %></span> باز</td>
+          <td><span class="badge <%= c.status %>"><%= labels.status[c.status] %></span></td>
+          <td class="actions">
+            <form method="post" action="/admin/centers/<%= c.id %>/package" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <select name="package_id" aria-label="بسته">
+                <% packages.forEach(function (p) { %><option value="<%= p.id %>" <%= p.id === c.package_id ? 'selected' : '' %>><%= p.name %></option><% }) %>
+              </select>
+              <button class="btn sm ghost" data-confirm="بسته مرکز تغییر می‌کند و سهمیه مصرفی صفر می‌شود. ادامه می‌دهید؟">فعال / تمدید</button>
+            </form>
+            <form method="post" action="/admin/centers/<%= c.id %>/status" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn sm <%= c.status === 'active' ? 'danger' : '' %>" data-confirm="وضعیت این مرکز تغییر می‌کند. ادامه می‌دهید؟"><%= c.status === 'active' ? 'تعلیق' : 'فعال‌سازی' %></button>
+            </form>
+            <details class="disclosure small">
+              <summary>تغییر رمز مالک</summary>
+              <form method="post" action="/admin/centers/<%= c.id %>/owner-password" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="password" name="password" minlength="10" placeholder="رمز جدید" required dir="ltr" aria-label="رمز جدید مالک">
+                <button class="btn sm">ذخیره</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
 </section>
 <%- include('partials/foot') %>

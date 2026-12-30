@@ -1,63 +1,112 @@
-<%- include('partials/head', { hideNav: false }) %>
-<section class="card">
-<div class="noprint" style="text-align:left"><button class="btn secondary" data-print="1">چاپ / ذخیره PDF</button></div>
-<h1>گزارش ارزیابی شخصیت (پنج‌عاملی — نسخه بلند)</h1>
-<table>
-<tr><th>نام</th><td><%= a.full_name %></td><th>تلفن</th><td dir="ltr"><%= a.phone || '—' %></td></tr>
-<tr><th>سال تولد</th><td><%= a.birth_year || '—' %></td><th>جنسیت</th><td><%= {female:'زن',male:'مرد',other:'سایر'}[a.gender] || '—' %></td></tr>
-<tr><th>تاریخ تکمیل</th><td><%= a.completed_at ? new Date(a.completed_at).toLocaleDateString('fa-IR') : '—' %></td><th>تعداد پاسخ‌های محتوایی</th><td><%= result.totalItems %></td></tr>
-</table>
-</section>
+<%- include('partials/head') %>
+<% const T = (c) => result.domains.find(function (d) { return d.code === c; }); %>
+<% const pct = (t) => Math.max(0, Math.min(100, ((t - 20) / 60) * 100)); %>
+<div class="report">
+  <section class="card report-head">
+    <div>
+      <div class="eyebrow">گزارش ارزیابی شخصیت · نسخه بلند پنج‌عاملی (MVP)</div>
+      <h1 class="report-title"><%= a.full_name %></h1>
+      <div class="muted small">تاریخ تکمیل: <%= fmt.dateTime(a.completed_at) %> · شناسه آزمون: <span class="ltr-num">#<%= a.id %></span></div>
+    </div>
+    <div class="noprint"><button class="btn" data-print="1" type="button">چاپ / ذخیره PDF</button></div>
+  </section>
 
-<section class="card">
-<h2>۱. اعتبار پاسخ‌ها</h2>
-<p>وضعیت اعتبار: <span class="badge <%= result.validity.status %>"><%= {valid:'معتبر',review:'نیازمند بررسی',invalid:'نامعتبر'}[result.validity.status] %></span></p>
-<% if (result.validity.flags.length) { %>
-<ul><% result.validity.flags.forEach(function(f){ %><li><%= f.text %></li><% }) %></ul>
-<% } else { %><p class="muted">هیچ الگوی مشکوکی در پاسخ‌ها دیده نشد.</p><% } %>
-<p class="muted">سؤالات کنترلی: <%= result.validity.attentionTotal - result.validity.attentionFailed %> از <%= result.validity.attentionTotal %> درست. نسبت پاسخ‌های بسیار سریع: <%= Math.round(result.validity.fastRatio*100) %>٪.</p>
-</section>
+  <section class="card">
+    <h2 class="h-md">مشخصات مراجعه‌کننده</h2>
+    <dl class="kv kv-grid">
+      <dt>نام</dt><dd><%= a.full_name %></dd>
+      <dt>تلفن</dt><dd class="ltr-num"><%= a.phone || '—' %></dd>
+      <dt>سال تولد</dt><dd class="ltr-num"><%= a.birth_year || '—' %></dd>
+      <dt>جنسیت</dt><dd><%= a.gender ? labels.gender[a.gender] : '—' %></dd>
+      <dt>تعداد سؤالات محتوایی</dt><dd class="ltr-num"><%= result.totalItems %></dd>
+      <dt>دقت اندازه‌گیری</dt><dd><%= result.precision.complete ? 'کامل' : 'ناقص (نیاز به تکرار)' %></dd>
+    </dl>
+  </section>
 
-<section class="card">
-<h2>۲. نمای کلی حوزه‌ها (T-score)</h2>
-<p class="muted">میانگین ۵۰، انحراف معیار ۱۰. هنجار موقت: میانگین <%= result.norm.mean %> و انحراف <%= result.norm.sd %>.</p>
-<table><thead><tr><th>حوزه</th><th>T</th><th>سطح</th><th>نمودار</th></tr></thead><tbody>
-<% result.domains.forEach(function(d){ %>
-<tr><td><b><%= d.name %></b> <span class="muted">(<%= d.code %>)</span></td><td><%= d.T %></td>
-<td><%= text.LEVEL_LABEL[d.level] %></td>
-<td style="min-width:160px"><div class="bar"><span style="width:<%= Math.max(0,Math.min(100,d.T)) %>%"></span></div></td></tr>
-<% }) %></tbody></table>
-</section>
+  <section class="card">
+    <h2 class="h-md">۱. اعتبار پاسخ‌ها</h2>
+    <p>
+      وضعیت:
+      <span class="badge <%= result.validity.status %>"><%= labels.status[result.validity.status] %></span>
+    </p>
+    <% if (result.validity.flags.length) { %>
+      <ul class="flags"><% result.validity.flags.forEach(function (f) { %><li class="<%= f.level %>"><%= f.text %></li><% }) %></ul>
+    <% } else { %>
+      <p class="muted small">هیچ الگوی مشکوکی در پاسخ‌ها دیده نشد.</p>
+    <% } %>
+    <p class="muted small">
+      سؤالات کنترلی: <span class="ltr-num"><%= result.validity.attentionTotal - result.validity.attentionFailed %></span> از
+      <span class="ltr-num"><%= result.validity.attentionTotal %></span> درست ·
+      پاسخ‌های بسیار سریع: <span class="ltr-num"><%= Math.round(result.validity.fastRatio * 100) %>٪</span> ·
+      بیشترین تکرار پاسخ یکسان: <span class="ltr-num"><%= result.validity.maxStraightRun %></span>
+    </p>
+  </section>
 
-<section class="card">
-<h2>۳. تفسیر حوزه‌ها</h2>
-<% result.domains.forEach(function(d){ %>
-  <h3><%= d.name %> — سطح <%= text.LEVEL_LABEL[d.level] %></h3>
-  <p><%= text.DOMAIN_TEXT[d.code][d.level] %></p>
-<% }) %>
-</section>
+  <section class="card">
+    <h2 class="h-md">۲. نمای کلی حوزه‌ها</h2>
+    <p class="muted small">نمرات T با میانگین ۵۰ و انحراف معیار ۱۰ هستند. هنجار فعلی موقت است (میانگین <span class="ltr-num"><%= result.norm.mean %></span>، انحراف <span class="ltr-num"><%= result.norm.sd %></span>).</p>
+    <div class="domain-list">
+      <% result.domains.forEach(function (d) { %>
+        <div class="domain-row">
+          <div class="domain-name"><strong><%= d.name %></strong><span class="muted small ltr-num"><%= d.code %></span></div>
+          <div class="scale-track" aria-label="نمره <%= d.T %>">
+            <span class="zone"></span>
+            <span class="marker <%= d.level %>" style="left: <%= pct(d.T) %>%"></span>
+          </div>
+          <div class="domain-score"><span class="ltr-num"><%= d.T %></span> <span class="badge <%= d.level %>"><%= text.LEVEL_LABEL[d.level] %></span></div>
+        </div>
+      <% }) %>
+      <div class="scale-axis ltr-num"><span>20</span><span>40</span><span>50</span><span>60</span><span>80</span></div>
+    </div>
+  </section>
 
-<section class="card">
-<h2>۴. جزئیات مؤلفه‌ها</h2>
-<p class="muted">دقت اندازه‌گیری هر مؤلفه با «نیم‌پهنای فاصله اطمینان ۹۵٪» نشان داده شده است؛ عدد کوچک‌تر یعنی اندازه‌گیری مطمئن‌تر.</p>
-<table><thead><tr><th>حوزه</th><th>مؤلفه</th><th>تعداد آیتم</th><th>میانگین (۱–۵)</th><th>T</th><th>سطح</th><th>نیم‌پهنای CI</th></tr></thead><tbody>
-<% result.facets.forEach(function(f){ %>
-<tr><td><%= result.domains.find(function(d){return d.code===f.domain}).name %></td><td><%= f.name %></td><td><%= f.n %></td><td><%= f.mean %></td><td><%= f.T %></td><td><%= f.level ? text.LEVEL_LABEL[f.level] : '—' %></td><td><%= f.halfWidth %></td></tr>
-<% }) %></tbody></table>
-</section>
+  <section class="card">
+    <h2 class="h-md">۳. تفسیر حوزه‌ها</h2>
+    <% result.domains.forEach(function (d) { %>
+      <div class="interp">
+        <h3 class="h-sm"><%= d.name %> — سطح <%= text.LEVEL_LABEL[d.level] %></h3>
+        <p><%= text.DOMAIN_TEXT[d.code][d.level] %></p>
+      </div>
+    <% }) %>
+  </section>
 
-<section class="card">
-<h2>۵. جمع‌بندی و توصیه</h2>
-<p>این نتایج بر پایه پاسخ‌های <%= a.full_name %> در <%= result.totalItems %> سؤال محتوایی و <%= result.validity.attentionTotal %> سؤال کنترلی تولید شده است.
-<% if (result.validity.status === 'valid') { %>
-پاسخ‌ها اعتبار لازم را دارند و می‌توان نمرات را برای بحث بالینی استفاده کرد.
-<% } else if (result.validity.status === 'review') { %>
-برخی الگوهای پاسخ نیاز به بررسی دارند؛ پیش از تصمیم بالینی، آزمون را با مراجعه‌کننده مرور کنید.
-<% } else { %>
-پاسخ‌ها اعتبار کافی ندارند؛ تفسیر این گزارش توصیه نمی‌شود و آزمون باید تکرار شود.
-<% } %>
-</p>
-<p class="disclaimer"><%= text.DISCLAIMER %></p>
-<p class="safety"><%= text.SAFETY %></p>
-</section>
+  <section class="card">
+    <h2 class="h-md">۴. جزئیات مؤلفه‌ها</h2>
+    <p class="muted small">نیم‌پهنای فاصله اطمینان ۹۵٪ دقت هر مؤلفه را نشان می‌دهد؛ عدد کوچک‌تر یعنی اندازه‌گیری مطمئن‌تر.</p>
+    <div class="table-wrap">
+      <table class="table compact">
+        <thead><tr><th>حوزه</th><th>مؤلفه</th><th>آیتم</th><th>میانگین (۱–۵)</th><th>T</th><th>سطح</th><th>CI ±</th></tr></thead>
+        <tbody>
+        <% result.facets.forEach(function (f) { %>
+          <tr>
+            <td class="small"><%= T(f.domain).name %></td>
+            <td><%= f.name %></td>
+            <td class="ltr-num"><%= f.n %></td>
+            <td class="ltr-num"><%= f.mean === null ? '—' : f.mean %></td>
+            <td class="ltr-num"><%= f.T === null ? '—' : f.T %></td>
+            <td><%= f.level ? text.LEVEL_LABEL[f.level] : '—' %></td>
+            <td class="ltr-num"><%= f.halfWidth === null ? '—' : f.halfWidth %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="h-md">۵. جمع‌بندی</h2>
+    <% if (!result.precision.complete) { %>
+      <div class="alert alert-error">برخی مؤلفه‌ها داده کافی ندارند؛ تفسیر این گزارش کامل نیست و تکرار آزمون توصیه می‌شود.</div>
+    <% } %>
+    <% if (result.validity.status === 'valid') { %>
+      <p>پاسخ‌ها اعتبار لازم را دارند و نمرات را می‌توان برای بحث بالینی و تصمیم‌گیری اولیه استفاده کرد.</p>
+    <% } else if (result.validity.status === 'review') { %>
+      <p>برخی الگوهای پاسخ نیازمند بررسی‌اند. پیش از هر تصمیم بالینی، آزمون را با مراجعه‌کننده مرور کنید.</p>
+    <% } else { %>
+      <p>پاسخ‌ها اعتبار کافی ندارند. تفسیر این گزارش توصیه نمی‌شود و آزمون باید با شرایط مناسب تکرار شود.</p>
+    <% } %>
+    <p class="disclaimer"><%= text.DISCLAIMER %></p>
+    <p class="safety"><%= text.SAFETY %></p>
+  </section>
+</div>
 <%- include('partials/foot') %>

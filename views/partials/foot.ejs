@@ -1,5 +1,14 @@
+<% if (shell) { %>
+    </main>
+  </div>
+</div>
+<% } else { %>
 </main>
-<footer class="foot"><%= siteName %></footer>
-<script src="/app.js"></script>
+<% } %>
+<footer class="foot">
+  <span><%= siteName %></span>
+  <span class="muted">این ابزار غربالگری است و جایگزین تشخیص بالینی نیست.</span>
+</footer>
+<script src="/app.js" defer></script>
 </body>
 </html>
