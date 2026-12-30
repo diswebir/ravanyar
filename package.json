@@ -1,0 +1,33 @@
+{
+  "name": "ravansan-assessment-saas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Persian multi-center psychological assessment SaaS (pilot MVP) for cPanel Node.js hosting",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/unit/*.test.js tests/http/*.test.js",
+    "test:db": "node --test --test-concurrency=1 tests/db/*.test.js",
+    "check": "node --check server.js && node --check src/app.js",
+    "package": "bash scripts/package.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@alheimsins/b5-costa-mccrae-300-ipip-neo-pi-r": "^4.0.2",
+    "@fontsource/vazirmatn": "^5.3.1",
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "express-mysql-session": "^3.0.3",
+    "express-rate-limit": "^7.5.1",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "mysql2": "^3.26.6",
+    "qrcode": "^1.5.4"
+  },
+  "overrides": {
+    "mysql2": "^3.26.6"
+  }
+}
