@@ -515,7 +515,7 @@ UNIQUE KEY uq_usage (center_id, period, metric),
 | `id` | BIGINT NOT NULL AUTO_INCREMENT |
 | `center_id` | INT NULL |
 | `to_type` | VARCHAR(20) NULL |
-| `to` | VARCHAR(190) NULL |
+| `recipient` | VARCHAR(190) NULL |
 | `channel` | VARCHAR(20) NOT NULL DEFAULT 'inbox' |
 | `template` | VARCHAR(60) NULL |
 | `subject` | VARCHAR(200) NULL |
@@ -1710,7 +1710,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   id BIGINT NOT NULL AUTO_INCREMENT,
   center_id INT NULL,
   to_type VARCHAR(20) NULL,
-  to VARCHAR(190) NULL,
+  recipient VARCHAR(190) NULL,
   channel VARCHAR(20) NOT NULL DEFAULT 'inbox',
   template VARCHAR(60) NULL,
   subject VARCHAR(200) NULL,
@@ -2375,4 +2375,4 @@ CREATE TABLE IF NOT EXISTS client_param_history (
 
 ---
 
-*تولیدشده در 2026-12-13 توسط `tools/gen-schema-doc.js` — 47 جدول، 3 فایل مهاجرت.*
+*تولیدشده در 2026-12-30 توسط `tools/gen-schema-doc.js` — 47 جدول، 3 فایل مهاجرت.*

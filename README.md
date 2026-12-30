@@ -35,6 +35,9 @@ node app.js                 # http://localhost:3000  →  /install
 
 | دستور | کار |
 | --- | --- |
+| `node tools/check-sql.js` | سازگاری DDL و INSERTها با MySQL/MariaDB واقعی (بدون نیاز به سرور) |
+| `node tools/install-check.js --twice` | اجرای واقعی مهاجرت‌ها + سید بانک، اثبات idempotent بودن و سقف رفت‌وبرگشت |
+| `node tools/install-cli.js --help` | نصب از خط فرمان (VPS/CI) — همان کد ویزارد، بدون timeout مرورگر |
 | `node tools/doctor.js` | بررسی سلامت در ۶ بخش: محیط اجرا، فایل‌ها، مجوز پوشه‌ها، پیکربندی، دیتابیس، موتور/رمزنگاری (`--quick --json --offline`) |
 | `node tools/e2e.js` | چرخهٔ کامل آزمون روی دیتابیس درون‌حافظه‌ای |
 | `node tools/simulate.js [جلسات] [حالت]` | روان‌سنجی: جلسات شبیه‌سازی‌شده با theta شناخته‌شده → MAE، پوشش facet، کشف جعل (پیش‌فرض ۲۰۰؛ برای انتشار: `node tools/simulate.js 5000`) |

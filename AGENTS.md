@@ -68,12 +68,28 @@
 14. `extAttr` در ZIP writer باید `>>> 0` شود (عدد مثبت ۳۲بیتی) وگرنه central
     directory خراب است.
 
+15. **مسیر نصب (مهاجرت + سید) در تست HTTP اجرا نمی‌شود**: درایور درون‌حافظهٔ
+    `tests/http-smoke.js` گزاره‌های DDL را نادیده می‌گیرد. دو ابزار این شکاف را می‌بندند —
+    `tools/check-sql.js` (لینتر سازگاری MySQL: کلمهٔ ذخیره، تعداد ستون/مقدار، طول کلید،
+    TEXT با DEFAULT) و `tools/install-check.js` (اجرای واقعی `migrate.runMigrations` و
+    `seeds/*.js` روی `tests/fake-mysql.js` + بررسی idempotency و سقف رفت‌وبرگشت).
+    شواهد: ستون `notifications.to` (کلمهٔ ذخیره → خطای ۱۰۶۴) و
+    `INSERT INTO plan_tests` با ۶ مقدار برای ۵ ستون (خطای ۱۱۳۶) — هر دو نصب روی
+    سرور واقعی را می‌شکستند و هیچ‌کدام در ۱۱۲ بررسی دیده نشد.
+16. هر گزینه‌ای که به `mysql.createConnection/createPool` می‌دهید باید در
+    `app/node_modules/mysql2/lib/connection_config.js` وجود داشته باشد؛ mysql2 روی
+    گزینهٔ ناشناخته فقط هشدار «Ignoring invalid configuration option» می‌دهد که در
+    نسخه‌های بعدی خطای قطعی است. (`allowPublicKeyRetrieval` متعلق به کانکتور
+    جاوا/`mysql` است، نه mysql2 — این خودش پشتیبانی `caching_sha2_password` را دارد.)
+
 ## ۴) دروازهٔ انتشار — بعد از هر تغییر اجرا کنید
 
 ```bash
 cd /home/user/xses
 node tools/readability.js          # بانک آیتم‌ها: ۰ خطا
 node tools/doctor.js               # ۶ بخش: محیط، فایل‌ها، مجوز، config، دیتابیس، موتور
+node tools/check-sql.js            # سازگاری SQL با MySQL واقعی (سرور لازم ندارد)
+node tools/install-check.js --twice  # مهاجرت + سید + idempotency + سقف رفت‌وبرگشت
 node tools/e2e.js                  # چرخهٔ آزمون روی دیتابیس درون‌حافظه‌ای
 node tools/simulate.js 5000        # MAE، پوشش facet، کشف جعل (حالت پیش‌فرض: adaptive)
 timeout 300 node tests/http-smoke.js   # ۱۱۲ بررسی HTTP با سرور زنده

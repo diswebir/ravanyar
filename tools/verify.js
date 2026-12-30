@@ -37,7 +37,9 @@ const REQUIRED_FULL = [
   'app/app.js', 'app/package.json', 'docs/00-PLAN.md', 'tools/build-package.js',
   'tools/doctor.js', 'tools/verify.js', 'tools/readability.js', 'tests/http-smoke.js',
   'README.md', 'AGENTS.md', 'docs/INSTALL-FA.md', 'docs/RUNBOOK-FA.md', 'docs/USER-GUIDE-FA.md',
-  'docs/01-BLUEPRINT.md', 'docs/02-DB-SCHEMA.md', 'tools/gen-schema-doc.js', 'tools/neo-import.js'
+  'docs/01-BLUEPRINT.md', 'docs/02-DB-SCHEMA.md', 'tools/gen-schema-doc.js', 'tools/neo-import.js',
+  'tools/check-sql.js', 'tools/install-check.js', 'tools/install-cli.js',
+  'tests/fake-mysql.js', 'app/database/seeds/_bulk.js'
 ];
 // anything matching these means a private or machine-local file leaked into the bundle
 const FORBIDDEN = [

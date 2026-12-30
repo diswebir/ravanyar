@@ -68,7 +68,9 @@ node ../tools/doctor.js --json --offline   # برای پایپلاین/مانی�
 3. File Manager: ZIP جدید را در یک پوشهٔ موقت استخراج و فقط فایل‌های
    `src/`, `views/`, `public/`, `database/`, `app.js`, `server.js`, `.htaccess`
    را جایگزین کنید. **`config/` و `data/` را دست نزنید.**
-4. ورود سرپرست → `POST /install/migrate-again` (مهاجرت idempotent).
+4. ورود سرپرست → `POST /install/migrate-again` (مهاجرت idempotent). اگر به SSH
+   دسترسی دارید، `node tools/check-sql.js && node tools/install-check.js --twice`
+   را قبل از جایگزینی فایل‌ها اجرا کنید؛ همان SQL را روی سرور واقعی می‌آزماید.
 5. **Restart** → `/readyz` → یک آزمون آزمایشی کامل.
 
 برگشت: فایل‌های نسخهٔ قبل را از بکاپ برگردانید و Restart کنید. مهاجرت‌ها
@@ -99,7 +101,7 @@ node ../tools/doctor.js --json --offline   # برای پایپلاین/مانی�
   این کار را بی‌زمانِ آزمون انجام دهید.
 - ورود ناموفق: بعد از `security.maxLoginAttempts` در `loginWindowMinutes`،
   IP قفل می‌شود. برای باز کردن زودتر، جدول `login_attempts` را برای آن IP پاک کنید.
-- رمز عبور با **scrypt** از `node:crypto` (N=2^15، r=8، p=1، salt تصادفی) در ستون `users.pw` ذخیره می‌شود — بدون هیچ وابستگی native؛ بازیابی رمز فقط با «سرپرست → بازنشانی».
+- رمز عبور با **scrypt** از `node:crypto` (N=2^15، r=8، p=1، salt تصادفی) در ستون `users.password_hash` (همراه `pw_version` برای ابطال نشست‌ها) ذخیره می‌شود — بدون هیچ وابستگی native؛ بازیابی رمز فقط با «سرپرست → بازنشانی».
 - دسترسی‌ها چنداجاره‌ای است: هیچ کلید API مسیر مرکز دیگری را نمی‌خواند
   (تست: `node tests/http-smoke.js`).
 - `app.retentionDays` (پیش‌فرض ۳۶۵۰) را با سیاست حذف دادهٔ سازمان‌تان کوک کنید؛
@@ -111,6 +113,8 @@ node ../tools/doctor.js --json --offline   # برای پایپلاین/مانی�
 
 ```bash
 node tools/simulate.js 5000            # روان‌سنجی: ۵۰۰۰ جلسه شبیه‌سازی (پیش‌فرض ۲۰۰)
+node tools/check-sql.js                # آیا DDL روی MySQL واقعی اجرا می‌شود؟ (بدون سرور)
+node tools/install-check.js --twice    # مهاجرت + سید + اثبات idempotency + سقف رفت‌وبرگشت
 node tools/e2e.js                      # چرخه کامل آزمون روی حافظه
 timeout 300 node tests/http-smoke.js   # ۱۱۲ بررسی HTTP روی دیتابیس زنده
 ```
