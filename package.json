@@ -1,0 +1,27 @@
+{
+  "name": "ravansanj",
+  "version": "1.0.0",
+  "private": true,
+  "description": "سامانه‌ی چندمرکزی آزمون‌های روان‌شناسی (نسخه‌ی MVP) — نصب آسان روی cPanel",
+  "license": "MIT",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test \"tests/unit/*.test.js\" \"tests/http/*.test.js\"",
+    "test:db": "node --test \"tests/db/*.test.js\"",
+    "test:all": "node --test \"tests/unit/*.test.js\" \"tests/http/*.test.js\" \"tests/db/*.test.js\"",
+    "package": "node scripts/package.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "mysql2": "^3.12.0",
+    "qrcode": "^1.5.4"
+  }
+}
