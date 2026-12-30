@@ -44,7 +44,7 @@ function centerRouter() {
       (SELECT COUNT(*) FROM clients WHERE center_id = ?) AS clients,
       (SELECT COUNT(*) FROM assignments WHERE center_id = ? AND status IN ('pending','registered','in_progress')) AS open_,
       (SELECT COUNT(*) FROM assignments WHERE center_id = ? AND status = 'completed') AS completed`, [cid, cid, cid]);
-    const recent = await db.query(`SELECT a.id, a.status, a.created_at, a.test_code, c.first_name, c.last_name, tr.session_id AS result_session
+    const recent = await db.query(`SELECT a.id, a.status, a.created_at, a.test_code, c.first_name, c.last_name, tr.id AS result_session
         FROM assignments a JOIN clients c ON c.id = a.client_id
         LEFT JOIN test_sessions tr ON tr.assignment_id = a.id AND tr.status = 'completed'
         WHERE a.center_id = ? ORDER BY a.id DESC LIMIT 8`, [cid]);
@@ -89,7 +89,7 @@ function centerRouter() {
     );
     const sub = await activeSubscription(req.user.center_id);
     const tests = sub ? sub.tests : [];
-    res.render('center/client_detail', { title: 'پرونده‌ی مراجع', client, assignments, tests, CATALOG, canEdit: FRONT.includes(req.user.role), canClinical: CLINICAL.includes(req.user.role) });
+    res.render('center/client_detail', { title: 'پرونده‌ی مراجع', person: client, assignments, tests, CATALOG, canEdit: FRONT.includes(req.user.role), canClinical: CLINICAL.includes(req.user.role) });
   }));
 
   r.post('/clients/:id/assignments', requireRole(...FRONT), wrap(async (req, res) => {

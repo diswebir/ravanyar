@@ -25,6 +25,10 @@ const SCALE = [
   { v: 5, label: 'خیلی درست' },
 ];
 
+// هر پاسخ دو درخواست (next + answer) است؛ سقف بالاتر برای شبکه‌های مشترک مرکز (چند مراجع پشت یک IP).
+// در سطح ماژول ساخته می‌شود تا ساخت آن داخل درخواست رخ ندهد (ERR_ERL_CREATED_IN_REQUEST_HANDLER).
+const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 900, standardHeaders: true, legacyHeaders: false, message: { error: 'RATE_LIMIT' } });
+
 function clientRouter() {
   const r = express.Router();
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
@@ -35,8 +39,6 @@ function clientRouter() {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
-
-  const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 240, standardHeaders: true, legacyHeaders: false, message: { error: 'RATE_LIMIT' } });
 
   async function load(req, res) {
     const a = await assessments.resolveToken(req.params.token);
@@ -169,7 +171,8 @@ function clientRouter() {
   function apiError(res, e) {
     if (e instanceof BizError) return res.status(e.status || 400).json({ error: e.code, message: e.message });
     if (e && (e.code === 'ITEM_MISMATCH' || e.code === 'INVALID_VALUE')) return res.status(409).json({ error: e.code, message: 'پاسخ نامعتبر یا خارج از ترتیب.' });
-    throw e;
+    console.error('[api]', e && e.stack ? e.stack : e);
+    return res.status(500).json({ error: 'SERVER', message: 'خطای داخلی سرور.' });
   }
 
   r.get('/:token/api/next', apiLimiter, wrap(async (req, res) => {

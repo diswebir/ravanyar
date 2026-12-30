@@ -1,6 +1,6 @@
 {
-  "version": "rules-1",
-  "description": "قوانین تطبیقی آزمون NEO (IPIP-NEO-300). برای هر domain: ۲۰ سوال پیش‌فرض، سپس سوال اضافه از انبار تا رسیدن به قطعیت.",
+  "version": "neo-rules-2",
+  "description": "قوانین تطبیقی آزمون NEO (IPIP-NEO-300). هر حوزه: ۲۰ سؤال پیش‌فرض؛ در صورت نامطمئن بودن نتیجه، دسته‌های ۵تایی از انبار سؤال اضافه می‌شود.",
   "defaultItemsPerDomain": 20,
   "extensionBatch": 5,
   "minItemsBeforeDecision": 20,
@@ -8,15 +8,35 @@
   "bandHigh": 55,
   "zCrit": 1.96,
   "targetStandardError": 3.0,
+  "validityPositions": [
+    10,
+    22,
+    34,
+    46,
+    58,
+    70,
+    82,
+    94,
+    106
+  ],
   "validity": {
-    "longestRunQuestionable": 12,
-    "longestRunInvalid": 20,
-    "straightlineRatioInvalid": 0.9,
-    "inconsistencyQuestionable": 2.0,
-    "inconsistencyInvalid": 2.75,
-    "fastRatioQuestionable": 0.3,
     "fastMs": 1000,
+    "fastRatioQuestionable": 0.3,
+    "fastRatioInvalid": 0.5,
+    "longRunQuestionable": 12,
+    "longRunInvalid": 18,
+    "uniformRatioQuestionable": 0.6,
+    "uniformRatioInvalid": 0.8,
+    "acquiescenceMean": 4.0,
+    "acquiescenceMeanInvalid": 4.3,
+    "contradictionsQuestionable": 5,
+    "contradictionsInvalid": 8,
+    "infrequencyQuestionable": 1,
+    "infrequencyInvalid": 2,
+    "inconsistentPairsQuestionable": 1,
+    "inconsistentPairsInvalid": 2,
     "tabSwitchQuestionable": 3,
-    "tabSwitchInvalid": 10
-  }
+    "tabSwitchInvalid": 8
+  },
+  "minSd": 1.0
 }

@@ -18,25 +18,29 @@
 - `src/engine/*` — موتور آزمون و گزارش.
 - `views/*` — EJS. فرم POST باید `<input name="_csrf">` داشته باشد؛ middleware در غیر این صورت ۴۰۳ می‌دهد. API آزمون (`/t/:token/api/*`) از CSRF معاف است و با توکن + nonce محافظت می‌شود.
 - `public/js/test.js` — منطق صفحه‌ی آزمون. بدون وابستگی خارجی و بدون inline script (CSP).
+- `public/js/ui.js` — رفتارهای عمومی (`data-print`، `data-back`). **هرگز** `onclick=` یا `javascript:` در قالب‌ها ننویسید؛ CSP این‌ها را مسدود می‌کند.
+- `src/config.js` — منبع تنظیمات `storage/config.json`؛ `loadEnv()` فقط `.env` اختیاری را می‌خواند.
+- **نام محلی‌های EJS:** نام `client` در `res.render` ممنوع است؛ EJS آن را به‌عنوان گزینه‌ی کامپایل می‌خواند و `include` می‌شکند. از `person` یا نام دیگر استفاده کنید. (`scope`, `context`, `debug`, `strict`, `async`, `filename`, `delimiter` هم رزرو هستند.)
+- **ساخت اپ اصلی:** `app.js` اپ اصلی را خارج از چرخه‌ی درخواست می‌سازد (`getMainApp`)؛ هر `express-rate-limit` را داخل هندلر درخواست نسازید (`ERR_ERL_CREATED_IN_REQUEST_HANDLER`).
 
 ## قواعد تغییر
 - **مهاجرت جدید:** فایل جدید `migrations/002_xxx.sql` بسازید؛ فایل قدیمی را تغییر ندهید. `runMigrations` فایل‌ها را به ترتیب نام اجرا و ثبت می‌کند. دستورات با `;` جدا می‌شوند؛ از `;` داخل متن یا کامنت استفاده نکنید.
 - **افزودن آزمون جدید:** در `src/tests/catalog.js` ثبت و موتور مربوط را در `src/engine/` بسازید. پکیج‌ها باید `tests_json` را به‌روز کنند.
-- **تغییر قوانین تطبیقی/آستانه‌ها:** فقط `data/rules.json`؛ نسخه‌ی `version` را افزایش دهید تا طرح‌های قدیمی قابل تشخیص باشند.
+- **تغییر قوانین تطبیقی/آستانه‌ها:** فقط `data/rules.json`؛ نسخه‌ی `version` را افزایش دهید تا طرح‌های قدیمی قابل تشخیص باشند. `minSd` کف انحراف معیار برای تصمیم دقت است؛ کم کردن آن باعث توقف زودهنگام پاسخ‌های یکنواخت می‌شود.
 - **تغییر هنجار:** `data/norms.json` را با منبع و تاریخ به‌روز کنید.
 - **ترجمه‌ی آیتم:** فقط در `data/neo_items.js` و با حفظ جهت آیتم (`+`/`-`).
 
 ## اجرا و تست
 ```bash
 npm install
-npm test                       # تست‌های واحد (بدون DB)
-NO_LISTEN=1 node -e "require('./app.js')"   # بررسی بارگذاری
+npm test                       # تست‌های واحد + یکپارچه (یکپارچه بدون TEST_DB_* رد می‌شود)
+npm run test:unit              # فقط واحد (بدون DB)
 PORT=3000 npm start            # سپس /install
-npm run build:release          # ZIP تحویل در release/ (ignored by git)
+npm run build:release          # ZIP تحویل در installion/ (ignored by git)
 ```
 
 ### تست یکپارچه (نیازمند MySQL)
-پیشنهاد: `docker run -e MYSQL_ROOT_PASSWORD=x -e MYSQL_DATABASE=xses_test -p 3306:3306 mysql:8` و سپس ویزارد `/install` را اجرا کنید. سناریوهای مهم که باید تست شوند:
+`tests/integration/app-flow.test.js` ویزارد نصب، ورود، مرکز، مراجع، QR، ثبت‌نام، آزمون کامل، گزارش و جداسازی مراکز را روی MySQL واقعی اجرا می‌کند. متغیرهای `TEST_DB_*` را تنظیم کنید؛ بدون آن‌ها تست‌ها skip می‌شوند. سناریوهای مهم:
 1. ساخت دو مرکز؛ مرکز A نباید هیچ مراجع/آزمون/گزارش مرکز B را ببیند (`/center/clients/:id` با id مرکز دیگر → ۴۰۴).
 2. سقف مراجعین: بسته با `max_clients=1` → مراجع دوم ساخت QR را رد می‌کند.
 3. QR: پس از `completed` یا `revoked` دیگر کار نمی‌کند؛ پس از انقضا `expired` می‌شود.
@@ -47,13 +51,13 @@ npm run build:release          # ZIP تحویل در release/ (ignored by git)
 ## امنیت — چک‌لیست قبل از انتشار
 - [ ] `SESSION_SECRET` تصادفی و بلند است.
 - [ ] `storage/install-token.txt` بعد از نصب حذف شده.
-- [ ] `.env` و `storage/` از وب عمومی در دسترس نیستند.
+- [ ] `storage/config.json` و `storage/installed.lock` از وب عمومی در دسترس نیستند (پوشه‌ی `storage/` در `public/` نیست؛ ولی هاست را بررسی کنید).
 - [ ] `APP_URL` با https تنظیم شده و `TRUST_PROXY=1` پشت پروکسی cPanel.
 - [ ] گزارش‌ها فقط برای `center_owner` و `psychologist` قابل دیدن هستند.
 - [ ] هنجار و ترجمه توسط متخصص تأیید شده‌اند (یا برچسب هشدار حفظ شده است).
 
 ## محدودیت‌های شناخته‌شده
-- جفت‌بندی ناسازگاری بر اساس ترتیب است، نه معنا.
+- کنترل‌های اعتبار (`data/validity_items.js`) نمونه‌ی اولیه‌اند و باید توسط روان‌شناس بازبینی شوند.
 - رمزنگاری سطح فیلد فقط برای توکن QR است.
 - PDF سمت سرور نیست (چاپ مرورگر).
-- مسیرهای DB در محیط توسعه‌ی اولیه با MySQL واقعی تست نشده‌اند؛ قبل از تحویل تست یکپارچه اجرا شود.
+- تست یکپارچه روی MySQL 5.7 محلی اجرا شده است؛ MySQL 8 و MariaDB باید پیش از انتشار تست شوند.

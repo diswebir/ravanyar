@@ -1,5 +1,5 @@
 'use strict';
-/** ستون JSON ممکن است به‌صورت رشته یا آبجکت برگردد (بسته به نسخه‌ی درایور). */
+/** ستون JSON ممکن است به‌صورت رشته یا آبجکت برگردد (بسته به درایور). */
 function parseJsonCol(v, fallback = null) {
   if (v === null || v === undefined) return fallback;
   if (typeof v === 'string') {

@@ -1,14 +1,18 @@
 'use strict';
 /**
- * موتور تطبیقی آزمون NEO.
- * - منطق کاملاً خالص (بدون دیتابیس) تا قابل تست باشد.
- * - کل تصمیم‌ها در سرور گرفته می‌شود؛ مرورگر فقط آیتمی را می‌بیند که سرور فرستاده است.
- * - برای هر domain: ۲۰ سوال پیش‌فرض، سپس دسته‌های ۵تایی سوال اضافه تا قطعیت یا پایان بانک.
- * - سوالات facetهای مختلف به‌صورت درهم نمایش داده می‌شوند (round-robin با ترتیب تصادفی).
+ * موتور تطبیقی آزمون NEO — کاملاً خالص (بدون دیتابیس/Express) و قابل تست.
+ *
+ * اصول:
+ *  - تصمیم‌ها در سرور گرفته می‌شود؛ مرورگر فقط آیتم «فعلی» را می‌بیند.
+ *  - فقط پاسخ به همان آیتمی پذیرفته می‌شود که سرور همین الان فرستاده است.
+ *  - برای هر حوزه ۲۰ سؤال پیش‌فرض است؛ اگر نتیجه قطعی نشد، دسته‌های ۵تایی از انبار اضافه می‌شود.
+ *  - سؤال‌های جنبه‌های مختلف درهم می‌آیند (حداکثر دو سؤال پشت‌سرهم از یک جنبه).
+ *  - سؤال‌های کنترل اعتبار در موقعیت‌های ازپیش‌تعیین‌شده بین سؤال‌های اصلی قرار می‌گیرند.
  */
-const { buildBank, facets } = require('./bank');
+const { domainItems, itemMap, isValidityId } = require('./bank');
 const { seededRandom, shuffle } = require('./random');
 const { tStats } = require('./stats');
+const { VALIDITY_ORDER } = require('../../data/validity_items');
 const RULES = require('../../data/rules.json');
 const NORMS = require('../../data/norms.json');
 
@@ -16,36 +20,38 @@ const DOMAIN_ORDER = ['N', 'E', 'O', 'A', 'C'];
 const SCALE_MIN = 1;
 const SCALE_MAX = 5;
 
+class AnswerError extends Error {
+  constructor(code, message) {
+    super(message || code);
+    this.code = code;
+  }
+}
+
 function interleaveFacets(items, rnd) {
-  // items: آیتم‌های یک domain
   const byFacet = {};
   for (const it of items) (byFacet[it.facet] = byFacet[it.facet] || []).push(it);
-  const lists = Object.keys(byFacet).map((f) => shuffle(byFacet[f], rnd));
+  const lists = Object.keys(byFacet).sort().map((f) => shuffle(byFacet[f], rnd));
   const out = [];
-  let remaining = true;
-  let round = 0;
-  while (remaining) {
-    remaining = false;
-    const order = shuffle(lists.map((_, i) => i), rnd);
-    for (const i of order) {
+  for (let round = 0; ; round++) {
+    let any = false;
+    for (const i of shuffle(lists.map((_, idx) => idx), rnd)) {
       if (lists[i][round]) {
         out.push(lists[i][round]);
-        remaining = true;
+        any = true;
       }
     }
-    round++;
+    if (!any) break;
   }
   return out;
 }
 
-/** ساخت طرح آزمون برای یک شرکت‌کننده (قابل بازتولید با seed). */
+/** طرح آزمون برای یک شرکت‌کننده (با seed قابل بازتولید). */
 function createPlan({ seed, includeReview = false }) {
-  const bank = buildBank({ includeReview });
+  const bank = domainItems(includeReview);
   const rnd = seededRandom(`${seed}|${RULES.version}`);
   const domains = {};
   for (const d of DOMAIN_ORDER) {
-    const dItems = bank.filter((it) => it.domain === d);
-    const order = interleaveFacets(dItems, rnd).map((it) => it.id);
+    const order = interleaveFacets(bank.filter((it) => it.domain === d), rnd).map((it) => it.id);
     domains[d] = {
       order,
       limit: Math.min(RULES.defaultItemsPerDomain, order.length),
@@ -59,6 +65,7 @@ function createPlan({ seed, includeReview = false }) {
     seed: String(seed),
     includeReview: !!includeReview,
     domains,
+    validity: { order: VALIDITY_ORDER.slice(), next: 0 },
     answers: {}, // itemId -> { v, rt, seq }
     seq: 0,
     current: null, // { itemId, servedAt }
@@ -66,25 +73,28 @@ function createPlan({ seed, includeReview = false }) {
   };
 }
 
-function itemMap(includeReview) {
-  const m = new Map();
-  for (const it of buildBank({ includeReview })) m.set(it.id, it);
-  return m;
-}
-
 function domainAnswered(plan, d) {
   return plan.domains[d].order.filter((id) => plan.answers[id]);
 }
 
-/** آیا domain قطعی شده؟ بر اساس CI تی‌اسکور نسبت به باند ابهام و خطای استاندارد هدف. */
-function evaluateDomain(plan, d) {
+function testAnsweredCount(plan) {
+  return Object.keys(plan.answers).filter((id) => !isValidityId(id)).length;
+}
+
+/** پاسخ‌های معکوس‌شده‌ی یک حوزه (۱..۵، جهت یکسان: بالا = صفت بیشتر). */
+function reversedValues(plan, d) {
   const im = itemMap(plan.includeReview);
-  const values = domainAnswered(plan, d).map((id) => {
+  return domainAnswered(plan, d).map((id) => {
     const raw = plan.answers[id].v;
     return im.get(id).key === 1 ? raw : SCALE_MAX + SCALE_MIN - raw;
   });
+}
+
+/** آیا حوزه قطعی شده؟ بر اساس بازه‌ی اطمینان ۹۵٪ نسبت به باند ابهام و خطای استاندارد هدف. */
+function evaluateDomain(plan, d) {
+  const values = reversedValues(plan, d);
   const norm = NORMS.domains[d];
-  const s = tStats(values, norm.mean, norm.sd, RULES.zCrit);
+  const s = tStats(values, norm.mean, norm.sd, RULES.zCrit, RULES.minSd);
   let decided = false;
   let reason = 'pending';
   if (s.n >= RULES.minItemsBeforeDecision) {
@@ -95,7 +105,7 @@ function evaluateDomain(plan, d) {
   return { decided, reason, stats: s };
 }
 
-/** پس از هر پاسخ، وضعیت domain را به‌روز می‌کند (افزودن سوال اضافه یا پایان). */
+/** پس از هر پاسخ، وضعیت حوزه را به‌روز می‌کند (افزودن سؤال اضافه یا پایان). */
 function advance(plan, d) {
   const dom = plan.domains[d];
   if (dom.status !== 'active') return;
@@ -120,8 +130,20 @@ function advance(plan, d) {
   }
 }
 
-/** انتخاب آیتم بعدی: domain فعال با کمترین پاسخ (و در تساوی، ترتیب ثابت). */
+/** آیا اکنون باید یک سؤال کنترل اعتبار پرسیده شود؟ */
+function dueValidityId(plan) {
+  const v = plan.validity;
+  if (v.next >= v.order.length) return null;
+  const allDone = DOMAIN_ORDER.every((d) => plan.domains[d].status === 'done');
+  const due = RULES.validityPositions[v.next];
+  if (allDone || (due !== undefined && testAnsweredCount(plan) >= due)) return v.order[v.next];
+  return null;
+}
+
+/** شناسه‌ی آیتم بعدی (بدون تغییر وضعیت). */
 function nextItemId(plan) {
+  const vid = dueValidityId(plan);
+  if (vid) return vid;
   let best = null;
   let bestCount = Infinity;
   for (const d of DOMAIN_ORDER) {
@@ -130,64 +152,50 @@ function nextItemId(plan) {
     const unanswered = dom.order.find((id) => !plan.answers[id]);
     if (!unanswered) continue;
     const count = domainAnswered(plan, d).length;
-    if (count < bestCount) { best = { d, id: unanswered }; bestCount = count; }
+    if (count < bestCount) {
+      best = unanswered;
+      bestCount = count;
+    }
   }
-  return best ? best.id : null;
+  return best;
 }
 
-/** پاسخ‌گیری: فقط برای آیتمی که سرور همین الان فرستاده قابل قبول است. */
+/** آیتم را برای پاسخ‌دهنده «عرضه» می‌کند؛ اگر آیتمی فعال است همان را برمی‌گرداند. null یعنی تمام. */
+function serveNext(plan, now = Date.now()) {
+  if (plan.current) return plan.current.itemId;
+  const id = nextItemId(plan);
+  if (!id) return null;
+  plan.current = { itemId: id, servedAt: now };
+  return id;
+}
+
+/** ثبت پاسخ؛ فقط برای آیتم فعلی و مقدار ۱..۵ صحیح است. */
 function submitAnswer(plan, { itemId, value, now = Date.now() }) {
   if (!plan.current || plan.current.itemId !== itemId) {
-    const err = new Error('ITEM_MISMATCH');
-    err.code = 'ITEM_MISMATCH';
-    throw err;
+    throw new AnswerError('ITEM_MISMATCH', 'پاسخ خارج از ترتیب ارسال شد.');
   }
   const v = Number(value);
   if (!Number.isInteger(v) || v < SCALE_MIN || v > SCALE_MAX) {
-    const err = new Error('INVALID_VALUE');
-    err.code = 'INVALID_VALUE';
-    throw err;
+    throw new AnswerError('INVALID_VALUE', 'مقدار پاسخ نامعتبر است.');
   }
   const rt = Math.max(0, now - plan.current.servedAt);
   plan.seq += 1;
   plan.answers[itemId] = { v, rt, seq: plan.seq };
   const item = itemMap(plan.includeReview).get(itemId);
   plan.current = null;
-  advance(plan, item.domain);
-  return { rt, domain: item.domain };
-}
-
-/** آیتم بعدی را برای ارسال به مرورگر ثبت می‌کند. null یعنی آزمون تمام شده. */
-function serveNext(plan, now = Date.now()) {
-  const id = nextItemId(plan);
-  if (!id) {
-    plan.current = null;
-    return null;
+  if (isValidityId(itemId)) {
+    plan.validity.next += 1;
+  } else {
+    advance(plan, item.domain);
   }
-  plan.current = { itemId: id, servedAt: now };
-  return id;
+  return { rt, domain: item.domain, validity: isValidityId(itemId) };
 }
 
 function isComplete(plan) {
-  return Object.values(plan.domains).every((d) => d.status === 'done');
-}
-
-/** نمای امن برای مرورگر: فقط متن آیتم و شناسه‌ی آن. */
-function publicItem(plan) {
-  if (!plan.current) return null;
-  const it = itemMap(plan.includeReview).get(plan.current.itemId);
-  const meta = facets[it.facet];
-  return {
-    id: it.id,
-    text: it.text,
-    progress: {
-      answered: Object.keys(plan.answers).length,
-      total: Object.values(plan.domains).reduce((s, d) => s + d.order.length, 0),
-    },
-  };
+  return DOMAIN_ORDER.every((d) => plan.domains[d].status === 'done') && plan.validity.next >= plan.validity.order.length;
 }
 
 module.exports = {
-  createPlan, serveNext, submitAnswer, isComplete, publicItem,
-  evaluateDomain, advance, nextItemId, itemMap, DOMAIN_ORDER, SCALE_MIN, SCALE_MAX,
+  createPlan, serveNext, submitAnswer, isComplete, nextItemId, advance, evaluateDomain,
+  reversedValues, testAnsweredCount, itemMap, DOMAIN_ORDER, SCALE_MIN, SCALE_MAX, AnswerError,
 };

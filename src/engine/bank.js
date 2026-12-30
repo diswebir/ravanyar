@@ -1,12 +1,15 @@
 'use strict';
 const { domains, facets } = require('../../data/neo_items');
+const { validityItems } = require('../../data/validity_items');
 
 /**
- * ساخت بانک آیتم‌ها.
- * هر آیتم: { id, domain, facet, key (+1|-1), text, text_en, review }
- * شناسه‌ی آیتم: "N1-03" یعنی facet N1 و ترتیب سوم در فایل منبع.
+ * بانک آیتم‌ها (یک بار ساخته و کش می‌شود).
+ * آیتم domain: { id: "N1-03", domain, facet, key: +1|-1, text, text_en, review }
+ * آیتم کنترل اعتبار: { id: "V-I1", domain: "V", facet: "VAL", key: 0, kind, pair, text }
  */
-function buildBank({ includeReview = false } = {}) {
+const cache = new Map();
+
+function build(includeReview) {
   const items = [];
   for (const [facetCode, facet] of Object.entries(facets)) {
     if (facet.review && !includeReview) continue;
@@ -22,7 +25,36 @@ function buildBank({ includeReview = false } = {}) {
       });
     });
   }
+  for (const v of validityItems) {
+    items.push({ id: v.id, domain: 'V', facet: 'VAL', key: 0, kind: v.kind, pair: v.pair || null, text: v.text, review: false });
+  }
   return items;
+}
+
+/** آیتم‌های بانک (شامل کنترل اعتبار)؛ includeReview فقط آیتم‌های حساس فرهنگی را اضافه می‌کند. */
+function buildBank({ includeReview = false } = {}) {
+  const k = includeReview ? 'review' : 'default';
+  if (!cache.has(k)) cache.set(k, build(includeReview));
+  return cache.get(k);
+}
+
+function itemMap(includeReview = false) {
+  const k = includeReview ? 'review-map' : 'default-map';
+  if (!cache.has(k)) {
+    const m = new Map();
+    for (const it of buildBank({ includeReview })) m.set(it.id, it);
+    cache.set(k, m);
+  }
+  return cache.get(k);
+}
+
+/** فقط آیتم‌های حوزه‌ها (بدون کنترل اعتبار). */
+function domainItems(includeReview = false) {
+  return buildBank({ includeReview }).filter((i) => i.domain !== 'V');
+}
+
+function isValidityId(id) {
+  return typeof id === 'string' && id.startsWith('V-');
 }
 
 function domainFacetMeta(includeReview = false) {
@@ -34,4 +66,4 @@ function domainFacetMeta(includeReview = false) {
   return out;
 }
 
-module.exports = { buildBank, domainFacetMeta, domains, facets };
+module.exports = { buildBank, itemMap, domainItems, isValidityId, domainFacetMeta, domains, facets };

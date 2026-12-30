@@ -2,7 +2,8 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { ROOT, STORAGE, ENV_PATH, LOCK_PATH } = require('../config');
+const { STORAGE, LOCK_PATH, writeConfigFile } = require('../config');
+const { safeEqual } = require('../security');
 const { randomToken } = require('../security');
 
 const TOKEN_PATH = path.join(STORAGE, 'install-token.txt');
@@ -26,19 +27,16 @@ function checkRequirements() {
   const major = Number(process.versions.node.split('.')[0]);
   const minor = Number(process.versions.node.split('.')[1]);
   const nodeOk = major > 18 || (major === 18 && minor >= 18);
+  // نوشتن در storage/ لازم است (config.json، installed.lock، توکن نصب).
   let writable = true;
-  try { fs.accessSync(ROOT, fs.constants.W_OK); } catch (e) { writable = false; }
+  try { fs.mkdirSync(STORAGE, { recursive: true }); fs.accessSync(STORAGE, fs.constants.W_OK); } catch (e) { writable = false; }
   let deps = true;
   try { ['express', 'mysql2/promise', 'express-mysql-session', 'bcryptjs', 'ejs', 'qrcode'].forEach((m) => require(m)); } catch (e) { deps = false; }
   return [
     { label: `نسخه‌ی Node.js ≥ 18.18 (نسخه‌ی فعلی: ${process.versions.node})`, ok: nodeOk },
-    { label: 'دسترسی نوشتن در پوشه‌ی برنامه (برای ساخت .env)', ok: writable },
+    { label: 'دسترسی نوشتن در پوشه‌ی storage (برای ذخیره‌ی تنظیمات)', ok: writable },
     { label: 'کتابخانه‌های لازم در node_modules موجود هستند', ok: deps },
   ];
-}
-
-function escEnv(v) {
-  return String(v).replace(/\r?\n/g, '');
 }
 
 function installerRouter() {
@@ -61,7 +59,7 @@ function installerRouter() {
 
   function checkToken(req) {
     const expected = ensureToken();
-    return req.body && typeof req.body.token === 'string' && req.body.token.trim() === expected;
+    return !!(req.body && typeof req.body.token === 'string' && safeEqual(req.body.token.trim(), expected));
   }
 
   r.post('/db', async (req, res) => {
@@ -81,23 +79,27 @@ function installerRouter() {
     } catch (e) {
       return res.redirect('/install?err=' + encodeURIComponent('اتصال به MySQL ناموفق بود: ' + (e.code || e.message)));
     }
-    const secret = randomToken(48);
-    const lines = [
-      '# تولیدشده توسط ویزارد نصب xses — این فایل را عمومی نکنید',
-      `DB_HOST=${escEnv(b.host.trim())}`,
-      `DB_PORT=${escEnv(Number(b.port))}`,
-      `DB_NAME=${escEnv(b.database)}`,
-      `DB_USER=${escEnv(b.user.trim())}`,
-      `DB_PASSWORD=${escEnv(b.password || '')}`,
-      `SESSION_SECRET=${secret}`,
-      `APP_URL=${escEnv((b.app_url || '').trim())}`,
-      'NODE_ENV=production',
-      'TRUST_PROXY=1',
-      '',
-    ].join('\n');
-    fs.writeFileSync(ENV_PATH, lines, { mode: 0o600 });
+    // تنظیمات در storage/config.json (JSON امن برای هر کاراکتری در رمز) ذخیره می‌شود؛ .env نوشته نمی‌شود.
+    const cfg = {
+      db: {
+        host: b.host.trim(),
+        port: Number(b.port),
+        database: b.database,
+        user: b.user.trim(),
+        password: b.password || '',
+      },
+      sessionSecret: randomToken(48),
+      appUrl: String((b.app_url || '').trim()).replace(/\/$/, ''),
+      trustProxy: true,
+      timezone: 'Asia/Tehran',
+      installedVersion: '1.0.0',
+    };
     try {
-      require('../config').loadEnv();
+      writeConfigFile(cfg);
+    } catch (e) {
+      return res.redirect('/install?err=' + encodeURIComponent('نوشتن تنظیمات ناموفق بود: ' + e.message));
+    }
+    try {
       const { runMigrations, seedDefaults } = require('../migrate');
       const applied = await runMigrations();
       await seedDefaults();
@@ -109,6 +111,7 @@ function installerRouter() {
   });
 
   r.post('/admin', async (req, res) => {
+    if (fs.existsSync(LOCK_PATH)) return res.redirect('/login');
     if (!checkToken(req)) return res.redirect('/install?err=' + encodeURIComponent('کد نصب نادرست است.'));
     const state = readState();
     if (!state.dbDone) return res.redirect('/install?err=' + encodeURIComponent('ابتدا مرحله‌ی اتصال دیتابیس را انجام دهید.'));

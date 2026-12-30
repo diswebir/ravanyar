@@ -12,13 +12,18 @@
 ## اجرای توسعه
 ```bash
 npm install
-npm test                 # تست‌های موتور، نمره‌گذاری و امنیت
+npm test                 # تست‌های واحد (موتور، نمره‌گذاری، امنیت) + تست یکپارچه اگر TEST_DB_* تنظیم باشد
 PORT=3000 npm start      # سپس /install را باز کنید
+```
+
+تست یکپارچه با MySQL واقعی (دیتابیس اختصاصی تست؛ نام آن باید «test» داشته باشد، جداولش پاک می‌شوند):
+```bash
+TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3306 TEST_DB_NAME=xses_test TEST_DB_USER=xt TEST_DB_PASSWORD=... npm test
 ```
 
 ## ساخت فایل‌های تحویل
 ```bash
-npm run build:release    # release/xses-full-source-vX.zip و release/xses-cpanel-install-vX.zip
+npm run build:release    # installion/xses-full-source-vX.zip و installion/xses-cpanel-install-vX.zip
 ```
 
 ## مستندات
@@ -31,4 +36,6 @@ npm run build:release    # release/xses-full-source-vX.zip و release/xses-cpane
 - هنجار فعلی (`data/norms.json`) **موقت** است و هنوز با داده‌ی بومی اعتبارسنجی نشده.
 - ترجمه‌ی فارسی آیتم‌ها **پیش‌نویس** است و باید توسط روان‌شناس بازبینی شود.
 - آیتم‌های حساس فرهنگی (حوزه‌ی O6) پیش‌فرض حذف‌اند تا بازبینی شوند.
+- **تعداد سؤال:** پیش‌فرض ۲۰ سؤال برای هر **حوزه** (۵ حوزه) است، نه برای هر جنبه؛ درخواست اولیه (۲۰ سؤال برای هر جنبه از بانک ۵۰تایی) هنوز تصمیم نهایی ندارد (ر.ک. `docs/PLAN.md` بخش ۱۲).
+- تنظیمات در `storage/config.json` ذخیره می‌شود (ویزارد نصب آن را می‌سازد)؛ `.env` اختیاری است.
 - تقلب در آزمون آنلاین کاملاً صفر نمی‌شود؛ شاخص‌های اعتبار آن را **شناسایی** می‌کنند. حالت پشتیبانی‌شده‌ی توصیه‌شده: اجرا در مرکز.

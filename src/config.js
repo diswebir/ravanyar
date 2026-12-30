@@ -1,39 +1,84 @@
 'use strict';
-const path = require('path');
+/**
+ * تنظیمات برنامه.
+ * منبع اصلی: storage/config.json (توسط ویزارد نصب ساخته می‌شود؛ مقادیر JSON و امن در برابر هر کاراکتری).
+ * فایل .env اختیاری است و فقط برای تنظیم دستی به کار می‌رود؛ متغیرهای محیطی بالاترین اولویت را دارند.
+ */
 const fs = require('fs');
-const dotenv = require('dotenv');
+const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const ENV_PATH = path.join(ROOT, '.env');
-const STORAGE = path.join(ROOT, 'storage');
+const STORAGE = process.env.XSES_STORAGE || path.join(ROOT, 'storage');
+const CONFIG_PATH = path.join(STORAGE, 'config.json');
 const LOCK_PATH = path.join(STORAGE, 'installed.lock');
+const ENV_PATH = path.join(ROOT, '.env');
 
+let envLoaded = false;
+/** بارگذاری اختیاری .env (در صورت وجود). امن برای چند بار فراخوانی. */
 function loadEnv() {
-  if (fs.existsSync(ENV_PATH)) dotenv.config({ path: ENV_PATH, override: true });
+  if (envLoaded) return;
+  envLoaded = true;
+  if (fs.existsSync(ENV_PATH)) {
+    require('dotenv').config({ path: ENV_PATH });
+  }
 }
-loadEnv();
+
+function readFileConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  } catch (e) {
+    return {};
+  }
+}
+
+function bool(v, def) {
+  if (v === undefined || v === null || v === '') return def;
+  return v === true || v === '1' || v === 'true';
+}
+
+function config() {
+  loadEnv();
+  const f = readFileConfig();
+  const fdb = f.db || {};
+  const env = process.env;
+  return {
+    root: ROOT,
+    storage: STORAGE,
+    configPath: CONFIG_PATH,
+    lockPath: LOCK_PATH,
+    port: Number(env.PORT || 3000),
+    appUrl: (env.APP_URL || f.appUrl || '').replace(/\/$/, ''),
+    sessionSecret: env.SESSION_SECRET || f.sessionSecret || '',
+    timezone: env.APP_TIMEZONE || f.timezone || 'Asia/Tehran',
+    trustProxy: bool(env.TRUST_PROXY, f.trustProxy !== false),
+    isProduction: env.NODE_ENV === 'production',
+    db: {
+      host: env.DB_HOST || fdb.host || '127.0.0.1',
+      port: Number(env.DB_PORT || fdb.port || 3306),
+      database: env.DB_NAME || fdb.database || '',
+      user: env.DB_USER || fdb.user || '',
+      password: env.DB_PASSWORD !== undefined ? env.DB_PASSWORD : (fdb.password || ''),
+    },
+  };
+}
 
 function isInstalled() {
   return fs.existsSync(LOCK_PATH);
 }
 
-function config() {
-  return {
-    root: ROOT,
-    storage: STORAGE,
-    port: Number(process.env.PORT || 3000),
-    appUrl: process.env.APP_URL || '',
-    sessionSecret: process.env.SESSION_SECRET || 'dev-only-change-me',
-    db: {
-      host: process.env.DB_HOST || '127.0.0.1',
-      port: Number(process.env.DB_PORT || 3306),
-      database: process.env.DB_NAME || '',
-      user: process.env.DB_USER || '',
-      password: process.env.DB_PASSWORD || '',
-    },
-    trustProxy: process.env.TRUST_PROXY === '1',
-    isProduction: process.env.NODE_ENV === 'production',
-  };
+function readConfigFile() {
+  return readFileConfig();
 }
 
-module.exports = { config, loadEnv, isInstalled, ROOT, STORAGE, ENV_PATH, LOCK_PATH };
+/** نوشتن اتمیک config.json با دسترسی ۰۶۰۰. */
+function writeConfigFile(obj) {
+  fs.mkdirSync(STORAGE, { recursive: true });
+  const tmp = CONFIG_PATH + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, CONFIG_PATH);
+}
+
+module.exports = {
+  config, isInstalled, readConfigFile, writeConfigFile, loadEnv,
+  ROOT, STORAGE, CONFIG_PATH, LOCK_PATH, ENV_PATH,
+};

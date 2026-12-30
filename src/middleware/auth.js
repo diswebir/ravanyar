@@ -1,6 +1,6 @@
 'use strict';
 const db = require('../db');
-const { randomToken } = require('../security');
+const { randomToken, safeEqual } = require('../security');
 
 const CENTER_ROLES = ['center_owner', 'psychologist', 'staff'];
 
@@ -58,7 +58,7 @@ function csrfProtect(req, res, next) {
   // API آزمون با توکن QR و nonce هر تب محافظت می‌شود؛ نیازی به CSRF فرم ندارد.
   if (/^\/t\/[^/]+\/api\//.test(req.path)) return next();
   const sent = req.body && req.body._csrf;
-  if (!sent || !req.session || sent !== req.session.csrf) {
+  if (typeof sent !== 'string' || !sent || !req.session || !req.session.csrf || !safeEqual(sent, req.session.csrf)) {
     return res.status(403).render('error', { title: 'درخواست نامعتبر', message: 'توکن امنیتی نامعتبر است. صفحه را دوباره باز کنید.' });
   }
   next();

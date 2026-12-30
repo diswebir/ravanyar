@@ -5,17 +5,20 @@ const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { audit } = require('../services/audit');
 
+// محدودکننده در سطح ماژول ساخته می‌شود (نه داخل هندلر): express-rate-limit ساخت داخل درخواست را خطا می‌داند.
+// فقط تلاش‌های ناموفق شمرده می‌شوند.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: 'تعداد تلاش‌ها زیاد است. ۱۵ دقیقه صبر کنید.',
+});
+
 function authRouter() {
   const r = express.Router();
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
-
-  const loginLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: 'تعداد تلاش‌ها زیاد است. ۱۵ دقیقه صبر کنید.',
-  });
 
   r.get('/', (req, res) => {
     if (!req.user) return res.redirect('/login');

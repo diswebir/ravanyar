@@ -6,13 +6,23 @@ function randomToken(bytes = 32) {
   return crypto.randomBytes(bytes).toString('base64url');
 }
 
+function randomHex(bytes = 16) {
+  return crypto.randomBytes(bytes).toString('hex');
+}
+
 function sha256(s) {
   return crypto.createHash('sha256').update(String(s)).digest('hex');
 }
 
-/** توکن QR فقط به‌صورت hash در دیتابیس ذخیره می‌شود؛ نسخه‌ی رمزشده فقط برای نمایش دوباره‌ی QR تا زمان انقضا. */
+function secretOrThrow() {
+  const s = config().sessionSecret;
+  if (!s || s.length < 16) throw new Error('SESSION_SECRET تنظیم نشده است. ویزارد نصب را اجرا کنید.');
+  return s;
+}
+
+/** کلید رمزنگاری AES-256 از روی SESSION_SECRET مشتق می‌شود. */
 function encKey() {
-  return crypto.createHash('sha256').update('xses-enc:' + config().sessionSecret).digest();
+  return crypto.createHash('sha256').update('xses-enc:' + secretOrThrow()).digest();
 }
 
 function encrypt(plain) {
@@ -31,11 +41,15 @@ function decrypt(blob) {
 }
 
 function ipHash(ip) {
-  return sha256('ip:' + (ip || '') + ':' + config().sessionSecret).slice(0, 64);
+  return sha256('ip:' + (ip || '') + ':' + secretOrThrow()).slice(0, 64);
 }
 
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** مقایسه‌ی امن دو رشته‌ی هم‌طول. */
+function safeEqual(a, b) {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  if (x.length !== y.length) return false;
+  return crypto.timingSafeEqual(x, y);
 }
 
-module.exports = { randomToken, sha256, encrypt, decrypt, ipHash, escapeHtml };
+module.exports = { randomToken, randomHex, sha256, encrypt, decrypt, ipHash, safeEqual, secretOrThrow };

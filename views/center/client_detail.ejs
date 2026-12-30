@@ -1,18 +1,18 @@
 <%- include('../partials/head', { narrow: false }) %>
-<h1><%= client.first_name %> <%= client.last_name %></h1>
+<h1><%= person.first_name %> <%= person.last_name %></h1>
 <div class="card">
   <div class="row">
-    <div><span class="muted">تلفن</span><div dir="ltr"><%= client.phone || '—' %></div></div>
-    <div><span class="muted">ایمیل</span><div dir="ltr"><%= client.email || '—' %></div></div>
-    <div><span class="muted">تاریخ تولد</span><div><%= client.birth_date ? f.fmtDate(client.birth_date) : '—' %></div></div>
-    <div><span class="muted">جنسیت</span><div><%= f.GENDER_FA[client.gender] || '—' %></div></div>
-    <div><span class="muted">ثبت‌نام</span><div><%= client.registered_at ? f.fmtDate(client.registered_at, true) : 'هنوز انجام نشده' %></div></div>
+    <div><span class="muted">تلفن</span><div dir="ltr"><%= person.phone || '—' %></div></div>
+    <div><span class="muted">ایمیل</span><div dir="ltr"><%= person.email || '—' %></div></div>
+    <div><span class="muted">تاریخ تولد</span><div><%= person.birth_date ? f.fmtDate(person.birth_date) : '—' %></div></div>
+    <div><span class="muted">جنسیت</span><div><%= f.GENDER_FA[person.gender] || '—' %></div></div>
+    <div><span class="muted">ثبت‌نام</span><div><%= person.registered_at ? f.fmtDate(person.registered_at, true) : 'هنوز انجام نشده' %></div></div>
   </div>
 </div>
 <% if (canEdit) { %>
 <div class="card"><h2>تخصیص آزمون و ساخت QR</h2>
 <% if (!tests.length) { %><p class="muted">اشتراک فعالی وجود ندارد.</p><% } else { %>
-<form method="post" action="/center/clients/<%= client.id %>/assignments" class="row">
+<form method="post" action="/center/clients/<%= person.id %>/assignments" class="row">
 <input type="hidden" name="_csrf" value="<%= csrf %>">
 <div><select name="test_code"><% tests.forEach(function(t){ %><option value="<%= t %>"><%= (CATALOG[t]||{}).name_fa || t %></option><% }) %></select></div>
 <div><button class="btn">ساخت QR آزمون</button></div></form>
