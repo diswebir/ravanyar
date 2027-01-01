@@ -7,9 +7,29 @@
   // ---- Theme (Light / Dark) با ماندگاری در localStorage بدون inline script ----
   const THEME_KEY = 'rc_theme';
   function syncThemeButtons(theme) {
+    const isDark = theme === 'dark';
+    const text = isDark ? 'نمای روشن' : 'نمای تاریک';
+    const aria = isDark ? 'فعال‌سازی نمای روشن' : 'فعال‌سازی نمای تاریک';
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
-      btn.textContent = theme === 'dark' ? 'نمای روشن' : 'نمای تاریک';
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      const labelEl = btn.querySelector('.theme-toggle-label');
+      const sunIcon = btn.querySelector('.icon-sun');
+      const moonIcon = btn.querySelector('.icon-moon');
+      if (labelEl || sunIcon || moonIcon) {
+        if (labelEl) labelEl.textContent = text;
+        if (sunIcon) {
+          if (isDark) sunIcon.removeAttribute('hidden');
+          else sunIcon.setAttribute('hidden', '');
+        }
+        if (moonIcon) {
+          if (isDark) moonIcon.setAttribute('hidden', '');
+          else moonIcon.removeAttribute('hidden');
+        }
+        btn.setAttribute('aria-label', aria);
+        btn.setAttribute('title', text);
+      } else {
+        btn.textContent = text;
+      }
     });
   }
   function applyTheme(t) {

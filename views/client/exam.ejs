@@ -1,68 +1,108 @@
 <%- include('../partials/head', { title }) %>
 <div class="exam-wrap" data-exam-token="<%= token %>" data-proctor-mode="<%= proctorMode %>">
   <header class="exam-top">
-    <div>
-      <strong style="font-size:0.94rem"><%= clinicName %></strong>
-      <span id="exam-top-counter" class="muted" style="margin-right:10px">سؤال <%= fmt.num(q.index) %> از <%= fmt.num(q.total) %></span>
+    <div class="exam-top-inner">
+      <div class="exam-brand">
+        <span class="exam-brand-mark" aria-hidden="true">ر</span>
+        <div class="exam-brand-info">
+          <strong class="exam-clinic-name"><%= clinicName %></strong>
+          <span class="exam-top-sep" aria-hidden="true">·</span>
+          <span id="exam-top-counter" class="exam-top-counter">سؤال <%= fmt.num(q.index) %> از <%= fmt.num(q.total) %></span>
+        </div>
+      </div>
+      <div class="exam-controls">
+        <span id="exam-percent-badge" class="badge b-info exam-pct-badge" aria-label="درصد پیشرفت"><%= fmt.num(percent) %>٪</span>
+        <button type="button" class="btn btn-secondary btn-sm exam-icon-btn" data-theme-toggle aria-pressed="false" aria-label="فعال‌سازی نمای تاریک" title="تغییر نما">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <span class="theme-toggle-label exam-btn-label">نمای تاریک</span>
+        </button>
+        <button type="button" id="btn-fullscreen" class="btn btn-secondary btn-sm exam-icon-btn" aria-pressed="false" aria-label="حالت تمام‌صفحه" title="تمام‌صفحه" hidden>
+          <svg class="icon-fs-enter" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <svg class="icon-fs-exit" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span class="exam-btn-label">تمام‌صفحه</span>
+        </button>
+      </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <span id="exam-percent-badge" class="badge b-info"><%= fmt.num(percent) %>٪</span>
-      <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false">نمای تاریک</button>
-      <button type="button" id="btn-fullscreen" class="btn btn-secondary btn-sm">تمام‌صفحه</button>
+    <div id="exam-progress-track" class="exam-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= percent %>" aria-label="پیشرفت آزمون">
+      <span id="exam-progress-fill" style="width:<%= percent %>%"></span>
     </div>
   </header>
-  <div class="exam-progress-bar"><span id="exam-progress-fill" style="width:<%= percent %>%"></span></div>
 
   <main class="exam-body">
     <div class="question-card">
       <div class="q-meta">
-        <span>شماره <strong id="exam-q-index"><%= fmt.num(q.index) %></strong> از <span id="exam-q-total"><%= fmt.num(q.total) %></span></span>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="q-meta-num">سؤال <strong id="exam-q-index"><%= fmt.num(q.index) %></strong> از <span id="exam-q-total"><%= fmt.num(q.total) %></span></span>
+        <div class="q-meta-status">
           <span id="exam-review-badge" class="review-pill"<%= isReviewing ? '' : ' hidden' %>>در حال بازنگری پاسخ قبلی</span>
-          <span id="exam-status-text"<%= isReviewing ? ' hidden' : '' %>><%= proctorMode === 'strict' ? 'حالت نظارت دقیق فعال است' : 'ذخیره خودکار فعال است' %></span>
+          <span id="exam-status-text" class="exam-status-pill<%= proctorMode === 'strict' ? ' is-strict' : '' %>"<%= isReviewing ? ' hidden' : '' %>>
+            <span class="exam-status-dot" aria-hidden="true"></span>
+            <span id="exam-status-label"><%= proctorMode === 'strict' ? 'نظارت دقیق فعال است' : 'ذخیره خودکار فعال است' %></span>
+          </span>
         </div>
       </div>
 
       <div id="exam-milestone" class="milestone-pill"<%= milestone ? '' : ' hidden' %>><%= milestone || '' %></div>
 
-      <div id="exam-error" class="alert alert-error" role="alert"<%= error ? '' : ' hidden' %>>
+      <div id="exam-error" class="alert alert-error exam-alert" role="alert"<%= error ? '' : ' hidden' %>>
         <span class="alert-body" id="exam-error-text"><%= error || '' %></span>
       </div>
 
-      <p id="exam-q-text" class="q-text"><%= q.text %></p>
+      <div id="exam-live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-      <form id="answer-form" method="post" action="/t/<%= token %>/answer" class="likert-list" data-no-pjax>
-        <input id="answer-code-input" type="hidden" name="code" value="<%= q.code %>">
-        <% likert.forEach((opt, idx) => {
-             const isPrev = prevChoice !== null && Number(prevChoice) === Number(opt.value);
-        %>
-          <button type="submit" name="choice" value="<%= opt.value %>" data-choice="<%= opt.value %>" class="likert-btn<%= isPrev ? ' is-previous' : '' %>">
-            <span>
-              <strong><%= opt.code %>:</strong> <%= opt.label %>
-              <span class="prev-badge"<%= isPrev ? '' : ' hidden' %>>(انتخاب فعلی شما)</span>
-            </span>
-            <span class="likert-key"><%= fmt.num(idx + 1) %></span>
-          </button>
-        <% }) %>
-      </form>
+      <div id="exam-q-stage" class="q-stage">
+        <p id="exam-q-text" class="q-text" tabindex="-1"><%= q.text %></p>
+
+        <p id="exam-review-hint" class="exam-review-hint"<%= isReviewing ? '' : ' hidden' %>>
+          اگر قصد تغییر این پاسخ را ندارید، همان گزینه مشخص‌شده را دوباره انتخاب کنید.
+        </p>
+
+        <form id="answer-form" method="post" action="/t/<%= token %>/answer" class="likert-list" data-no-pjax>
+          <input id="answer-code-input" type="hidden" name="code" value="<%= q.code %>">
+          <% likert.forEach((opt, idx) => {
+               const isPrev = prevChoice !== null && Number(prevChoice) === Number(opt.value);
+          %>
+            <button type="submit" name="choice" value="<%= opt.value %>" data-choice="<%= opt.value %>" aria-pressed="<%= isPrev ? 'true' : 'false' %>" class="likert-btn<%= isPrev ? ' is-previous' : '' %>">
+              <span class="likert-main">
+                <span class="likert-code" aria-hidden="true"><%= opt.code %></span>
+                <span class="likert-label-wrap">
+                  <span class="likert-label"><%= opt.label %></span>
+                  <span class="prev-badge"<%= isPrev ? '' : ' hidden' %>>انتخاب فعلی</span>
+                </span>
+              </span>
+              <span class="likert-end" aria-hidden="true">
+                <span class="likert-key"><%= fmt.num(idx + 1) %></span>
+                <span class="likert-indicator">
+                  <svg class="likert-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+              </span>
+            </button>
+          <% }) %>
+        </form>
+      </div>
 
       <div class="exam-nav-row">
         <form id="prev-form" method="post" action="/t/<%= token %>/prev" data-no-disable data-no-pjax>
-          <button id="btn-prev-q" type="submit" class="btn btn-secondary btn-sm" <%= canGoBack ? '' : 'disabled' %>>→ سؤال قبلی</button>
+          <button id="btn-prev-q" type="submit" class="btn btn-secondary btn-sm exam-nav-btn" <%= canGoBack ? '' : 'disabled' %>>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            <span>سؤال قبلی</span>
+          </button>
         </form>
-        <span class="muted" style="font-size:0.78rem;text-align:center">
-          دسکتاپ: کلیدهای ۱ تا ۵ برای انتخاب · کلید جهت راست برای بازگشت به سؤال قبلی
-        </span>
+        <span class="exam-kbd-hint muted">کلیدهای ۱ تا ۵ برای انتخاب · جهت راست برای بازگشت به سؤال قبلی</span>
+        <span class="exam-touch-hint muted">با لمس هر گزینه، پاسخ ثبت می‌شود</span>
       </div>
     </div>
   </main>
 </div>
 
 <div id="proctor-overlay" class="proctor-overlay" hidden>
-  <div class="proctor-box">
-    <h2 style="color:var(--warn)">توجه به تمرکز آزمون</h2>
-    <p class="muted">خروج از صفحه آزمون یا باز کردن تب دیگر ثبت شد. لطفاً برای حفظ اعتبار نتیجه، تمام پاسخ‌ها را بدون تغییر صفحه و در یک تب واحد تکمیل کنید.</p>
-    <button type="button" id="proctor-resume" class="btn btn-primary btn-lg" style="width:100%;margin-top:8px">ادامه آزمون</button>
+  <div class="proctor-box" role="dialog" aria-modal="true" aria-labelledby="proctor-title">
+    <div class="proctor-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <h2 id="proctor-title" class="proctor-title">توجه به تمرکز آزمون</h2>
+    <p class="muted proctor-desc">خروج از صفحه آزمون یا باز کردن تب دیگر ثبت شد. لطفاً برای حفظ اعتبار نتیجه، تمام پاسخ‌ها را بدون تغییر صفحه و در یک تب واحد تکمیل کنید.</p>
+    <button type="button" id="proctor-resume" class="btn btn-primary btn-lg proctor-resume-btn">ادامه آزمون</button>
   </div>
 </div>
 <%- include('../partials/foot', { examMode: true }) %>
