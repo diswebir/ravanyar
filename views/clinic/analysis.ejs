@@ -103,7 +103,7 @@
     </ol>
   </section>
   <% } %>
-  <div class="an-clinician-divider an-break">
+  <div class="an-clinician-divider<%= n.suppressed ? '' : ' an-break' %>">
     <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
     <strong>بخش ویژه متخصص</strong>
     <span>بخش‌های بعدی این سند برای استفاده روان‌شناس است و نیازی به ارائه مستقیم به مراجع ندارد.</span>

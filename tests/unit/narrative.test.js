@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { synthResult } = require('../fixtures/synthResult');
+const { synthResult, synthByBand } = require('../fixtures/synthResult');
 const { buildCoupleNarrative } = require('../../src/assessment/coupleNarrative');
 const { buildIndividualNarrative, displayName } = require('../../src/assessment/clinicalNarrative');
 
@@ -48,7 +48,8 @@ test('روایت زوج: جابه‌جایی نفرات، جهت متن را د�
 
 test('روایت زوج: همه بخش‌ها غیرخالی و بدون متغیر جایگزین‌نشده', () => {
   const n = buildCoupleNarrative(reza, fatemeh, 'رضا جنترانی', 'فاطمه احمدی', { now: NOW });
-  for (const key of ['executiveSummary', 'domains', 'patterns', 'widestFacets', 'closestFacets', 'sharedStrengths', 'risks', 'scenarios', 'sessions', 'clinicianQuestions', 'redFlags', 'basis']) {
+  assert.ok(Array.isArray(n.closestFacets), 'closestFacets'); // ممکن است خالی باشد: شباهت فقط در عامل‌های هم‌سطح گزارش می‌شود (دور ۳ بازبینی)
+  for (const key of ['executiveSummary', 'domains', 'patterns', 'widestFacets', 'sharedStrengths', 'risks', 'scenarios', 'sessions', 'clinicianQuestions', 'redFlags', 'basis']) {
     assert.ok(Array.isArray(n[key]) && n[key].length > 0, `بخش ${key} خالی است`);
   }
   assert.ok(n.actionPlan.p1.length >= 5 && n.actionPlan.p2.length >= 5 && n.actionPlan.shared.length >= 3);
@@ -88,7 +89,8 @@ test('نقاط قوت و روی دیگر آن‌ها برای هر نفر، با
 });
 
 test('نمره‌های برابر: متن «هم‌سطح» و بدون ادعای بالاتر بودن', () => {
-  const same = synthResult({ N: 16, E: 16, O: 16, A: 16, C: 16 }, {}, { seed: 's' });
+  // نمره ۱۶ در همه سؤال‌ها پاسخ‌دهی یکنواخت و نامعتبر است؛ برای آزمون «هم‌سطح» از نیم‌رخ معتبر متوسط استفاده می‌شود
+  const same = synthByBand({ N: 'a', E: 'a', O: 'a', A: 'a', C: 'a' }, {}, { seed: 's' });
   const n = buildCoupleNarrative(same, same, 'مینا', 'مهدی', { now: NOW });
   for (const d of n.domains) {
     assert.equal(d.higher, 'tie');

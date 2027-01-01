@@ -667,6 +667,10 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
 
   // اعتبار
   const v = result.validity || { status: 'valid', flags: [] };
+  if (v.status === 'invalid') {
+    summary.length = 0;
+    summary.push(`هشدار: پاسخ‌نامه ${P} نامعتبر است؛ بخش‌های تفسیری تا اجرای مجدد آزمون نمایش داده نمی‌شوند و هیچ یافته‌ای نباید مبنای تصمیم قرار گیرد.`);
+  }
   const validity = {
     status: v.status,
     items: (v.flags || []).map((f) => fa(f.text)),

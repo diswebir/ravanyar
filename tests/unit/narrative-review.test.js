@@ -131,3 +131,19 @@ test('دور ۲: هم‌باند در سرتیتر، روی دیگر قطب پا
   const l = buildCoupleNarrative(lo1, lo2, 'محمد', 'نگار', { now: NOW });
   assert.ok(l.redFlags.some((f) => f.who === 'هر دو' && f.text.includes('سازگاری پایین')));
 });
+
+test('دور ۳: نامعتبر بدون شاخص و تفسیر در خلاصه؛ شباهت‌ها بدون تناقض با عامل؛ پرسش‌های شخصی‌شده', () => {
+  const bad = synthByBand(avg, {}, { seed: 'b', failAttention: true, fast: true });
+  const ok = synthByBand({ ...avg, E: 'h' }, {}, { seed: 'w' });
+  const n = buildCoupleNarrative(bad, ok, 'حمید', 'مریم', { now: NOW });
+  const sum = n.executiveSummary.join(' ');
+  assert.ok(sum.includes('حمید') && !sum.includes('از ۱۰۰') && !sum.includes('مهم‌ترین'), sum);
+  assert.ok(buildIndividualNarrative(bad, 'حمید', { now: NOW }).summary.length === 1);
+
+  const r = synthByBand({ N: 'vh', E: 'a', O: 'l', A: 'vl', C: 'l' }, { N2: 26, A4: 8, C5: 14, C1: 23, C2: 23, C3: 23, C4: 23, C6: 23 }, { seed: 'r' });
+  const f = synthByBand({ N: 'l', E: 'h', O: 'vh', A: 'vh', C: 'h' }, { C1: 25, C2: 25, C3: 25, C4: 25, C6: 25 }, { seed: 'f' });
+  const c = buildCoupleNarrative(r, f, 'رضا', 'فاطمه', { now: NOW });
+  assert.ok(!c.closestFacets.some((x) => x.code.startsWith('C')), c.closestFacets.map((x) => x.code).join(','));
+  assert.ok(c.clinicianQuestions.some((q) => q.includes('وقتی رضا نگران یا دلخور است')), c.clinicianQuestions.slice(0, 4).join(' | '));
+  assert.ok(!c.clinicianQuestions.some((q) => q.includes('«شاخص')));
+});

@@ -25,7 +25,7 @@
     <div class="an-cover-main">
       <span class="an-kicker"><%= clinicName %> · محرمانه — ویژه روان‌شناس</span>
       <h1 class="an-title">تحلیل بالینی جامع زوج: <span class="p1-text"><%= n.p1Full %></span> و <span class="p2-text"><%= n.p2Full %></span></h1>
-      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %> · آزمون ۲۴۰ سؤالی NEO (۵ عامل، ۳۰ خرده‌مقیاس) · شاخص کلی هم‌خوانی: <strong><%= fmt.num(n.overallScore) %> از ۱۰۰</strong> (<%= n.overallLabel %>)</p>
+      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %> · آزمون ۲۴۰ سؤالی NEO (۵ عامل، ۳۰ خرده‌مقیاس) <% if (!n.suppressed) { %>· شاخص کلی هم‌خوانی: <strong><%= fmt.num(n.overallScore) %> از ۱۰۰</strong> (<%= n.overallLabel %>)<% } else { %>· شاخص هم‌خوانی: تا اجرای مجدد محاسبه نمی‌شود<% } %></p>
     </div>
     <table class="an-score-table">
       <thead><tr><th>عامل</th><th class="p1-text"><%= n.p1Name %></th><th class="p2-text"><%= n.p2Name %></th></tr></thead>
@@ -111,7 +111,9 @@
       <ul class="an-list"><% n.widestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
     <% } else { %><p class="an-muted">هیچ خرده‌مقیاسی تفاوت معناداری (بیش از ۳ امتیاز) ندارد.</p><% } %>
     <h3>بیشترین شباهت‌ها</h3>
-    <ul class="an-list"><% n.closestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
+    <% if (n.closestFacets.length) { %>
+      <ul class="an-list"><% n.closestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
+    <% } else { %><p class="an-muted">در عامل‌هایی که سطح هنجاردار دو نفر هم‌گروه است، خرده‌مقیاس هم‌سطح برجسته‌ای دیده نشد؛ شباهت‌های ظاهری خرده‌مقیاس در عامل‌های ناهم‌سطح گزارش نمی‌شود تا با بخش عامل‌ها تناقض نداشته باشد.</p><% } %>
   </section>
 
   <section class="an-section" id="an-strengths">
@@ -203,7 +205,7 @@
   </section>
 
   <% } %>
-  <div class="an-clinician-divider an-break">
+  <div class="an-clinician-divider<%= n.suppressed ? '' : ' an-break' %>">
     <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
     <strong>بخش ویژه متخصص</strong>
     <span>بخش‌های بعدی این سند برای استفاده روان‌شناس است و نیازی به ارائه مستقیم به مراجعین ندارد.</span>

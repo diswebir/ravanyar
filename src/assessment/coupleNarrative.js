@@ -859,7 +859,9 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
     };
   });
   const widestFacets = facetRows.slice().sort((a, b) => b.diff - a.diff).filter((f) => f.level >= 1).slice(0, 6);
-  const closestFacets = facetRows.slice().sort((a, b) => a.diff - b.diff).slice(0, 4);
+  // شباهت خرده‌مقیاسی فقط وقتی گزارش می‌شود که سطح هنجاردار عامل مادر در دو نفر هم‌گروه باشد (پرهیز از تناقض با بخش عامل‌ها)
+  const sameDomainGroup = (code) => levelGroup(x1.di(code.charAt(0))) === levelGroup(x2.di(code.charAt(0)));
+  const closestFacets = facetRows.filter((f) => f.level === 0 && sameDomainGroup(f.code)).sort((a, b) => a.diff - b.diff).slice(0, 4);
 
   // نقاط قوت و روی دیگر آن‌ها
   const prof1 = personTraitProfile(r1, P1, P2);
@@ -980,9 +982,21 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
 
   const sessions = sessionPlan(rankedRisks.filter((r) => r.topic), patterns, { ...ctx, topRisk: (rankedRisks.find((r) => r.topic) || {}).title });
 
-  // پرسش‌های ویژه متخصص
+  // پرسش‌های ویژه متخصص (شخصی‌شده برای عامل‌های پراصطکاک)
+  const domainQuestions = [];
+  for (const d of domains.filter((z) => z.friction >= 2)) {
+    const H = d.higher === 'p2' ? P2 : P1;
+    const L = H === P1 ? P2 : P1;
+    const both = d.higher === 'tie' || d.gapLevel <= 1;
+    if (d.code === 'N') domainQuestions.push(both ? `وقتی ${P1} و ${P2} هم‌زمان تحت فشارند، بحث‌ها معمولاً چگونه بالا می‌گیرد و چه چیزی تا حالا کمک کرده است آرام شوند؟` : `وقتی ${H} نگران یا دلخور است، ${L} معمولاً چه می‌کند؟ کدام واکنش ${L} به ${H} کمک کرده و کدام حالش را بدتر کرده است؟`);
+    if (d.code === 'A') domainQuestions.push(both ? `آخرین اختلاف جدی ${P1} و ${P2} چگونه تمام شد؟ چه کسی کوتاه آمد و آیا واقعاً حل شد؟` : `آخرین باری که ${H} در یک اختلاف کوتاه آمد در حالی که موافق نبود کی بود؟ ${L} متوجه شد؟`);
+    if (d.code === 'C') domainQuestions.push(`انتظار ${P1} و ${P2} از نظم خانه، وقت‌شناسی و مدیریت پول چیست و کار‌ها امروز چگونه تقسیم شده است؟`);
+    if (d.code === 'E') domainQuestions.push(`یک آخر هفته ایده‌آل برای ${P1} و برای ${P2} چگونه است؟ چند برنامه جمعی در ماه برای هر کدام مناسب است؟`);
+    if (d.code === 'O') domainQuestions.push(`کدام ارزش‌ها و آداب (دین‌داری، نقش‌ها، تربیت فرزند، رابطه با خانواده‌ها) برای ${P1} و کدام برای ${P2} غیرقابل مذاکره است؟`);
+  }
   const clinicianQuestions = uniq([
-    ...comparison.counselingQuestions.map((q) => fa(q).replace(/«شاخص /g, '«')),
+    ...domainQuestions,
+    ...(widestFacets[0] && widestFacets[0].diff >= 8 ? [`بیشترین فاصله خرده‌مقیاسی در «${widestFacets[0].short}» است (${fa(widestFacets[0].diff)} امتیاز)؛ از هر دو بخواهید بگویند این تفاوت در زندگی روزمره‌شان چگونه دیده می‌شود.`] : []),
     `از ${P1} و ${P2} جداگانه بپرسید: کدام بخش‌های این تحلیل را درباره خود و دیگری دقیق می‌دانند و کدام را نه؟`,
     'الگوی حل تعارض و ابراز محبت در خانواده اصلی هر نفر چگونه بوده است؟ کدام را می‌خواهند تکرار کنند و کدام را نه؟',
     'انتظار هر نفر از نقش‌ها (درآمد، کار خانه، مراقبت از فرزند، تصمیم‌گیری) چیست؟',
@@ -1030,7 +1044,10 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
     executiveSummary.push(`نخستین گام پیشنهادی برای ${P1}: ${actionPlan.p1[0] || '—'}`);
     executiveSummary.push(`نخستین گام پیشنهادی برای ${P2}: ${actionPlan.p2[0] || '—'}`);
   } else {
-    executiveSummary.unshift('هشدار: دست‌کم یکی از پاسخ‌نامه‌ها نامعتبر است؛ بخش‌های تفسیری تا اجرای مجدد آزمون در نسخه چاپی نمایش داده نمی‌شوند و هیچ یافته‌ای نباید مبنای تصمیم قرار گیرد.');
+    const invalidNames = validity.items.filter((v) => v.status === 'invalid').map((v) => v.name).join(' و ');
+    executiveSummary.length = 0;
+    executiveSummary.push(`هشدار: پاسخ‌نامه ${invalidNames} نامعتبر است؛ بخش‌های تفسیری و شاخص هم‌خوانی تا اجرای مجدد آزمون نمایش داده نمی‌شوند و هیچ یافته‌ای نباید مبنای تصمیم قرار گیرد.`);
+    executiveSummary.push('گام بعدی: علت را در یک گفت‌وگوی کوتاه و بدون قضاوت بررسی کنید و آزمون را در شرایط آرام دوباره اجرا کنید؛ سپس این تحلیل دوباره تولید می‌شود.');
   }
 
   return {
