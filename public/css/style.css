@@ -1965,6 +1965,7 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
 .an-dl dt { font-weight: 700; font-size: 0.84rem; color: var(--text-soft); }
 .an-dl dd { margin: 0; }
 .an-dl dd .an-list { margin-bottom: 0; }
+.an-focus { margin: 2px 0 6px !important; padding: 6px 10px; border-right: 3px solid var(--accent); background: var(--surface-alt); font-size: 0.88rem; }
 .an-risk-list { margin: 0; padding-right: 22px; }
 .an-risk-list > li { padding: 8px 0; border-top: 1px dashed var(--border); break-inside: avoid; page-break-inside: avoid; }
 .an-risk-list > li:first-child { border-top: 0; }
@@ -1976,6 +1977,7 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
 .an-note-lines span { display: block; height: 30px; border-bottom: 1px solid var(--border-strong); }
 .an-sign { margin-top: 18px !important; font-size: 0.86rem; color: var(--text-soft); }
 .an-doc ol { list-style-type: persian; }
+.an-doc ol.an-list, .an-doc ol.an-risk-list { padding-right: 30px; }
 .an-running { display: none; }
 @media screen and (max-width: 860px) {
   .an-doc { padding: 20px 16px; }
@@ -2008,6 +2010,9 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
   .an-break { break-before: page; page-break-before: always; }
   .an-section h2, .an-section h3, .an-section h4 { break-after: avoid; page-break-after: avoid; }
   .an-section p, .an-list li { orphans: 3; widows: 3; }
+  .an-block { break-inside: auto; page-break-inside: auto; }
+  .an-block > h3, .an-block > h4, .an-block > p:first-of-type { break-after: avoid; page-break-after: avoid; }
+  .an-focus { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .an-num, .an-person, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .an-doc a { color: inherit; text-decoration: none; }
   .an-running { display: block; font-size: 8pt; color: var(--text-muted); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 0 0 10px; }

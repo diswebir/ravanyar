@@ -9,11 +9,35 @@ const { DOMAINS, DOMAIN_ORDER } = require('./items');
 const { analyzeCouple } = require('./couple');
 const {
   BAND_IDX, PLAIN, FACET_GAP_MEANING, SCIENTIFIC_BASIS,
-  fa, displayName, indexResult, personTraitProfile, personRedFlags,
+  fa, fill, displayName, indexResult, levelGroup, personTraitProfile, personRedFlags,
 } = require('./clinicalNarrative');
 
 const GAP_WORD = ['تقریباً هم‌سطح', 'کمی', 'به‌طور محسوس', 'به‌طور چشمگیری'];
 const FRICTION_WORD = ['کم', 'خفیف', 'متوسط', 'قابل‌توجه'];
+
+// توصیف سطح هر نفر در هر عامل (فعل مفرد، برای «{نام} ...» یا «هر کدام ...»)
+const LEVEL_DESC = {
+  N: { hi: 'احساسات را شدید و سریع تجربه می‌کند و زیر فشار زود نگران یا دلخور می‌شود', mid: 'واکنش هیجانی متعادلی دارد و معمولاً به‌موقع آرام می‌شود', lo: 'زیر فشار آرام می‌ماند و زود به حالت عادی برمی‌گردد' },
+  A: { hi: 'اهل مدارا، گذشت و کوتاه‌آمدن است', mid: 'میان همکاری و دفاع از خود تعادل دارد', lo: 'صریح و مستقل است و در بحث پافشاری می‌کند' },
+  C: { hi: 'منظم، برنامه‌ریز و در انجام تعهدات دقیق است', mid: 'نظم و پیگیری متعادلی دارد', lo: 'منعطف و خودجوش است و کمتر به برنامه دقیق پایبند است' },
+  E: { hi: 'از جمع و فعالیت انرژی می‌گیرد و به معاشرت نیاز بیشتری دارد', mid: 'هم از معاشرت لذت می‌برد و هم به زمان خلوت نیاز دارد', lo: 'انرژی‌اش را در خلوت و جمع‌های کوچک بازیابی می‌کند' },
+  O: { hi: 'به تجربه‌های تازه و بازنگری در باورها گشوده است', mid: 'میان تجربه‌های تازه و روش‌های آشنا تعادل دارد', lo: 'به روال‌های آشنا، سنت‌ها و روش‌های امتحان‌شده پایبند است' },
+};
+const MORE_WORD = { N: 'شدیدتر', A: 'پررنگ‌تر', C: 'پررنگ‌تر', E: 'پررنگ‌تر', O: 'پررنگ‌تر' };
+
+function domainMeaning(code, H, L, hI, lI, gap) {
+  const gH = levelGroup(hI);
+  const gL = levelGroup(lI);
+  if (gap === 0) {
+    return gH === gL
+      ? `در عمل یعنی هر کدام ${LEVEL_DESC[code][gH]}.`
+      : `در عمل یعنی ${H} ${LEVEL_DESC[code][gH]} و ${L} ${LEVEL_DESC[code][gL]}؛ فاصله نمره‌ها کم است و تفاوت رفتاری محسوسی انتظار نمی‌رود.`;
+  }
+  if (gH === gL) {
+    return `در عمل یعنی هر کدام ${LEVEL_DESC[code][gH]}؛ با این حال این ویژگی در ${H} ${MORE_WORD[code]} است.`;
+  }
+  return `در عمل یعنی ${H} ${LEVEL_DESC[code][gH]}، در حالی که ${L} ${LEVEL_DESC[code][gL]}.`;
+}
 
 function domainGapLevel(d1, d2) {
   const abs = Math.abs(d1.score - d2.score);
@@ -72,14 +96,12 @@ function domainDynamic(code, ctx) {
   const shared = [];
 
   if (code === 'N') {
-    meaning = tie
-      ? (hI >= 3 ? 'در عمل یعنی هر دو احساسات را شدید و سریع تجربه می‌کنند.' : (hI <= 1 ? 'در عمل یعنی هر دو زیر فشار آرام و خونسرد می‌مانند.' : 'در عمل یعنی واکنش هیجانی هر دو در محدوده طبیعی و نزدیک به هم است.'))
-      : `در عمل یعنی ${H} زودتر نگران، دلخور یا تحت‌فشار می‌شود و احساسات را شدیدتر تجربه می‌کند، در حالی که ${L} آرام‌تر می‌ماند و زودتر به حالت عادی برمی‌گردد.`;
+    meaning = domainMeaning(code, H, L, hI, lI, gap);
     if (hI >= 3 && lI >= 3) {
       friction = 3;
       frictionText = `هر دو حساسیت هیجانی بالایی دارند؛ وقتی هم‌زمان خسته یا تحت فشار باشند، احتمال «تشدید دوطرفه» زیاد است: ناراحتی یکی، دیگری را هم برانگیخته می‌کند و بحث از موضوع اصلی دور می‌شود. پژوهش‌ها روان‌نژندی را از پایدارترین پیش‌بین‌های نارضایتی زناشویی می‌دانند، پس این حوزه اولویت اول کار مشترک است.`;
       adviceH = [`${H} مهارت آرام‌سازی شخصی (تنفس آهسته، پیاده‌روی کوتاه، نوشتن افکار) را هر روز تمرین کند تا در لحظه بحران در دسترس باشد.`];
-      adviceL = [`${L} هم همین مهارت‌ها را تمرین کند و مسئولیت آرام‌کردن خود را بپذیرد، نه اینکه منتظر آرام‌شدن ${H} بماند.`];
+      adviceL = [`${L} هم مهارت‌های آرام‌سازی شخصی (تنفس آهسته، پیاده‌روی کوتاه، نوشتن افکار) را روزانه تمرین کند و مسئولیت آرام‌کردن خود را بپذیرد، نه اینکه منتظر آرام‌شدن ${H} بماند.`];
       shared.push('«قرارداد وقفه»: هر کدام احساس کرد کنترلش را از دست می‌دهد، با جمله‌ای توافقی (مثلاً «الان نمی‌توانم خوب حرف بزنم، ۲۰ دقیقه دیگر برمی‌گردم») بحث را متوقف کند و حتماً سر وقت برگردد.');
       shared.push('در روزهای پرفشار (امتحان، کار سنگین، بیماری) تصمیم‌های مهم و بحث‌های حساس را به تعویق بیندازید.');
     } else if (hI >= 3 && (gap >= 2 || lI <= 1)) {
@@ -105,13 +127,11 @@ function domainDynamic(code, ctx) {
       frictionText = 'هر دو در مدیریت فشار پایدارند؛ این یک نقطه قوت مهم است. تنها خطر آن است که هر دو نشانه‌های هشدار را دست‌کم بگیرند یا احساسات را کمتر بیان کنند.';
       shared.push('هر ماه یک گفت‌وگوی کوتاه درباره «چه چیزی این روزها اذیتت می‌کند؟» داشته باشید تا آرامش ظاهری مسائل پنهان را نپوشاند.');
     } else {
-      friction = gap >= 2 ? 1 : 0;
+      friction = 0;
       frictionText = 'سطح واکنش هیجانی دو نفر در محدوده‌ای است که معمولاً منبع اصلی اصطکاک نمی‌شود.';
     }
   } else if (code === 'A') {
-    meaning = tie
-      ? (hI >= 3 ? 'در عمل یعنی هر دو اهل مدارا، گذشت و همکاری‌اند.' : (hI <= 1 ? 'در عمل یعنی هر دو صریح، مستقل و در بحث پافشارند.' : 'در عمل یعنی هر دو میان همکاری و دفاع از خود تعادل دارند.'))
-      : `در عمل یعنی ${H} سازگارتر، مداراگرتر و اهل کوتاه‌آمدن است، در حالی که ${L} صریح‌تر، مستقل‌تر و در بحث پافشارتر است.`;
+    meaning = domainMeaning(code, H, L, hI, lI, gap);
     if (hI <= 1 && lI <= 1) {
       friction = 3;
       frictionText = 'هر دو رویکرد صریح و رقابتی دارند؛ در اختلاف‌نظرها احتمال لج‌بازی، «برنده شدن» به جای حل مسئله و سختی در عذرخواهی زیاد است. سازگاری پایین در هر دو نفر از پیش‌بین‌های مهم تعارض زناشویی است.';
@@ -136,13 +156,11 @@ function domainDynamic(code, ctx) {
       frictionText = 'هر دو اهل همکاری و احترام متقابل‌اند؛ زمینه بسیار خوبی برای حل مسالمت‌آمیز تعارض وجود دارد. خطر اصلی «اجتناب مشترک» است: هر دو برای حفظ آرامش، مسائل مهم را مطرح نکنند.';
       shared.push('یک «جلسه هفتگی رابطه» ۳۰ دقیقه‌ای داشته باشید که در آن هر نفر دست‌کم یک موضوع کوچک ناخوشایند را هم مطرح کند.');
     } else {
-      friction = gap >= 1 ? 1 : 0;
+      friction = 0;
       frictionText = 'سبک همکاری و دفاع از خود در دو نفر نزدیک است و معمولاً منبع جدی اصطکاک نیست.';
     }
   } else if (code === 'C') {
-    meaning = tie
-      ? (hI >= 3 ? 'در عمل یعنی هر دو منظم، برنامه‌ریز و متعهدند.' : (hI <= 1 ? 'در عمل یعنی هر دو منعطف و خودجوش‌اند و کمتر به برنامه دقیق پایبندند.' : 'در عمل یعنی نظم و مسئولیت‌پذیری هر دو متعادل و نزدیک است.'))
-      : `در عمل یعنی ${H} منظم‌تر، برنامه‌ریزتر و در انجام تعهدات سخت‌گیرتر است، در حالی که ${L} منعطف‌تر و خودجوش‌تر است و کمتر به برنامه دقیق پایبند است.`;
+    meaning = domainMeaning(code, H, L, hI, lI, gap);
     if (gap >= 2) {
       friction = (hI === 4 && lI <= 1) ? 3 : 2;
       frictionText = `تفاوت در نظم از رایج‌ترین منابع اصطکاک روزمره در ازدواج است (کارهای خانه، وقت‌شناسی، مدیریت پول). خطر اصلی شکل‌گیری رابطه «ناظر و نظارت‌شونده» است: ${H} مدام یادآوری و ایراد می‌گیرد و ${L} احساس کنترل‌شدن می‌کند و بیشتر طفره می‌رود.`;
@@ -170,13 +188,11 @@ function domainDynamic(code, ctx) {
         : 'هر دو منظم و متعهدند؛ در برنامه‌ریزی، امور مالی و پیگیری اهداف زندگی مشترک هم‌سوی قابل اتکایی دارند.';
       if (friction) shared.push('زمان تفریح و استراحت مشترک را مثل یک تعهد در تقویم بگذارید.');
     } else {
-      friction = gap >= 1 ? 1 : 0;
-      frictionText = 'الگوی نظم و مسئولیت‌پذیری دو نفر نزدیک است.';
+      friction = 0;
+      frictionText = 'الگوی نظم و مسئولیت‌پذیری دو نفر نزدیک است و معمولاً منبع جدی اصطکاک نیست.';
     }
   } else if (code === 'E') {
-    meaning = tie
-      ? (hI >= 3 ? 'در عمل یعنی هر دو اهل جمع، فعالیت و معاشرت‌اند.' : (hI <= 1 ? 'در عمل یعنی هر دو آرامش، خلوت و جمع‌های کوچک را ترجیح می‌دهند.' : 'در عمل یعنی نیاز اجتماعی هر دو متعادل و نزدیک است.'))
-      : `در عمل یعنی ${H} به معاشرت، فعالیت و هیجان نیاز بیشتری دارد و از جمع انرژی می‌گیرد، در حالی که ${L} برای بازیابی انرژی به خلوت، آرامش و جمع‌های کوچک‌تر نیاز دارد.`;
+    meaning = domainMeaning(code, H, L, hI, lI, gap);
     if (gap >= 2) {
       friction = gap >= 3 ? 2 : 1;
       frictionText = `برنامه آخر هفته‌ها، مهمانی‌ها و سهم زمان دونفره محل اختلاف می‌شود: ${H} ممکن است ${L} را منزوی یا کم‌حوصله ببیند و ${L} ممکن است احساس کند وقت استراحتش گرفته می‌شود. این تفاوت «درست و غلط» ندارد؛ دو نیاز متفاوت است.`;
@@ -191,7 +207,7 @@ function domainDynamic(code, ctx) {
       shared.push('«تقویم اجتماعی» ماهانه بچینید: تعداد برنامه‌های جمعی، شب‌های آرام خانگی و زمان دونفره را از قبل مشخص کنید.');
     } else if (hI >= 3 && lI >= 3) {
       friction = 1;
-      frictionText = 'هر دو اجتماعی و پرانرژی‌اند؛ زندگی پرجنب‌وجوشی خواهید داشت، اما ممکن است زمان دونفره عمیق زیر برنامه‌های بیرونی گم شود.';
+      frictionText = 'هر دو اجتماعی و پرانرژی‌اند؛ زندگی مشترکشان احتمالاً پرجنب‌وجوش خواهد بود، اما ممکن است زمان دونفره عمیق زیر برنامه‌های بیرونی گم شود.';
       shared.push('هفته‌ای یک عصر بدون مهمان و بدون موبایل فقط برای دو نفر نگه دارید.');
     } else if (hI <= 1 && lI <= 1) {
       friction = 1;
@@ -202,9 +218,7 @@ function domainDynamic(code, ctx) {
       frictionText = 'نیاز به ارتباطات اجتماعی، سطح انرژی و نوع تفریح دو نفر هماهنگ است.';
     }
   } else if (code === 'O') {
-    meaning = tie
-      ? (hI >= 3 ? 'در عمل یعنی هر دو کنجکاو، تنوع‌طلب و اهل بازنگری در باورها هستند.' : (hI <= 1 ? 'در عمل یعنی هر دو به روال‌های آشنا، سنت‌ها و ارزش‌های تثبیت‌شده پایبندند.' : 'در عمل یعنی گشودگی هر دو به تجربه‌های تازه متعادل و نزدیک است.'))
-      : `در عمل یعنی ${H} به تجربه‌های تازه، ایده‌ها و بازنگری در باورها گشوده‌تر است، در حالی که ${L} به روال‌های آشنا، سنت‌ها و روش‌های امتحان‌شده پایبندتر است.`;
+    meaning = domainMeaning(code, H, L, hI, lI, gap);
     if (gap >= 2) {
       friction = gap >= 3 ? 2 : 1;
       frictionText = `این تفاوت بیشتر در تصمیم‌های ارزشی دیده می‌شود: سبک زندگی، آداب خانوادگی، دین‌داری، نقش‌ها، تربیت فرزند و نحوه خرج برای تجربه‌ها. ${H} ممکن است ${L} را خشک یا بسته ببیند و ${L} ممکن است ${H} را بی‌ثبات یا بی‌اعتنا به ارزش‌ها بداند.`;
@@ -219,13 +233,13 @@ function domainDynamic(code, ctx) {
       shared.push('فهرست «ارزش‌های غیرقابل مذاکره» و «ترجیحات قابل مذاکره» هر نفر را جداگانه بنویسید و در جلسه مقایسه کنید (به‌ویژه درباره دین، فرزند، نقش‌ها و خانواده‌ها).');
     } else if (hI >= 3 && lI >= 3) {
       friction = 0;
-      frictionText = 'هر دو کنجکاو و تنوع‌طلب‌اند؛ رابطه می‌تواند پر از یادگیری و تجربه مشترک باشد. فقط مراقب بی‌ثباتی در تصمیم‌های بزرگ باشید.';
+      frictionText = 'هر دو کنجکاو و تنوع‌طلب‌اند؛ رابطه می‌تواند پر از یادگیری و تجربه مشترک باشد. تنها خطر، بی‌ثباتی در تصمیم‌های بزرگ است.';
     } else if (hI <= 1 && lI <= 1) {
       friction = 0;
-      frictionText = 'هر دو به ثبات، سنت‌ها و روش‌های آشنا اهمیت می‌دهند؛ زمینه مشترک ارزشی محکمی دارید. در تغییرات ناگزیر زندگی (مهاجرت، شغل، فرزند) انعطاف را تمرین کنید.';
+      frictionText = 'هر دو به ثبات، سنت‌ها و روش‌های آشنا اهمیت می‌دهند و زمینه مشترک ارزشی محکمی دارند. در تغییرات ناگزیر زندگی (مهاجرت، شغل، فرزند) هر دو باید انعطاف را تمرین کنند.';
     } else {
       friction = 0;
-      frictionText = 'در میزان گشودگی به تجربه‌ها و ارزش‌ها هم‌سویی خوبی دارید.';
+      frictionText = 'دو نفر در میزان گشودگی به تجربه‌ها و ارزش‌ها هم‌سویی خوبی دارند.';
     }
   }
 
@@ -279,7 +293,7 @@ function facetPatterns(ctx) {
     out.push({
       key: 'mutual-escalation', severity: 3, area: 'conflict',
       title: 'خطر تشدید دوطرفه در بحث',
-      text: `هر دو نفر زود دلخور می‌شوند (پرخاشگری: ${P1} ${fa(x1.fs('N2'))}، ${P2} ${fa(x2.fs('N2'))}) و در بحث کمتر کوتاه می‌آیند (تبعیت: ${fa(x1.fs('A4'))} و ${fa(x2.fs('A4'))}). این ترکیب کلاسیک «بالا رفتن پله‌پله بحث» است.`,
+      text: `هر دو نفر زود دلخور می‌شوند (پرخاشگری: ${P1} ${fa(x1.fs('N2'))}، ${P2} ${fa(x2.fs('N2'))}) و در بحث کمتر کوتاه می‌آیند (تبعیت: ${P1} ${fa(x1.fs('A4'))}، ${P2} ${fa(x2.fs('A4'))}). این ترکیب کلاسیک «بالا رفتن پله‌پله بحث» است.`,
       adviceP1: [`${P1} با اولین نشانه عصبانیت (تندی صدا، گرمی صورت) وقفه بگیرد.`],
       adviceP2: [`${P2} با اولین نشانه عصبانیت وقفه بگیرد و بحث را بعداً با شروع ملایم ادامه دهد.`],
     });
@@ -289,7 +303,7 @@ function facetPatterns(ctx) {
         const yielding = p.b.fs('A4') >= 19;
         push({
           key: `hostile-${p.slot}`, severity: yielding ? 3 : 2, area: 'conflict',
-          title: yielding ? `الگوی «تندی و عقب‌نشینی»: ${p.X} ← ${p.Y}` : `واکنش تند ${p.X} در بحث`,
+          title: yielding ? `الگوی تندی و عقب‌نشینی (${p.X} تند، ${p.Y} عقب‌نشین)` : `واکنش تند ${p.X} در بحث`,
           text: `${p.X} زودتر خشمگین می‌شود (پرخاشگری ${fa(p.a.fs('N2'))}) و در بحث کمتر کوتاه می‌آید (تبعیت ${fa(p.a.fs('A4'))}).${yielding ? ` از طرف دیگر ${p.Y} اهل مدارا و کوتاه‌آمدن است (تبعیت ${fa(p.b.fs('A4'))})؛ خطر آن است که ${p.Y} برای آرام کردن فضا همیشه عقب بنشیند و نیازهایش سرکوب شود.` : ''}`,
         }, p.slot,
         [`${p.X} در بحث‌ها از جمله‌های «تو همیشه/هرگز» پرهیز کند و هنگام عصبانیت ۲۰ دقیقه وقفه بگیرد.`, `${p.X} بعد از هر تندی، خودش پیش‌قدم ترمیم شود (عذرخواهی مشخص).`],
@@ -308,6 +322,16 @@ function facetPatterns(ctx) {
       }, p.slot,
       [`${p.X} نگرانی‌اش را به‌عنوان احساس خود بیان کند، نه اتهام («وقتی خبر ندارم نگران می‌شوم»).`],
       [`${p.Y} با شفافیت داوطلبانه (اطلاع از دیر رسیدن، برنامه‌ها) اعتماد ${p.X} را تقویت کند، بدون اینکه کنترل را بپذیرد.`]);
+    }
+    // ۲ب) اعتماد بسیار پایین (بدون نگرانی بالا) → دیر اعتماد کردن و بدگمانی
+    else if (p.a.fs('A1') <= 8) {
+      push({
+        key: `lowtrust-${p.slot}`, severity: 1, area: 'trust',
+        title: `دیر اعتماد کردن ${p.X}`,
+        text: `${p.X} به نیت دیگران دیرتر اعتماد می‌کند (اعتماد ${fa(p.a.fs('A1'))} از ۳۲)؛ ممکن است رفتارهای مبهم ${p.Y} را منفی تعبیر کند و برای اعتماد به شواهد بیشتری نیاز داشته باشد.`,
+      }, p.slot,
+      [`${p.X} پیش از نتیجه‌گیری درباره نیت ${p.Y}، برداشتش را به شکل پرسش مطرح کند («منظورت این بود که...؟»).`],
+      [`${p.Y} در قول‌ها و برنامه‌ها ثبات و شفافیت داشته باشد و بدگمانی ${p.X} را شخصی نکند.`]);
     }
     // ۳) تکانش‌وری + خویشتن‌داری پایین → خرج تکانشی
     if (p.a.fs('N5') >= 19 && p.a.fs('C5') <= 13) {
@@ -350,7 +374,7 @@ function facetPatterns(ctx) {
     push({
       key: 'affection-gap', severity: Math.abs(e1diff) >= 10 ? 2 : 1, area: 'affection',
       title: 'تفاوت در زبان ابراز محبت',
-      text: `${W} محبت را گرم‌تر و آشکارتر ابراز می‌کند (صمیمیت ${fa(Math.max(x1.fs('E1'), x2.fs('E1')))} در برابر ${fa(Math.min(x1.fs('E1'), x2.fs('E1')))}). ${W} ممکن است کم‌حرفی ${R} را کم‌علاقگی تعبیر کند و ${R} ممکن است از انتظار ابراز مداوم تحت فشار باشد.`,
+      text: `${W} محبت را گرم‌تر و آشکارتر ابراز می‌کند (صمیمیت: ${W} ${fa(Math.max(x1.fs('E1'), x2.fs('E1')))}، ${R} ${fa(Math.min(x1.fs('E1'), x2.fs('E1')))}). ${W} ممکن است کم‌حرفی ${R} را کم‌علاقگی تعبیر کند و ${R} ممکن است از انتظار ابراز مداوم تحت فشار باشد.`,
     }, slot,
     [`${W} شکل‌های عملی محبت ${R} (کمک، وقت، توجه) را ببیند و قدردانی کند.`],
     [`${R} روزانه دست‌کم یک نشانه کلامی یا لمسی از محبت را به عادت تبدیل کند.`]);
@@ -363,7 +387,7 @@ function facetPatterns(ctx) {
     push({
       key: 'feelings-talk', severity: 1, area: 'communication',
       title: 'گفت‌وگوی احساسی در برابر راه‌حل عملی',
-      text: `${W} بیشتر دوست دارد درباره احساسات حرف بزند و ${R} بیشتر به راه‌حل عملی گرایش دارد (احساسات: ${fa(Math.max(x1.fs('O3'), x2.fs('O3')))} در برابر ${fa(Math.min(x1.fs('O3'), x2.fs('O3')))}).`,
+      text: `${W} بیشتر دوست دارد درباره احساسات حرف بزند و ${R} بیشتر به راه‌حل عملی گرایش دارد (احساسات: ${W} ${fa(Math.max(x1.fs('O3'), x2.fs('O3')))}، ${R} ${fa(Math.min(x1.fs('O3'), x2.fs('O3')))}).`,
     }, o3diff > 0 ? 'p1' : 'p2',
     [`${W} پیش از شروع بگوید چه می‌خواهد: «فقط شنیدن» یا «کمک به تصمیم».`],
     [`${R} پیش از راه‌حل دادن، چند دقیقه فقط گوش دهد و احساس را بازتاب دهد.`]);
@@ -376,19 +400,20 @@ function facetPatterns(ctx) {
     push({
       key: 'values-gap', severity: Math.abs(o6diff) >= 10 ? 3 : 2, area: 'values',
       title: 'تفاوت در نگاه به ارزش‌ها و سنت‌ها',
-      text: `${R} به ارزش‌ها و سنت‌های تثبیت‌شده پایبندتر است و ${W} آماده‌تر به بازنگری در باورهاست (ارزش‌ها: ${fa(Math.max(x1.fs('O6'), x2.fs('O6')))} در برابر ${fa(Math.min(x1.fs('O6'), x2.fs('O6')))}). این تفاوت پیش از ازدواج باید درباره دین‌داری، نقش‌های هر یک از زوجین در خانواده، تربیت فرزند و رابطه با خانواده‌ها به‌صراحت گفت‌وگو شود.`,
+      text: `${R} به ارزش‌ها و سنت‌های تثبیت‌شده پایبندتر است و ${W} آماده‌تر به بازنگری در باورهاست (نمره ارزش‌ها: ${W} ${fa(Math.max(x1.fs('O6'), x2.fs('O6')))}، ${R} ${fa(Math.min(x1.fs('O6'), x2.fs('O6')))}). این تفاوت پیش از ازدواج باید درباره دین‌داری، نقش‌های هر یک از زوجین در خانواده، تربیت فرزند و رابطه با خانواده‌ها به‌صراحت گفت‌وگو شود.`,
     }, o6diff > 0 ? 'p1' : 'p2',
     [`${W} باورهای ${R} را بدون تحقیر بشنود و برای او توضیح دهد کدام تغییرها برایش واقعاً مهم است.`],
     [`${R} ارزش‌های غیرقابل مذاکره خود را مشخص و محدود کند و درباره بقیه گفت‌وگو را باز نگه دارد.`]);
   }
   // ۹) تصمیم‌گیری: قاطعیت بالای هر دو یا تفاوت زیاد
-  if (x1.fs('E3') >= 19 && x2.fs('E3') >= 19) {
+  const yieldsEasily = (z) => z.fs('A4') >= 22 || z.di('A') === 4;
+  if (x1.fs('E3') >= 22 && x2.fs('E3') >= 22 && x1.di('E') >= 2 && x2.di('E') >= 2 && !yieldsEasily(x1) && !yieldsEasily(x2)) {
     out.push({
       key: 'power', severity: 2, area: 'decisions',
       title: 'رقابت بر سر تصمیم‌گیری',
-      text: `هر دو نفر قاطع و پیش‌قدم‌اند (قاطعیت ${fa(x1.fs('E3'))} و ${fa(x2.fs('E3'))})؛ در تصمیم‌های مشترک احتمال کشمکش بر سر «حرف آخر» وجود دارد.`,
-      adviceP1: [`${P1} حوزه‌هایی را که تصمیمش با ${P2} است مشخص و به آن احترام بگذارد.`],
-      adviceP2: [`${P2} حوزه‌هایی را که تصمیمش با ${P1} است مشخص و به آن احترام بگذارد.`],
+      text: `هر دو نفر قاطع و پیش‌قدم‌اند (قاطعیت: ${P1} ${fa(x1.fs('E3'))}، ${P2} ${fa(x2.fs('E3'))})؛ در تصمیم‌های مشترک احتمال کشمکش بر سر «حرف آخر» وجود دارد.`,
+      adviceP1: [`${P1} همراه با ${P2} مشخص کند تصمیم کدام حوزه‌ها با کیست و به این تقسیم احترام بگذارد.`],
+      adviceP2: [`${P2} همراه با ${P1} مشخص کند تصمیم کدام حوزه‌ها با کیست و به این تقسیم احترام بگذارد.`],
     });
   } else if (Math.abs(x1.fs('E3') - x2.fs('E3')) >= 9) {
     const W = x1.fs('E3') > x2.fs('E3') ? P1 : P2;
@@ -409,7 +434,7 @@ function facetPatterns(ctx) {
     push({
       key: 'deliberation-gap', severity: 1, area: 'money',
       title: 'سرعت متفاوت در تصمیم‌های بزرگ',
-      text: `${S} پیش از تصمیم بسیار سنجیده فکر می‌کند و ${F} سریع‌تر تصمیم می‌گیرد (احتیاط ${fa(Math.max(x1.fs('C6'), x2.fs('C6')))} در برابر ${fa(Math.min(x1.fs('C6'), x2.fs('C6')))})؛ در خرید خانه، خودرو یا تصمیم‌های شغلی ممکن است یکی دیگری را عجول یا کند ببیند.`,
+      text: `${S} پیش از تصمیم بسیار سنجیده فکر می‌کند و ${F} سریع‌تر تصمیم می‌گیرد (احتیاط در تصمیم: ${S} ${fa(Math.max(x1.fs('C6'), x2.fs('C6')))}، ${F} ${fa(Math.min(x1.fs('C6'), x2.fs('C6')))})؛ در خرید خانه، خودرو یا تصمیم‌های شغلی ممکن است یکی دیگری را عجول یا کند ببیند.`,
     }, c6diff > 0 ? 'p1' : 'p2',
     [`${S} برای تصمیم‌ها مهلت مشخص بگذارد.`],
     [`${F} برای تصمیم‌های بزرگ، فرصت بررسی ${S} را محترم بشمارد.`]);
@@ -481,7 +506,10 @@ function scenarios(ctx) {
 
   // خانواده‌ها
   const o6d = x1.fs('O6') - x2.fs('O6');
-  const yielder = [x1, x2].map((z, i) => (z.fs('A4') >= 24 || z.di('A') === 4 ? (i === 0 ? P1 : P2) : null)).filter(Boolean);
+  const yielder = [x1, x2].map((z, i) => ((z.fs('A4') >= 24 && z.di('A') >= 2) || z.di('A') === 4 ? (i === 0 ? P1 : P2) : null)).filter(Boolean);
+  const yNote = yielder.length === 2
+    ? `${P1} و ${P2} هر دو به دلیل مدارای بالا باید «نه گفتن» محترمانه به خانواده خود را تمرین کنند.`
+    : (yielder.length ? `${yielder[0]} به دلیل مدارای بالا باید «نه گفتن» محترمانه به خانواده خود را بیشتر تمرین کند.` : '');
   if (Math.abs(o6d) >= 6) {
     const trad = o6d < 0 ? P1 : P2;
     const open = o6d < 0 ? P2 : P1;
@@ -491,13 +519,15 @@ function scenarios(ctx) {
       ...assign(trad === P1,
         `${trad} توضیح دهد کدام آداب برایش واقعاً مهم است و بقیه را قابل مذاکره بداند.`,
         `${open} به آداب مهم خانواده ${trad} احترام عملی بگذارد، حتی اگر با همه آن‌ها موافق نیست.`),
-      together: `قاعده پیشنهادی: هر نفر مرزها را با خانواده خودش مطرح می‌کند؛ درباره تعداد رفت‌وآمدها و نقش خانواده‌ها در تصمیم‌ها پیش از ازدواج توافق کنید.${yielder.length ? ` (${yielder.join(' و ')} به دلیل مدارای بالا، باید در «نه گفتن» به خانواده خود تمرین بیشتری کند.)` : ''}`,
+      together: `قاعده پیشنهادی: هر نفر مرزها را با خانواده خودش مطرح می‌کند؛ درباره تعداد رفت‌وآمدها و نقش خانواده‌ها در تصمیم‌ها پیش از ازدواج توافق کنید.${yNote ? ` ${yNote}` : ''}`,
     });
   } else {
     list.push({
       area: 'خانواده اصلی و خانواده همسر', severity: yielder.length ? 2 : 1,
       situation: yielder.length
-        ? `${yielder.join(' و ')} به دلیل مدارای بسیار بالا ممکن است خواسته‌های خانواده را بدون هماهنگی بپذیرد و همسر احساس کند در اولویت نیست.`
+        ? (yielder.length === 2
+          ? `${P1} و ${P2} هر دو به دلیل مدارای بسیار بالا ممکن است خواسته‌های خانواده‌ها را بدون هماهنگی با هم بپذیرند و هر کدام احساس کند در اولویت همسرش نیست.`
+          : `${yielder[0]} به دلیل مدارای بسیار بالا ممکن است خواسته‌های خانواده‌اش را بدون هماهنگی بپذیرد و ${yielder[0] === P1 ? P2 : P1} احساس کند در اولویت نیست.`)
         : 'نگاه دو نفر به سنت‌ها نزدیک است؛ چالش‌های احتمالی بیشتر از انتظارات خود خانواده‌ها ناشی می‌شود.',
       p1Response: `${P1} پیش از قول دادن به خانواده خود، با ${P2} هماهنگ کند.`,
       p2Response: `${P2} پیش از قول دادن به خانواده خود، با ${P1} هماهنگ کند.`,
@@ -556,18 +586,30 @@ function scenarios(ctx) {
     });
   }
 
-  // تربیت فرزند
+  // تربیت فرزند (جهت هر بُعد جداگانه و با نام)
   const par = (z) => ({ values: z.fs('O6'), tender: z.fs('A6'), structure: z.fs('C2') + z.fs('C3') });
   const q1 = par(x1);
   const q2 = par(x2);
   const parentIssues = [];
-  if (Math.abs(q1.values - q2.values) >= 6) parentIssues.push('ارزش‌ها و آداب تربیتی');
-  if (Math.abs(q1.tender - q2.tender) >= 6) parentIssues.push('سخت‌گیری در برابر دلسوزی');
-  if (Math.abs(q1.structure - q2.structure) >= 8) parentIssues.push('میزان قانون و برنامه برای کودک');
+  if (Math.abs(q1.values - q2.values) >= 6) {
+    const o = q1.values > q2.values ? P1 : P2;
+    const t = o === P1 ? P2 : P1;
+    parentIssues.push(`در ارزش‌ها و آداب تربیتی، ${t} احتمالاً سنتی‌تر و ${o} پذیراتر به روش‌های تازه است`);
+  }
+  if (Math.abs(q1.tender - q2.tender) >= 6) {
+    const soft = q1.tender > q2.tender ? P1 : P2;
+    const firm = soft === P1 ? P2 : P1;
+    parentIssues.push(`در برخورد با خطای کودک، ${soft} احتمالاً دلسوزتر و بخشنده‌تر و ${firm} منطقی‌تر و سخت‌گیرتر است`);
+  }
+  if (Math.abs(q1.structure - q2.structure) >= 8) {
+    const str = q1.structure > q2.structure ? P1 : P2;
+    const flex = str === P1 ? P2 : P1;
+    parentIssues.push(`در قانون و برنامه روزانه کودک، ${str} احتمالاً قاعده‌مندتر و ${flex} منعطف‌تر است`);
+  }
   list.push({
     area: 'تربیت فرزند و ارزش‌های خانوادگی', severity: parentIssues.length >= 2 ? 2 : (parentIssues.length ? 1 : 0),
     situation: parentIssues.length
-      ? `احتمال اختلاف در ${parentIssues.join('، ')}: ${q1.tender > q2.tender ? P1 : P2} احتمالاً مهربان‌تر و انعطاف‌پذیرتر و ${q1.tender > q2.tender ? P2 : P1} قاعده‌مندتر برخورد می‌کند؛ کودک ممکن است این تفاوت را میان والدین بازی دهد.`
+      ? `${parentIssues.join('؛ ')}. اگر این تفاوت‌ها از قبل هماهنگ نشود، کودک ممکن است آن را میان والدین بازی دهد.`
       : 'نگرش دو نفر در ابعاد مرتبط با تربیت نزدیک است؛ با این حال تعداد فرزند، زمان فرزندآوری و نقش هر نفر باید روشن شود.',
     p1Response: `${P1} سه اصل تربیتی غیرقابل مذاکره و سه اصل منعطف خود را بنویسد.`,
     p2Response: `${P2} سه اصل تربیتی غیرقابل مذاکره و سه اصل منعطف خود را بنویسد.`,
@@ -577,21 +619,40 @@ function scenarios(ctx) {
   // استرس و بحران
   const n1 = x1.di('N');
   const n2 = x2.di('N');
-  const H = x1.d.N.score >= x2.d.N.score ? P1 : P2;
-  const L = H === P1 ? P2 : P1;
-  const hx = H === P1 ? x1 : x2;
-  const lx = H === P1 ? x2 : x1;
-  const wantsTalk = (z) => z.fs('E1') + z.fs('O3') >= 38;
-  list.push({
-    area: 'استرس و بحران (کار، بیماری، فشار مالی)', severity: (n1 >= 3 && n2 >= 3) ? 3 : (Math.max(n1, n2) >= 3 ? 2 : 1),
-    situation: (n1 >= 3 && n2 >= 3)
-      ? 'در یک دوره پرفشار هر دو هم‌زمان نگران و کم‌طاقت می‌شوند؛ هیچ‌کدام ظرفیت آرام‌کردن دیگری را ندارد و بحث‌های کوچک بزرگ می‌شود.'
-      : `در یک دوره پرفشار، ${H} زودتر نگران و خسته می‌شود${wantsTalk(hx) ? ' و نیاز دارد حرف بزند و همراهی ببیند' : ' و ممکن است کناره‌گیری کند'}؛ ${L}${wantsTalk(lx) ? ' تلاش می‌کند با گفت‌وگو کمک کند' : ' ترجیح می‌دهد با راه‌حل عملی یا فضا دادن کمک کند'} و ممکن است نوع حمایت با نیاز ${H} جور نباشد.`,
-    ...assign(H === P1,
-      `${H} نوع حمایتی را که لازم دارد مشخص بخواهد و بخشی از آرام‌سازی را با مهارت‌های شخصی انجام دهد.`,
-      `${L} پیش از حمایت بپرسد: «الان چه کمکی بیشتر به دردت می‌خورد؛ شنیدن، راه‌حل یا کمی فضا؟»`),
-    together: 'یک «برنامه بحران» مشترک بنویسید: نشانه‌های فشار هر نفر، نوع حمایت مطلوب و منابع کمکی بیرونی (خانواده، دوست، مشاور).',
-  });
+  const nDiff = x1.d.N.score - x2.d.N.score;
+  const wantsTalk = (z) => z.fs('E1') + z.fs('O3') >= 40;
+  const severity = (n1 >= 3 && n2 >= 3) ? 3 : (Math.max(n1, n2) >= 3 ? 2 : 1);
+  const crisisTogether = 'یک «برنامه بحران» مشترک بنویسید: نشانه‌های فشار هر نفر، نوع حمایت مطلوب و منابع کمکی بیرونی (خانواده، دوست، مشاور).';
+  if (n1 >= 3 && n2 >= 3) {
+    list.push({
+      area: 'استرس و بحران (کار، بیماری، فشار مالی)', severity,
+      situation: `در یک دوره پرفشار، ${P1} و ${P2} هم‌زمان نگران و کم‌طاقت می‌شوند؛ هیچ‌کدام ظرفیت کافی برای آرام‌کردن دیگری ندارد و بحث‌های کوچک بزرگ می‌شود.`,
+      p1Response: `${P1} آرام‌سازی خودش را اول انجام دهد (تنفس، پیاده‌روی کوتاه) و سپس نوع حمایتی را که لازم دارد مشخص بخواهد.`,
+      p2Response: `${P2} آرام‌سازی خودش را اول انجام دهد و سپس بپرسد: «الان چه کمکی بیشتر به دردت می‌خورد؛ شنیدن، راه‌حل یا کمی فضا؟»`,
+      together: `${crisisTogether} چون هر دو زیر فشار زود برانگیخته می‌شوند، در دوره‌های پرفشار تصمیم‌های مهم را به تعویق بیندازید و از منابع بیرونی کمک بگیرید.`,
+    });
+  } else if (Math.abs(nDiff) < 10 && levelGroup(n1) === levelGroup(n2)) {
+    list.push({
+      area: 'استرس و بحران (کار، بیماری، فشار مالی)', severity,
+      situation: `واکنش ${P1} و ${P2} به فشار نزدیک به هم است؛ در بحران‌های واقعی (بیماری، مشکل مالی) چالش اصلی احتمالاً هماهنگ کردن نوع حمایت است، نه تفاوت شخصیتی.`,
+      p1Response: `${P1} بگوید در روزهای سخت چه نوع حمایتی برایش مؤثرتر است.`,
+      p2Response: `${P2} بگوید در روزهای سخت چه نوع حمایتی برایش مؤثرتر است.`,
+      together: crisisTogether,
+    });
+  } else {
+    const H = nDiff > 0 ? P1 : P2;
+    const L = H === P1 ? P2 : P1;
+    const hx = H === P1 ? x1 : x2;
+    const lx = H === P1 ? x2 : x1;
+    list.push({
+      area: 'استرس و بحران (کار، بیماری، فشار مالی)', severity,
+      situation: `در یک دوره پرفشار، ${H} زودتر نگران و خسته می‌شود${wantsTalk(hx) ? ' و نیاز دارد حرف بزند و همراهی ببیند' : ' و ممکن است کناره‌گیری کند'}؛ ${L}${wantsTalk(lx) ? ' تلاش می‌کند با گفت‌وگو کمک کند' : ' ترجیح می‌دهد با راه‌حل عملی یا فضا دادن کمک کند'} و ممکن است نوع حمایت با نیاز ${H} جور نباشد.`,
+      ...assign(H === P1,
+        `${H} نوع حمایتی را که لازم دارد مشخص بخواهد و بخشی از آرام‌سازی را با مهارت‌های شخصی انجام دهد.`,
+        `${L} پیش از حمایت بپرسد: «الان چه کمکی بیشتر به دردت می‌خورد؛ شنیدن، راه‌حل یا کمی فضا؟»`),
+      together: crisisTogether,
+    });
+  }
 
   return list.sort((a, b) => b.severity - a.severity);
 }
@@ -712,7 +773,12 @@ function sessionPlan(risks, patterns, ctx) {
     if (t && !order.includes(t)) order.push(t);
   }
   for (const t of ['family', 'communication', 'affection', 'C', 'O']) if (!order.includes(t)) order.push(t);
-  const middle = order.slice(0, 4).map((t, i) => ({ n: i + 2, ...SESSION_TOPICS[t], topic: t }));
+  const middle = order.slice(0, 4).map((t, i) => {
+    const r = risks.find((z) => z.topic === t);
+    const pt = patterns.find((z) => (z.area === 'affection' ? 'affection' : (z.area === 'trust' ? 'trust' : null)) === t);
+    const focus = r ? `در این زوج: ${r.title} — ${r.focus}` : (pt ? `در این زوج: ${pt.title} — ${pt.adviceP1[0] || pt.adviceP2[0] || ''}` : '');
+    return { n: i + 2, ...SESSION_TOPICS[t], topic: t, focus };
+  });
   return [
     {
       n: 1, topic: 'intro',
@@ -720,6 +786,7 @@ function sessionPlan(risks, patterns, ctx) {
       goals: [`ارائه نقاط قوت ${ctx.P1} و ${ctx.P2} و نقاط قوت مشترک پیش از تفاوت‌ها`, 'آموزش روانی: تفاوت شخصیتی «نقص» نیست؛ سطح مهارت‌ها تعیین‌کننده است', 'مرور ملاحظات اعتبار و پرسش درباره تجربه پاسخ‌دهی'],
       exercises: ['هر نفر نیم‌رخ خود را بخواند و حدس بزند نیم‌رخ دیگری چگونه است؛ سپس مقایسه'],
       homework: ['هر نفر سه نقطه قوت طرف مقابل را بنویسد و در جلسه بعد بخواند'],
+      focus: ctx.topRisk ? `در این زوج، پیش از ورود به «${ctx.topRisk}» ابتدا نقاط قوت هر دو نفر بازخورد داده شود.` : '',
     },
     ...middle,
     {
@@ -728,6 +795,7 @@ function sessionPlan(risks, patterns, ctx) {
       goals: ['مرور و امضای توافق‌های مشترک', 'پیش‌بینی موقعیت‌های پرخطر سال اول ازدواج', 'تعیین جلسه پیگیری ۳ تا ۶ ماه پس از ازدواج'],
       exercises: ['نوشتن «برنامه پیشگیری از عود تعارض» برای سه حوزه پرخطر'],
       homework: ['بازبینی ماهانه توافق‌ها در خانه'],
+      focus: '',
     },
   ];
 }
@@ -749,7 +817,7 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
   const v2 = r2.validity || { status: 'valid', flags: [] };
   const vText = { valid: 'معتبر', caution: 'نیازمند احتیاط', invalid: 'نامعتبر' };
   for (const [nm, v] of [[P1, v1], [P2, v2]]) {
-    vItems.push({ name: nm, status: v.status, label: vText[v.status] || v.status, flags: (v.flags || []).map((f) => f.text) });
+    vItems.push({ name: nm, status: v.status, label: vText[v.status] || v.status, flags: (v.flags || []).map((f) => fa(f.text)) });
   }
   const anyInvalid = v1.status === 'invalid' || v2.status === 'invalid';
   const anyCaution = v1.status !== 'valid' || v2.status !== 'valid';
@@ -776,11 +844,14 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
     const lvl = facetGapLevel(diff);
     const Hn = diff >= 0 ? P1 : P2;
     const Ln = diff >= 0 ? P2 : P1;
+    const hs = Math.max(f1.score, f2.score);
+    const ls = Math.min(f1.score, f2.score);
+    const meaningHL = String(FACET_GAP_MEANING[f1.code] || '').replace(/\{H\}/g, Hn).replace(/\{L\}/g, Ln);
     return {
       code: f1.code, name: f1.name, short: f1.short, p1: f1.score, p2: f2.score, diff: Math.abs(diff), level: lvl,
       text: lvl === 0
-        ? `${P1} و ${P2} در «${f1.short}» هم‌سطح‌اند (${fa(f1.score)} و ${fa(f2.score)}).`
-        : `${Hn} در «${f1.short}» ${GAP_WORD[lvl]} بالاتر از ${Ln} است (${fa(Math.max(f1.score, f2.score))} در برابر ${fa(Math.min(f1.score, f2.score))} از ۳۲)؛ ${FACET_GAP_MEANING[f1.code] || ''}`,
+        ? `${P1} و ${P2} در «${f1.short}» هم‌سطح‌اند (${P1} ${fa(f1.score)}، ${P2} ${fa(f2.score)} از ۳۲).`
+        : `${Hn} در «${f1.short}» ${GAP_WORD[lvl]} بالاتر از ${Ln} است (${Hn} ${fa(hs)}، ${Ln} ${fa(ls)} از ۳۲)؛ ${meaningHL}`,
     };
   });
   const widestFacets = facetRows.slice().sort((a, b) => b.diff - a.diff).filter((f) => f.level >= 1).slice(0, 6);
@@ -790,26 +861,23 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
   const prof1 = personTraitProfile(r1, P1, P2);
   const prof2 = personTraitProfile(r2, P2, P1);
 
-  // نقاط قوت مشترک رابطه
+  // نقاط قوت مشترک رابطه (فقط ادعاهایی که با سطح هنجاردار عامل‌ها پشتیبانی می‌شوند)
   const sharedStrengths = [];
   const i = (x, c) => x.di(c);
   if (i(x1, 'N') <= 1 && i(x2, 'N') <= 1) sharedStrengths.push({ title: 'آرامش مشترک', text: `${P1} و ${P2} هر دو زیر فشار پایدارند؛ این مهم‌ترین عامل شخصیتی محافظ در ازدواج است.` });
   else if (Math.min(i(x1, 'N'), i(x2, 'N')) <= 1) {
     const calm = x1.d.N.score <= x2.d.N.score ? P1 : P2;
-    sharedStrengths.push({ title: 'وجود یک لنگر آرامش', text: `${calm} می‌تواند در بحران‌ها تکیه‌گاه آرامش رابطه باشد، به شرط آنکه احساسات طرف مقابل را تأیید کند.` });
-  }
-  if (i(x1, 'A') >= 3 && i(x2, 'A') >= 3) sharedStrengths.push({ title: 'همدلی و گذشت دوطرفه', text: 'هر دو اهل همکاری و احترام‌اند؛ زمینه عالی برای حل مسالمت‌آمیز تعارض.' });
-  else if (i(x1, 'A') >= 2 && i(x2, 'A') >= 2) sharedStrengths.push({ title: 'سازگاری کافی', text: 'هر دو در محدوده متوسط یا بالای سازگاری‌اند؛ توان مصالحه در رابطه وجود دارد.' });
-  if (i(x1, 'C') >= 3 && i(x2, 'C') >= 3) sharedStrengths.push({ title: 'تعهد و نظم مشترک', text: 'هر دو قابل اتکا و برنامه‌ریزند؛ مدیریت مالی و خانه پشتوانه محکمی دارد.' });
+    sharedStrengths.push({ title: 'وجود یک لنگر آرامش', text: `${calm} می‌تواند در بحران‌ها تکیه‌گاه آرامش رابطه باشد، به شرط آنکه احساسات ${calm === P1 ? P2 : P1} را تأیید کند و آن را کوچک نشمارد.` });
+  } else if (i(x1, 'N') <= 2 && i(x2, 'N') <= 2) sharedStrengths.push({ title: 'تعادل هیجانی هر دو', text: `واکنش هیجانی ${P1} و ${P2} در محدوده معمول است؛ هیچ‌کدام زیر فشارهای عادی به‌آسانی از کنترل خارج نمی‌شود.` });
+  if (i(x1, 'A') >= 3 && i(x2, 'A') >= 3) sharedStrengths.push({ title: 'همدلی و گذشت دوطرفه', text: `${P1} و ${P2} هر دو اهل همکاری و احترام‌اند؛ زمینه مناسبی برای حل مسالمت‌آمیز تعارض وجود دارد.` });
+  else if (i(x1, 'A') >= 2 && i(x2, 'A') >= 2) sharedStrengths.push({ title: 'توان مصالحه', text: `${P1} و ${P2} هر دو در محدوده متوسط یا بالای سازگاری‌اند؛ توان مصالحه در رابطه وجود دارد.` });
+  if (i(x1, 'C') >= 3 && i(x2, 'C') >= 3) sharedStrengths.push({ title: 'تعهد و نظم مشترک', text: `${P1} و ${P2} هر دو قابل اتکا و برنامه‌ریزند؛ مدیریت مالی و امور خانه پشتوانه محکمی دارد.` });
   for (const d of domains) {
-    if (d.gapLevel === 0 && (d.code === 'E' || d.code === 'O')) sharedStrengths.push({ title: `هم‌سویی در ${d.plain}`, text: d.frictionText });
+    if (d.gapLevel === 0 && d.friction === 0 && (d.code === 'E' || d.code === 'O')) sharedStrengths.push({ title: `هم‌سویی در ${d.plain}`, text: d.frictionText });
   }
-  if (Math.abs(x1.fs('O6') - x2.fs('O6')) <= 3) sharedStrengths.push({ title: 'نگاه نزدیک به ارزش‌ها', text: `نمره ارزش‌ها (O6) دو نفر نزدیک است (${fa(x1.fs('O6'))} و ${fa(x2.fs('O6'))})؛ زمینه مشترک برای تصمیم‌های ارزشی.` });
-  if (x1.fs('E1') >= 19 && x2.fs('E1') >= 19) sharedStrengths.push({ title: 'گرمی عاطفی دوطرفه', text: 'هر دو محبت را گرم و آشکار ابراز می‌کنند.' });
-  if (x1.fs('A2') >= 19 && x2.fs('A2') >= 19) sharedStrengths.push({ title: 'صداقت دوطرفه', text: 'هر دو صادق و بی‌ریا هستند؛ پایه خوبی برای اعتماد.' });
-  for (const f of closestFacets.slice(0, 2)) {
-    sharedStrengths.push({ title: `شباهت در ${f.short}`, text: f.text });
-  }
+  if (Math.abs(x1.fs('O6') - x2.fs('O6')) <= 3) sharedStrengths.push({ title: 'نگاه نزدیک به ارزش‌ها', text: `نمره ارزش‌ها (O6) دو نفر نزدیک است (${P1} ${fa(x1.fs('O6'))}، ${P2} ${fa(x2.fs('O6'))})؛ زمینه مشترکی برای تصمیم‌های ارزشی مثل دین‌داری، نقش‌ها و تربیت فرزند وجود دارد.` });
+  if (x1.fs('E1') >= 22 && x2.fs('E1') >= 22 && i(x1, 'E') >= 2 && i(x2, 'E') >= 2) sharedStrengths.push({ title: 'گرمی عاطفی دوطرفه', text: `${P1} و ${P2} هر دو محبت را گرم و آشکار ابراز می‌کنند.` });
+  if (x1.fs('A2') >= 24 && x2.fs('A2') >= 24 && i(x1, 'A') >= 2 && i(x2, 'A') >= 2) sharedStrengths.push({ title: 'صداقت دوطرفه', text: `${P1} و ${P2} هر دو صادق و بی‌ریا هستند؛ پایه خوبی برای اعتماد.` });
   sharedStrengths.push({ title: 'انگیزه برای آماده‌شدن', text: `${P1} و ${P2} پیش از ازدواج به مشاوره آمده‌اند؛ این آمادگی برای یادگیری خود یک عامل محافظ مهم است.` });
 
   // حوزه‌های خطر (اولویت‌بندی)
@@ -823,7 +891,7 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
   }
   const topicOf = { affection: 'affection', trust: 'trust', values: 'O', conflict: 'A', money: 'C', decisions: 'A', work: 'C', communication: 'communication', support: 'communication' };
   for (const p of patterns) {
-    if (p.severity >= 2) risks.push({ score: p.severity * 25, topic: topicOf[p.area] || null, title: p.title, why: p.text, focus: (p.adviceP1[0] || p.adviceP2[0] || '') });
+    if (p.severity >= 2) risks.push({ score: p.severity * 25 + (p.area === 'conflict' ? 5 : 0), topic: topicOf[p.area] || null, title: p.title, why: p.text, focus: (p.adviceP1[0] || p.adviceP2[0] || '') });
   }
   risks.sort((a, b) => b.score - a.score);
   // هر موضوع فقط یک بار (بالاترین امتیاز) در فهرست اولویت‌ها می‌آید
@@ -843,26 +911,35 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
 
   const daily = scenarios(ctx);
 
-  // برنامه عمل
-  const p1Tasks = [];
-  const p2Tasks = [];
+  // برنامه عمل: به ترتیب اولویت بالینی (الگوهای شدید و عامل‌های پراصطکاک اول، سپس روی دیگر نقاط قوت)
+  const cand1 = [];
+  const cand2 = [];
   const sharedAgreements = [];
-  for (const d of domains.slice().sort((a, b) => b.friction - a.friction)) {
-    p1Tasks.push(...d.adviceP1);
-    p2Tasks.push(...d.adviceP2);
-    sharedAgreements.push(...d.shared);
+  const addC = (arr, items, pr) => items.forEach((t, k) => arr.push({ t, pr: pr - k * 0.1 }));
+  for (const d of domains) {
+    const pr = d.friction * 25 + weight[d.code];
+    addC(cand1, d.adviceP1, pr);
+    addC(cand2, d.adviceP2, pr);
+    const coveredByScenario = d.code === 'C' && daily.some((z) => z.area === 'کارهای خانه و نظم' && z.severity >= 2);
+    if (d.friction >= 1 && !coveredByScenario) d.shared.forEach((t) => sharedAgreements.push({ t, pr }));
   }
-  for (const p of patterns) { p1Tasks.push(...p.adviceP1); p2Tasks.push(...p.adviceP2); }
-  for (const sh of prof1.shadows) { p1Tasks.push(sh.selfAction); p2Tasks.push(sh.partnerAction); }
-  for (const sh of prof2.shadows) { p2Tasks.push(sh.selfAction); p1Tasks.push(sh.partnerAction); }
-  p1Tasks.push(`${P1} هر روز دست‌کم یک قدردانی مشخص از ${P2} بیان کند.`);
-  p2Tasks.push(`${P2} هر روز دست‌کم یک قدردانی مشخص از ${P1} بیان کند.`);
-  sharedAgreements.push('جلسه هفتگی ۳۰ دقیقه‌ای رابطه: مرور هفته، یک قدردانی، یک موضوع برای بهبود و برنامه هفته بعد.');
-  for (const s of daily.filter((z) => z.severity >= 2)) sharedAgreements.push(`${s.area}: ${s.together}`);
+  for (const p of patterns) {
+    const pr = p.severity * 25 + (p.area === 'conflict' ? 12 : 0);
+    addC(cand1, p.adviceP1, pr);
+    addC(cand2, p.adviceP2, pr);
+  }
+  for (const sh of prof1.shadows) { cand1.push({ t: sh.selfAction, pr: sh.level === 'domain' ? 45 : 30 }); cand2.push({ t: sh.partnerAction, pr: sh.level === 'domain' ? 40 : 25 }); }
+  for (const sh of prof2.shadows) { cand2.push({ t: sh.selfAction, pr: sh.level === 'domain' ? 45 : 30 }); cand1.push({ t: sh.partnerAction, pr: sh.level === 'domain' ? 40 : 25 }); }
+  cand1.push({ t: `${P1} هر روز دست‌کم یک قدردانی مشخص از ${P2} بیان کند.`, pr: 20 });
+  cand2.push({ t: `${P2} هر روز دست‌کم یک قدردانی مشخص از ${P1} بیان کند.`, pr: 20 });
+  for (const d of domains) if (d.friction === 0) d.shared.forEach((t) => sharedAgreements.push({ t, pr: 15 }));
+  sharedAgreements.push({ t: 'جلسه هفتگی ۳۰ دقیقه‌ای رابطه: مرور هفته، یک قدردانی، یک موضوع برای بهبود و برنامه هفته بعد.', pr: 30 });
+  for (const sc of daily.filter((z) => z.severity >= 2)) sharedAgreements.push({ t: `${sc.area}: ${sc.together}`, pr: sc.severity * 20 });
+  const byPr = (arr) => uniq(arr.slice().sort((a, b) => b.pr - a.pr).map((z) => z.t));
   const actionPlan = {
-    p1: uniq(p1Tasks).slice(0, 12),
-    p2: uniq(p2Tasks).slice(0, 12),
-    shared: uniq(sharedAgreements).slice(0, 10),
+    p1: byPr(cand1).slice(0, 10),
+    p2: byPr(cand2).slice(0, 10),
+    shared: byPr(sharedAgreements).slice(0, 8),
   };
 
   const communication = {
@@ -870,18 +947,18 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
     p2: communicationGuide(x2, x1, P2, P1),
   };
 
-  const sessions = sessionPlan(rankedRisks, patterns, ctx);
+  const sessions = sessionPlan(rankedRisks.filter((r) => r.topic), patterns, { ...ctx, topRisk: (rankedRisks.find((r) => r.topic) || {}).title });
 
   // پرسش‌های ویژه متخصص
   const clinicianQuestions = uniq([
-    ...comparison.counselingQuestions,
+    ...comparison.counselingQuestions.map((q) => fa(q).replace(/«شاخص /g, '«')),
     `از ${P1} و ${P2} جداگانه بپرسید: کدام بخش‌های این تحلیل را درباره خود و دیگری دقیق می‌دانند و کدام را نه؟`,
     'الگوی حل تعارض و ابراز محبت در خانواده اصلی هر نفر چگونه بوده است؟ کدام را می‌خواهند تکرار کنند و کدام را نه؟',
     'انتظار هر نفر از نقش‌ها (درآمد، کار خانه، مراقبت از فرزند، تصمیم‌گیری) چیست؟',
     'تجربه‌های قبلی رابطه، شکست یا آسیب عاطفی که بر اعتماد امروز اثر دارد چیست؟',
     'درباره فرزندآوری (زمان، تعداد) و محل زندگی پس از ازدواج چه توافقی دارند؟',
     'وضعیت اشتغال، درآمد، بدهی‌ها و تعهدات مالی هر نفر چیست و آیا کامل با هم در میان گذاشته شده است؟',
-    ...patterns.filter((p) => p.severity >= 2).map((p) => `درباره «${p.title}»: نمونه‌ای واقعی از این الگو در رابطه فعلی‌تان بگویید.`),
+    ...patterns.filter((p) => p.severity >= 2).map((p) => `${p.title}: از هر دو بخواهید نمونه‌ای واقعی از این الگو در رابطه فعلی‌شان بگویند.`),
     'پرسش‌های مربوط به امنیت، خشونت یا کنترل را جداگانه و محرمانه با هر نفر مطرح کنید.',
   ]);
 
@@ -892,26 +969,39 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
   ];
   if (x1.di('A') <= 1 && x2.di('A') <= 1 && x1.di('N') >= 3 && x2.di('N') >= 3) {
     redFlags.unshift({ level: 'high', who: 'هر دو', text: 'ترکیب حساسیت هیجانی بالا و سازگاری پایین در هر دو نفر.', action: 'ارزیابی عمیق الگوی تعارض، سابقه درگیری‌های شدید و امنیت رابطه؛ مداخله فشرده مهارت‌های تنظیم هیجان پیش از ازدواج توصیه می‌شود.' });
+  } else if (x1.di('N') >= 3 && x2.di('N') >= 3) {
+    redFlags.push({ level: 'medium', who: 'هر دو', text: 'حساسیت هیجانی بالا در هر دو نفر.', action: 'علاوه بر غربالگری فردی، الگوی «تشدید دوطرفه» را در بازسازی آخرین بحث جدی بررسی کنید و پیش از تمرکز بر موضوعات محتوایی، مهارت وقفه و آرام‌سازی را آموزش دهید.' });
   }
 
   // خلاصه اجرایی
-  const topGaps = domains.filter((d) => d.higher !== 'tie').sort((a, b) => b.gapLevel - a.gapLevel || b.friction - a.friction).slice(0, 2);
+  const topStrengths = (r, prof) => {
+    const ext = (c) => Math.abs(BAND_IDX[r.domains.find((d) => d.code === c).bandKey] - 2);
+    return prof.strengths.filter((z) => DOMAIN_ORDER.includes(z.code)).sort((a, b) => ext(b.code) - ext(a.code)).slice(0, 2).map((z) => z.title).join(' و ');
+  };
+  const topGaps = domains.filter((d) => d.higher !== 'tie' && d.gapLevel >= 1).sort((a, b) => b.gapLevel - a.gapLevel || b.friction - a.friction).slice(0, 2);
+  const levelRisk = (x1.di('N') >= 3 && x2.di('N') >= 3) || (x1.di('A') <= 1 && x2.di('A') <= 1) || x1.di('N') === 4 || x2.di('N') === 4;
+  const keyRisk = rankedRisks.find((r) => r.topic);
   const executiveSummary = [
-    `شاخص کلی هم‌خوانی ${P1} و ${P2} ${fa(comparison.overallScore)} از ۱۰۰ است (${comparison.overallLabel}). این عدد جهت‌دهنده است، نه پیش‌بینی؛ کیفیت رابطه بیش از هر چیز به مهارت‌های تنظیم هیجان، حل تعارض و تعهد دو نفر بستگی دارد.`,
+    `شاخص کلی هم‌خوانی ${P1} و ${P2} ${fa(comparison.overallScore)} از ۱۰۰ است (${comparison.overallLabel.replace(/\s*\((.*?)\)/, ' — $1')}). این شاخص میزان شباهت دو نیم‌رخ را نشان می‌دهد و پیش‌بینی نیست؛ کیفیت رابطه بیش از هر چیز به مهارت‌های تنظیم هیجان، حل تعارض و تعهد دو نفر بستگی دارد.${levelRisk ? ' توجه: در این زوج سطح برخی ویژگی‌ها (نه فقط تفاوت آن‌ها) عامل خطر است و شاخص شباهت آن را نشان نمی‌دهد.' : ''}`,
+    keyRisk ? `مهم‌ترین نکته بالینی (${keyRisk.title}): ${keyRisk.why}` : 'حوزه پرخطر برجسته‌ای در سطح شخصیت دیده نمی‌شود.',
     topGaps.length
       ? `مهم‌ترین تفاوت‌ها: ${topGaps.map((d) => d.headline).join(' ')}`
       : `${P1} و ${P2} در هر پنج عامل اصلی نیم‌رخ نزدیکی دارند؛ تفاوت‌های مهم‌تر در سطح خرده‌مقیاس‌ها دیده می‌شود.`,
-    `نقاط قوت اصلی رابطه: ${sharedStrengths.slice(0, 3).map((s) => s.title).join('، ')}.`,
+    `نقاط قوت اصلی رابطه: ${sharedStrengths.slice(0, 3).map((z) => z.title).join('، ')}. نقاط قوت برجسته ${P1}: ${topStrengths(r1, prof1)}؛ نقاط قوت برجسته ${P2}: ${topStrengths(r2, prof2)}.`,
     rankedRisks.length
       ? `اولویت‌های کار مشاوره‌ای: ${rankedRisks.slice(0, 3).map((r) => `«${r.title}»`).join('، ')}.`
-      : 'حوزه پرخطر برجسته‌ای دیده نمی‌شود؛ کار مشاوره‌ای بر تقویت مهارت‌ها و روشن کردن انتظارات متمرکز شود.',
-    `نخستین گام پیشنهادی برای ${P1}: ${actionPlan.p1[0] || '—'}`,
-    `نخستین گام پیشنهادی برای ${P2}: ${actionPlan.p2[0] || '—'}`,
+      : 'کار مشاوره‌ای بر تقویت مهارت‌ها و روشن کردن انتظارات متمرکز شود.',
   ];
-  if (anyInvalid) executiveSummary.unshift('هشدار: دست‌کم یکی از پاسخ‌نامه‌ها نامعتبر است؛ همه یافته‌های زیر مشروط به تأیید در مصاحبه است.');
+  if (!anyInvalid) {
+    executiveSummary.push(`نخستین گام پیشنهادی برای ${P1}: ${actionPlan.p1[0] || '—'}`);
+    executiveSummary.push(`نخستین گام پیشنهادی برای ${P2}: ${actionPlan.p2[0] || '—'}`);
+  } else {
+    executiveSummary.unshift('هشدار: دست‌کم یکی از پاسخ‌نامه‌ها نامعتبر است؛ بخش‌های تفسیری تا اجرای مجدد آزمون در نسخه چاپی نمایش داده نمی‌شوند و هیچ یافته‌ای نباید مبنای تصمیم قرار گیرد.');
+  }
 
   return {
-    version: '1.0',
+    version: '1.1',
+    suppressed: anyInvalid,
     generatedAt: opts.now || new Date().toISOString(),
     p1Name: P1,
     p2Name: P2,

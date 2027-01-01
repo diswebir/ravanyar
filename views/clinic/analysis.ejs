@@ -1,5 +1,7 @@
 <%- include('../partials/head', { title, printMode }) %>
 <%
+  let secNo = 0;
+  const num = () => fmt.num(++secNo);
   const vCls = { valid: 'b-ok', caution: 'b-warn', invalid: 'b-danger' };
   const vText = { valid: 'معتبر', caution: 'نیازمند احتیاط', invalid: 'نامعتبر' };
   const person = { name: n.name, strengths: n.strengths, shadows: n.shadows };
@@ -34,19 +36,20 @@
   </header>
 
   <section class="an-section">
-    <h2><span class="an-num">۱</span> خلاصه نیم‌رخ</h2>
+    <h2><span class="an-num"><%= num() %></span> خلاصه نیم‌رخ</h2>
     <% n.summary.forEach((t) => { %><p><%= t %></p><% }) %>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۲</span> ملاحظات اعتبار</h2>
+    <h2><span class="an-num"><%= num() %></span> ملاحظات اعتبار</h2>
     <p><%= n.validity.advice %></p>
     <% if (n.validity.items.length) { %><ul class="an-list"><% n.validity.items.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } %>
   </section>
 
+  <% if (!n.suppressed) { %>
   <section class="an-section an-break">
     <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
-    <h2><span class="an-num">۳</span> تفسیر عامل‌ها و خرده‌مقیاس‌ها</h2>
+    <h2><span class="an-num"><%= num() %></span> تفسیر عامل‌ها و خرده‌مقیاس‌ها</h2>
     <% n.domains.forEach((d) => { %>
       <div class="an-block">
         <h3><%= d.plain %> <small class="an-muted">(<%= d.name %>، <%= d.code %>)</small> — <%= fmt.num(d.score) %> از <%= fmt.num(d.maxScore) %> «<%= d.band %>»</h3>
@@ -60,67 +63,75 @@
     <% }) %>
   </section>
 
-  <section class="an-section an-break">
-    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
-    <h2><span class="an-num">۴</span> نقاط قوت</h2>
+  <section class="an-section">
+    <h2><span class="an-num"><%= num() %></span> نقاط قوت</h2>
     <%- include('../partials/analysis-traits', { person, mode: 'strengths', partnerTerm: '', partnerActionTerm: '' }) %>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۵</span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز ناشی از شدت زیاد یک ویژگی</h2>
+    <h2><span class="an-num"><%= num() %></span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز ناشی از شدت زیاد یک ویژگی</h2>
     <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر شریک زندگی و اطرافیان', partnerActionTerm: 'آنچه اطرافیان می‌توانند انجام دهند' }) %>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۶</span> آسیب‌پذیری‌ها</h2>
+    <h2><span class="an-num"><%= num() %></span> آسیب‌پذیری‌ها</h2>
     <ul class="an-list"><% n.vulnerabilities.forEach((t) => { %><li><%= t %></li><% }) %></ul>
   </section>
 
-  <section class="an-section an-break">
-    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
-    <h2><span class="an-num">۷</span> سبک رابطه</h2>
+  <section class="an-section">
+    <h2><span class="an-num"><%= num() %></span> سبک رابطه</h2>
     <ul class="an-list"><% n.relationshipStyle.forEach((t) => { %><li><%= t %></li><% }) %></ul>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۸</span> سبک کار و تحصیل</h2>
+    <h2><span class="an-num"><%= num() %></span> سبک کار و تحصیل</h2>
     <ul class="an-list"><% n.workStyle.forEach((t) => { %><li><%= t %></li><% }) %></ul>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۹</span> توصیه‌های مشاوره‌ای</h2>
+    <h2><span class="an-num"><%= num() %></span> توصیه‌های مشاوره‌ای</h2>
     <ol class="an-list"><% n.recommendations.forEach((t) => { %><li><%= t %></li><% }) %></ol>
   </section>
 
+  <% } else { %>
+  <section class="an-section">
+    <h2><span class="an-num"><%= num() %></span> تفسیر بالینی تا اجرای مجدد آزمون</h2>
+    <div class="alert alert-error"><div class="alert-body">به دلیل نامعتبر بودن پاسخ‌نامه، بخش‌های تفسیری (عامل‌ها، نقاط قوت، روی دیگر نقاط قوت، آسیب‌پذیری‌ها، سبک رابطه و توصیه‌ها) نمایش داده نمی‌شوند تا یافته‌های غیرقابل اتکا مبنای جلسه قرار نگیرند.</div></div>
+    <ol class="an-list">
+      <li>علت را در گفت‌وگویی کوتاه و بدون قضاوت بررسی کنید: خستگی، عجله، سوءبرداشت از سؤال‌ها، مقاومت یا نگرانی از نتیجه.</li>
+      <li>آزمون را در شرایط آرام و با زمان کافی دوباره اجرا کنید؛ سپس این تحلیل دوباره تولید می‌شود.</li>
+    </ol>
+  </section>
+  <% } %>
   <div class="an-clinician-divider">
     <strong>بخش ویژه متخصص</strong>
-    <span>بخش‌های ۱۰ تا ۱۳ برای استفاده روان‌شناس است.</span>
+    <span>بخش‌های بعدی این سند برای استفاده روان‌شناس است و نیازی به ارائه مستقیم به مراجع ندارد.</span>
   </div>
 
   <section class="an-section">
-    <h2><span class="an-num">۱۰</span> پرسش‌های ویژه متخصص</h2>
+    <h2><span class="an-num"><%= num() %></span> پرسش‌های ویژه متخصص</h2>
     <ol class="an-list"><% n.clinicianQuestions.forEach((q) => { %><li><%= q %></li><% }) %></ol>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۱۱</span> پرچم‌های قرمز و نیاز به ارزیابی تکمیلی</h2>
+    <h2><span class="an-num"><%= num() %></span> پرچم‌های قرمز و نیاز به ارزیابی تکمیلی</h2>
     <% if (!n.redFlags.length) { %><p class="an-muted">بر اساس نمره‌ها، پرچم قرمزی شناسایی نشد. غربالگری معمول مصاحبه بالینی را انجام دهید.</p><% } %>
     <% n.redFlags.forEach((f) => { %>
       <div class="an-block an-flag">
-        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'فوری' : 'بررسی' %></span> <%= f.text %></h4>
+        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'اولویت بالا' : 'نیازمند بررسی' %></span> <%= f.text %></h4>
         <p><%= f.action %></p>
       </div>
     <% }) %>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۱۲</span> مبانی علمی، محدودیت‌ها و بیانیه</h2>
+    <h2><span class="an-num"><%= num() %></span> مبانی علمی، محدودیت‌ها و بیانیه</h2>
     <ul class="an-list an-small"><% n.basis.forEach((b) => { %><li><%= b %></li><% }) %></ul>
     <div class="disclaimer-box"><strong>بیانیه علمی و حرفه‌ای:</strong> <%= n.disclaimer %></div>
   </section>
 
   <section class="an-section">
-    <h2><span class="an-num">۱۳</span> یادداشت‌های متخصص</h2>
+    <h2><span class="an-num"><%= num() %></span> یادداشت‌های متخصص</h2>
     <% if (a.psychologist_note) { %>
       <p class="an-note-saved"><%= a.psychologist_note %></p>
     <% } else { %>

@@ -1,0 +1,105 @@
+'use strict';
+// آزمون‌های بازگشتی حاصل از دورهای بازبینی سه‌گانه (روان‌سنج، زوج‌درمانگر، ویراستار فارسی)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { synthByBand } = require('../fixtures/synthResult');
+const { buildCoupleNarrative } = require('../../src/assessment/coupleNarrative');
+const { buildIndividualNarrative } = require('../../src/assessment/clinicalNarrative');
+
+const NOW = '2027-01-01T14:00:00Z';
+const avg = { N: 'a', E: 'a', O: 'a', A: 'a', C: 'a' };
+function strings(obj, out = []) {
+  if (typeof obj === 'string') out.push(obj);
+  else if (Array.isArray(obj)) obj.forEach((v) => strings(v, out));
+  else if (obj && typeof obj === 'object') Object.values(obj).forEach((v) => strings(v, out));
+  return out;
+}
+
+test('هر دو N خیلی بالا: نفر پایین‌تر «آرام» توصیف نمی‌شود و سناریوی بحران متقارن است', () => {
+  const a = synthByBand({ ...avg, N: 'vh' }, { N3: 26 }, { seed: 'a' });
+  const b = synthByBand({ ...avg, N: 'h' }, {}, { seed: 'b' });
+  const n = buildCoupleNarrative(a, b, 'امیر رحیمی', 'سارا کریمی', { now: NOW });
+  const N = n.domains.find((d) => d.code === 'N');
+  assert.ok(!/آرام‌تر می‌ماند|زیر فشار آرام می‌ماند/.test(N.meaning), N.meaning);
+  assert.ok(N.meaning.includes('هر کدام') || N.meaning.includes('سارا احساسات'), N.meaning);
+  const crisis = n.scenarios.find((s) => s.area.startsWith('استرس'));
+  assert.equal(crisis.severity, 3);
+  assert.ok(crisis.situation.includes('هم‌زمان'));
+  assert.ok(crisis.p1Response.includes('آرام‌سازی خودش') && crisis.p2Response.includes('آرام‌سازی خودش'));
+  assert.ok(n.redFlags.some((f) => f.who === 'هر دو'));
+  assert.ok(!n.executiveSummary.join(' ').includes('همین مهارت‌ها'));
+});
+
+test('هر دو A بسیار پایین: نفر بالاتر «اهل کوتاه‌آمدن» توصیف نمی‌شود', () => {
+  const a = synthByBand({ ...avg, A: 'vl' }, { A1: 6 }, { seed: 'm' });
+  const b = synthByBand({ ...avg, A: 'vl', N: 'h' }, {}, { seed: 'n' });
+  const n = buildCoupleNarrative(a, b, 'محمد', 'نگار', { now: NOW });
+  const A = n.domains.find((d) => d.code === 'A');
+  assert.ok(!A.meaning.includes('کوتاه‌آمدن است'), A.meaning);
+  assert.ok(A.meaning.includes('پافشاری'), A.meaning);
+  assert.ok(n.patterns.some((p) => p.key.startsWith('lowtrust')), 'اعتماد بسیار پایین باید الگوی زوجی بسازد');
+});
+
+test('زوج کاملاً متوسط: هیچ خطر یا الگوی ساختگی، تفاوت ساختگی در بحران یا «گرمی/صداقت دوطرفه» ندارد', () => {
+  const a = synthByBand(avg, {}, { seed: 'x' });
+  const b = synthByBand(avg, {}, { seed: 'y' });
+  const n = buildCoupleNarrative(a, b, 'علی رضایی', 'علی‌اکبر نوری', { now: NOW });
+  assert.equal(n.risks.length, 0, JSON.stringify(n.risks.map((r) => r.title)));
+  assert.ok(!n.patterns.some((p) => p.key === 'power'));
+  const crisis = n.scenarios.find((s) => s.area.startsWith('استرس'));
+  assert.ok(!crisis.situation.includes('زودتر نگران'), crisis.situation);
+  const titles = n.sharedStrengths.map((s) => s.title);
+  assert.ok(!titles.includes('گرمی عاطفی دوطرفه') && !titles.includes('صداقت دوطرفه'), titles.join('،'));
+  assert.ok(!titles.some((t) => t.startsWith('شباهت در')), titles.join('،'));
+});
+
+test('رقابت تصمیم‌گیری وقتی یکی اهل کوتاه‌آمدن است ساخته نمی‌شود', () => {
+  const a = synthByBand({ ...avg, E: 'vh' }, { E3: 30 }, { seed: 'k' });
+  const b = synthByBand({ ...avg, E: 'vh', A: 'vh' }, { E3: 26, A4: 28 }, { seed: 'h' });
+  const n = buildCoupleNarrative(a, b, 'کاوه', 'مهسا', { now: NOW });
+  assert.ok(!n.patterns.some((p) => p.key === 'power'));
+});
+
+test('عدد و نام همراه‌اند؛ بدون رقم لاتین، گیومه تودرتو یا پرانتز تودرتو', () => {
+  const r = synthByBand({ N: 'vh', E: 'a', O: 'l', A: 'vl', C: 'l' }, { N2: 26, A4: 8, E1: 14 }, { seed: 'r' });
+  const f = synthByBand({ N: 'l', E: 'h', O: 'vh', A: 'vh', C: 'h' }, { A4: 30, E1: 28, O6: 27, A3: 30, O3: 28 }, { seed: 'f' });
+  const n = buildCoupleNarrative(r, f, 'رضا جنترانی', 'فاطمه احمدی', { now: NOW });
+  const vg = n.patterns.find((p) => p.key === 'values-gap');
+  assert.ok(vg && /فاطمه ۲۷، رضا ۱۶/.test(vg.text), vg && vg.text);
+  for (const s of strings({ ...n, basis: [], version: '', generatedAt: '', overallScore: 0 })) {
+    if (/^[A-Za-z0-9_-]*$/.test(s)) continue; // شناسه‌های داخلی
+    assert.ok(!/(?<![NEOAC])[0-9]/.test(s), `رقم لاتین: ${s}`);
+    assert.ok(!/«[^»]*«/.test(s), `گیومه تودرتو: ${s}`);
+    assert.ok(!/\([^)]*\(/.test(s), `پرانتز تودرتو: ${s}`);
+  }
+  // برنامه عمل رضا باید وقفه/ترمیم پس از خشم را در سه مورد اول داشته باشد
+  assert.ok(n.actionPlan.p1.slice(0, 3).some((t) => t.includes('وقفه') || t.includes('ترمیم')), n.actionPlan.p1.slice(0, 3).join(' | '));
+  // هر جلسه میانی یک تمرکز شخصی‌شده با نام دارد
+  assert.ok(n.sessions.slice(1, -1).every((s) => s.focus && (s.focus.includes('رضا') || s.focus.includes('فاطمه') || s.focus.includes('کنید'))));
+});
+
+test('پاسخ‌نامه نامعتبر: suppressed و بدون «نخستین گام»', () => {
+  const bad = synthByBand(avg, {}, { seed: 'b', failAttention: true, fast: true });
+  const ok = synthByBand({ ...avg, N: 'l' }, {}, { seed: 'w' });
+  const n = buildCoupleNarrative(bad, ok, 'حمید', 'مریم', { now: NOW });
+  assert.equal(n.suppressed, true);
+  assert.ok(!n.executiveSummary.some((t) => t.startsWith('نخستین گام')));
+  assert.ok(n.validity.items[0].flags.every((t) => !/[0-9]/.test(t)), n.validity.items[0].flags.join(' | '));
+  const ind = buildIndividualNarrative(bad, 'حمید', { now: NOW });
+  assert.equal(ind.suppressed, true);
+});
+
+test('ادعای خرده‌مقیاسی با عامل هنجاردار ناهمسو نیست و ناهمسویی توضیح داده می‌شود', () => {
+  // C پایین ولی چند خرده‌مقیاس C در باند خام «بالا»
+  const r = synthByBand({ ...avg, C: 'l' }, { C5: 12, C1: 23, C2: 23, C3: 23, C4: 23, C6: 23 }, { seed: 'r' });
+  const ind = buildIndividualNarrative(r, 'رضا', { now: NOW });
+  const C = ind.domains.find((d) => d.code === 'C');
+  if (C.band === 'پایین' || C.band === 'بسیار پایین') {
+    assert.ok(C.facets.some((f) => f.name === 'ناهمسویی'), JSON.stringify(C.facets.map((f) => f.name)));
+  }
+  assert.ok(!ind.shadows.some((s) => s.code.startsWith('C')));
+  assert.ok(!/همه|سایر عوامل در محدوده متوسط قرار دارند/.test(ind.summary[0]) || ind.summary[0].includes('متوسط'));
+  // نقطه قوت N بالا ادعای همدلی نمی‌کند
+  const hiN = buildIndividualNarrative(synthByBand({ ...avg, N: 'vh' }, {}, { seed: 'q' }), 'سارا', { now: NOW });
+  assert.ok(!hiN.strengths.some((s) => s.text.includes('احساسات دیگران را عمیق درک')));
+});

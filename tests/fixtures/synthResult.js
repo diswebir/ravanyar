@@ -32,4 +32,19 @@ function synthResult(domainTargets = {}, facetTargets = {}, opts = {}) {
   return scoreAssessment(responses, [], {});
 }
 
-module.exports = { synthResult };
+// سطح نرم‌محور هر عامل ('vl'|'l'|'a'|'h'|'vh') → نمره هر خرده‌مقیاس = میانه باند هنجار عامل / ۶
+const { DOMAINS } = require('../../src/assessment/items');
+function bandTargets(spec) {
+  const idx = { vl: 0, l: 1, a: 2, h: 3, vh: 4 };
+  const out = {};
+  for (const [c, k] of Object.entries(spec)) {
+    const b = DOMAINS[c].bands[idx[k]];
+    const hi = k === 'vh' ? Math.min(b.max, b.min + 20) : b.max;
+    const lo = k === 'vl' ? Math.max(b.min, b.max - 20) : b.min;
+    out[c] = ((lo + hi) / 2) / 6;
+  }
+  return out;
+}
+const synthByBand = (spec, facets = {}, opts = {}) => synthResult(bandTargets(spec), facets, opts);
+
+module.exports = { synthResult, synthByBand, bandTargets };
