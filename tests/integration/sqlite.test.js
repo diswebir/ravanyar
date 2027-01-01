@@ -97,7 +97,7 @@ test('گردش کامل E2E روی SQLite (sql.js بدون MySQL): ویزارد 
     const health = await req(adminJar, '/healthz');
     const hJson = JSON.parse(health.text);
     assert.equal(hJson.driver, 'sqlite');
-    assert.equal(hJson.version, '1.3.0');
+    assert.equal(hJson.version, '1.4.0');
     assert.equal((await req(adminJar, '/css/tokens.css')).status, 200);
     assert.equal((await req(adminJar, '/js/theme-init.js')).status, 200);
 

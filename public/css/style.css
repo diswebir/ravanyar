@@ -1927,6 +1927,63 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
   .range-row-head { flex-direction: column; align-items: flex-start; }
 }
 
+
+/* ---- Clinical Analysis Document (v1.4 · تحلیل بالینی جامع، متن‌محور و چاپ‌پسند) ---- */
+.an-doc { max-width: 880px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 32px 36px; color: var(--text); line-height: 1.95; font-size: 0.93rem; }
+.an-cover { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; padding-bottom: 20px; margin-bottom: 8px; border-bottom: 2px solid var(--text); }
+.an-kicker { display: block; font-size: 0.76rem; color: var(--text-muted); margin-bottom: 6px; }
+.an-title { font-size: 1.42rem; font-weight: 900; line-height: 1.5; margin: 0 0 8px; }
+.an-meta { margin: 0; font-size: 0.82rem; color: var(--text-soft); }
+.an-score-table { border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; min-width: 250px; }
+.an-score-table th, .an-score-table td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: right; white-space: nowrap; }
+.an-score-table th { font-weight: 700; color: var(--text-soft); border-bottom-color: var(--border-strong); }
+.an-score-table small { color: var(--text-muted); }
+.an-section { padding: 22px 0 6px; border-bottom: 1px solid var(--border); }
+.an-section:last-child { border-bottom: 0; }
+.an-section h2 { display: flex; align-items: baseline; gap: 10px; font-size: 1.14rem; margin-bottom: 12px; }
+.an-section h3 { font-size: 0.98rem; margin: 14px 0 6px; }
+.an-section h4 { font-size: 0.92rem; margin: 0 0 6px; }
+.an-section p { margin: 0 0 8px; max-width: 78ch; }
+.an-num { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; border: 1px solid var(--text); border-radius: 50%; font-size: 0.82rem; font-variant-numeric: tabular-nums; flex: none; }
+.an-block { padding: 12px 0 10px; border-top: 1px dashed var(--border); break-inside: avoid; page-break-inside: avoid; }
+.an-section > .an-block:first-of-type, .an-section > h2 + .an-block, .an-section > p + .an-block { border-top: 0; }
+.an-list { margin: 0 0 8px; padding-right: 20px; }
+.an-list li { margin-bottom: 4px; }
+.an-small { font-size: 0.82rem; color: var(--text-soft); }
+.an-muted { color: var(--text-muted); font-size: 0.86rem; }
+.an-label { font-weight: 700; font-size: 0.82rem; color: var(--text-soft); margin: 8px 0 4px !important; }
+.an-label-inline { font-weight: 700; color: var(--text-soft); }
+.an-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+.an-person { border-right: 3px solid var(--border-strong); padding: 2px 12px 2px 0; break-inside: avoid; page-break-inside: avoid; }
+.an-person.p1 { border-right-color: var(--accent); }
+.an-person.p2 { border-right-color: var(--p2); }
+.an-person h3 { margin-top: 2px; }
+.an-person.p1 h3 { color: var(--accent); }
+.an-person.p2 h3 { color: var(--p2); }
+.an-person-wide { margin: 12px 0 18px; break-inside: auto; page-break-inside: auto; }
+.an-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 6px 0 0; }
+.an-dl dt { font-weight: 700; font-size: 0.84rem; color: var(--text-soft); }
+.an-dl dd { margin: 0; }
+.an-dl dd .an-list { margin-bottom: 0; }
+.an-risk-list { margin: 0; padding-right: 22px; }
+.an-risk-list > li { padding: 8px 0; border-top: 1px dashed var(--border); break-inside: avoid; page-break-inside: avoid; }
+.an-risk-list > li:first-child { border-top: 0; }
+.an-flag h4 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.an-clinician-divider { margin: 26px 0 0; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-alt); display: flex; flex-direction: column; gap: 2px; }
+.an-clinician-divider span { font-size: 0.84rem; color: var(--text-soft); }
+.an-note-saved { white-space: pre-line; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface-alt); }
+.an-note-lines { display: flex; flex-direction: column; margin-top: 8px; }
+.an-note-lines span { display: block; height: 30px; border-bottom: 1px solid var(--border-strong); }
+.an-sign { margin-top: 18px !important; font-size: 0.86rem; color: var(--text-soft); }
+.an-doc ol { list-style-type: persian; }
+.an-running { display: none; }
+@media screen and (max-width: 860px) {
+  .an-doc { padding: 20px 16px; }
+  .an-cover { grid-template-columns: 1fr; }
+  .an-grid-2 { grid-template-columns: 1fr; }
+  .an-dl { grid-template-columns: 1fr; }
+}
+
 /* ---- Print / PDF (Always Crisp Light Theme) ---- */
 @media print {
   :root, :root[data-theme="dark"] {
@@ -1946,4 +2003,12 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  .an-doc { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 10.5pt; line-height: 1.85; }
+  .an-break { break-before: page; page-break-before: always; }
+  .an-section h2, .an-section h3, .an-section h4 { break-after: avoid; page-break-after: avoid; }
+  .an-section p, .an-list li { orphans: 3; widows: 3; }
+  .an-num, .an-person, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .an-doc a { color: inherit; text-decoration: none; }
+  .an-running { display: block; font-size: 8pt; color: var(--text-muted); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 0 0 10px; }
 }

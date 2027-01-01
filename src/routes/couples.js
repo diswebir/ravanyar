@@ -8,6 +8,7 @@ const { audit } = require('../services/audit');
 const { getSettings } = require('../services/settings');
 const { EFF_STATUS, createAssessmentTx, getAssessmentLink } = require('../services/assessments');
 const { analyzeCouple } = require('../assessment/couple');
+const { buildCoupleNarrative } = require('../assessment/coupleNarrative');
 const { TOTAL_NEO_ITEMS } = require('../assessment/items');
 const { normalizeIranPhone } = require('../utils/format');
 
@@ -264,6 +265,29 @@ router.get('/:id/report', requireRole('admin', 'psychologist'), async (req, res,
       r2,
       comparison,
       summaryCopyText: summaryLines.join('\n'),
+      printMode: req.query.print === '1',
+    });
+  } catch (err) { next(err); }
+});
+
+// تحلیل جامع بالینی زوج (متن قاعده‌محور آماده چاپ برای روان‌شناس)
+router.get('/:id/analysis', requireRole('admin', 'psychologist'), async (req, res, next) => {
+  try {
+    const id = toInt(req.params.id);
+    const data = await loadCoupleData(req, id, res.locals.clinicName);
+    if (!data) return res.status(404).render('error', { title: 'یافت نشد', message: 'پرونده زوج پیدا نشد.' });
+    if (!data.a1 || !data.a2 || data.a1.status !== 'completed' || data.a2.status !== 'completed' || !data.a1.result_json || !data.a2.result_json) {
+      flash(req, 'error', 'تحلیل بالینی جامع پس از تکمیل آزمون هر دو نفر در دسترس است.');
+      return res.redirect(`/couples/${id}`);
+    }
+    const narrative = buildCoupleNarrative(JSON.parse(data.a1.result_json), JSON.parse(data.a2.result_json), data.couple.p1_name, data.couple.p2_name);
+    res.render('couples/analysis', {
+      title: `تحلیل بالینی جامع زوج · ${data.couple.title}`,
+      couple: data.couple,
+      a1: data.a1,
+      a2: data.a2,
+      n: narrative,
+      generatedAt: new Date(),
       printMode: req.query.print === '1',
     });
   } catch (err) { next(err); }

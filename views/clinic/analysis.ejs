@@ -1,0 +1,133 @@
+<%- include('../partials/head', { title, printMode }) %>
+<%
+  const vCls = { valid: 'b-ok', caution: 'b-warn', invalid: 'b-danger' };
+  const vText = { valid: 'معتبر', caution: 'نیازمند احتیاط', invalid: 'نامعتبر' };
+  const person = { name: n.name, strengths: n.strengths, shadows: n.shadows };
+%>
+<div class="page-head no-print">
+  <div>
+    <h1>تحلیل بالینی جامع فردی</h1>
+    <p><%= a.full_name %> · متن آماده چاپ برای روان‌شناس</p>
+  </div>
+  <div class="head-actions">
+    <a href="/reports/<%= a.id %>" class="btn btn-secondary btn-sm">گزارش گرافیکی</a>
+    <% if (a.couple_id) { %><a href="/couples/<%= a.couple_id %>/analysis" class="btn btn-secondary btn-sm">تحلیل جامع زوج</a><% } %>
+    <button type="button" class="btn btn-primary" data-print>چاپ / ذخیره PDF</button>
+  </div>
+</div>
+
+<article class="an-doc" aria-label="تحلیل بالینی جامع فردی">
+  <header class="an-cover">
+    <div class="an-cover-main">
+      <span class="an-kicker"><%= clinicName %> · محرمانه — ویژه روان‌شناس</span>
+      <h1 class="an-title">تحلیل بالینی جامع: <%= a.full_name %></h1>
+      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %><% if (a.completed_at) { %> · تاریخ آزمون: <%= fmt.date(a.completed_at) %><% } %><% if (a.age) { %> · سن: <%= fmt.num(a.age) %><% } %> · اعتبار: <span class="badge <%= vCls[n.validity.status] %>"><%= vText[n.validity.status] %></span></p>
+    </div>
+    <table class="an-score-table">
+      <thead><tr><th>عامل</th><th>نمره</th><th>سطح</th></tr></thead>
+      <tbody>
+        <% n.domains.forEach((d) => { %>
+          <tr><td><%= d.plain %></td><td><%= fmt.num(d.score) %></td><td><%= d.band %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </header>
+
+  <section class="an-section">
+    <h2><span class="an-num">۱</span> خلاصه نیم‌رخ</h2>
+    <% n.summary.forEach((t) => { %><p><%= t %></p><% }) %>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۲</span> ملاحظات اعتبار</h2>
+    <p><%= n.validity.advice %></p>
+    <% if (n.validity.items.length) { %><ul class="an-list"><% n.validity.items.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } %>
+  </section>
+
+  <section class="an-section an-break">
+    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۳</span> تفسیر عامل‌ها و خرده‌مقیاس‌ها</h2>
+    <% n.domains.forEach((d) => { %>
+      <div class="an-block">
+        <h3><%= d.plain %> <small class="an-muted">(<%= d.name %>، <%= d.code %>)</small> — <%= fmt.num(d.score) %> از <%= fmt.num(d.maxScore) %> «<%= d.band %>»</h3>
+        <p><%= d.text %></p>
+        <p><%= d.relation %></p>
+        <% if (d.facets.length) { %>
+          <p class="an-label">خرده‌مقیاس‌های قابل توجه</p>
+          <ul class="an-list"><% d.facets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
+        <% } %>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section an-break">
+    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۴</span> نقاط قوت</h2>
+    <%- include('../partials/analysis-traits', { person, mode: 'strengths', partnerTerm: '', partnerActionTerm: '' }) %>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۵</span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز ناشی از شدت زیاد یک ویژگی</h2>
+    <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر شریک زندگی و اطرافیان', partnerActionTerm: 'آنچه اطرافیان می‌توانند انجام دهند' }) %>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۶</span> آسیب‌پذیری‌ها</h2>
+    <ul class="an-list"><% n.vulnerabilities.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+  </section>
+
+  <section class="an-section an-break">
+    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۷</span> سبک رابطه</h2>
+    <ul class="an-list"><% n.relationshipStyle.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۸</span> سبک کار و تحصیل</h2>
+    <ul class="an-list"><% n.workStyle.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۹</span> توصیه‌های مشاوره‌ای</h2>
+    <ol class="an-list"><% n.recommendations.forEach((t) => { %><li><%= t %></li><% }) %></ol>
+  </section>
+
+  <div class="an-clinician-divider">
+    <strong>بخش ویژه متخصص</strong>
+    <span>بخش‌های ۱۰ تا ۱۳ برای استفاده روان‌شناس است.</span>
+  </div>
+
+  <section class="an-section">
+    <h2><span class="an-num">۱۰</span> پرسش‌های ویژه متخصص</h2>
+    <ol class="an-list"><% n.clinicianQuestions.forEach((q) => { %><li><%= q %></li><% }) %></ol>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۱۱</span> پرچم‌های قرمز و نیاز به ارزیابی تکمیلی</h2>
+    <% if (!n.redFlags.length) { %><p class="an-muted">بر اساس نمره‌ها، پرچم قرمزی شناسایی نشد. غربالگری معمول مصاحبه بالینی را انجام دهید.</p><% } %>
+    <% n.redFlags.forEach((f) => { %>
+      <div class="an-block an-flag">
+        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'فوری' : 'بررسی' %></span> <%= f.text %></h4>
+        <p><%= f.action %></p>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۱۲</span> مبانی علمی، محدودیت‌ها و بیانیه</h2>
+    <ul class="an-list an-small"><% n.basis.forEach((b) => { %><li><%= b %></li><% }) %></ul>
+    <div class="disclaimer-box"><strong>بیانیه علمی و حرفه‌ای:</strong> <%= n.disclaimer %></div>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num">۱۳</span> یادداشت‌های متخصص</h2>
+    <% if (a.psychologist_note) { %>
+      <p class="an-note-saved"><%= a.psychologist_note %></p>
+    <% } else { %>
+      <p class="an-muted no-print">یادداشت ذخیره‌شده‌ای وجود ندارد. یادداشت را در <a href="/reports/<%= a.id %>">گزارش گرافیکی</a> ثبت کنید یا پس از چاپ دست‌نویس کنید.</p>
+    <% } %>
+    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 10; i++) { %><span></span><% } %></div>
+    <p class="an-sign">نام و امضای روان‌شناس: ................................ تاریخ: ....................</p>
+  </section>
+</article>
+<%- include('../partials/foot') %>

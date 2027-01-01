@@ -13,6 +13,7 @@ const { EFF_STATUS, createAssessmentForClient, getAssessmentLink } = require('..
 const { summarizeEvents } = require('../services/proctor');
 const { DOMAINS, DOMAIN_ORDER, FACETS, BY_CODE, TOTAL_NEO_ITEMS } = require('../assessment/items');
 const { analyzeCouple } = require('../assessment/couple');
+const { buildIndividualNarrative } = require('../assessment/clinicalNarrative');
 const { toCsv } = require('../utils/csv');
 const { LIKERT, normalizeIranPhone } = require('../utils/format');
 const pkg = require('../../package.json');
@@ -706,6 +707,30 @@ router.get('/reports/:id', requireRole('admin', 'psychologist'), async (req, res
       answerSheet,
       summaryCopyText: summaryLines.join('\n'),
       domainsMeta: DOMAINS,
+      printMode: req.query.print === '1',
+    });
+  } catch (err) { next(err); }
+});
+
+// تحلیل جامع بالینی فردی (متن قاعده‌محور آماده چاپ)
+router.get('/reports/:id/analysis', requireRole('admin', 'psychologist'), async (req, res, next) => {
+  try {
+    const id = toInt(req.params.id);
+    const a = await db.one(`
+      SELECT a.id, a.couple_id, a.completed_at, a.psychologist_note, a.result_json, c.full_name, c.gender, c.age
+      FROM assessments a
+      JOIN clients c ON c.id = a.client_id
+      WHERE a.id = ? AND a.status = 'completed'`, [id]);
+    if (!a || !a.result_json) {
+      return res.status(404).render('error', { title: 'تحلیل آماده نیست', message: 'این آزمون هنوز تکمیل نشده است.' });
+    }
+    const narrative = buildIndividualNarrative(JSON.parse(a.result_json), a.full_name);
+    delete a.result_json;
+    res.render('clinic/analysis', {
+      title: `تحلیل بالینی جامع · ${a.full_name}`,
+      a,
+      n: narrative,
+      generatedAt: new Date(),
       printMode: req.query.print === '1',
     });
   } catch (err) { next(err); }

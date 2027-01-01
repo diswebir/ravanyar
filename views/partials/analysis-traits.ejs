@@ -1,0 +1,26 @@
+<%# نقاط قوت و «روی دیگر نقاط قوت» یک نفر — مشترک بین تحلیل فردی و زوج %>
+<% if (mode === 'strengths') { %>
+  <ul class="an-list">
+    <% person.strengths.forEach((s) => { %>
+      <li><strong><%= s.title %>:</strong> <%= s.text.replace(person.name + ': ', '') %></li>
+    <% }) %>
+  </ul>
+<% } else { %>
+  <% if (!person.shadows.length) { %>
+    <p class="an-muted">در نیم‌رخ <%= person.name %> هیچ ویژگی‌ای در شدتی نیست که روی دیگر آن به‌طور معمول مشکل‌ساز شود؛ همین نکته را در جلسه به‌عنوان نقطه قوت بازخورد دهید.</p>
+  <% } %>
+  <% person.shadows.forEach((sh) => { %>
+    <div class="an-block">
+      <h4><%= sh.trait %></h4>
+      <p class="an-label">رفتارهای مشکل‌ساز محتمل</p>
+      <ul class="an-list">
+        <% sh.behaviours.forEach((b) => { %><li><%= b %></li><% }) %>
+      </ul>
+      <dl class="an-dl">
+        <dt><%= partnerTerm %></dt><dd><%= sh.partnerImpact %></dd>
+        <dt>وظیفه <%= person.name %></dt><dd><%= sh.selfAction %></dd>
+        <dt><%= partnerActionTerm %></dt><dd><%= sh.partnerAction %></dd>
+      </dl>
+    </div>
+  <% }) %>
+<% } %>

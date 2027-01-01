@@ -164,6 +164,43 @@ async function runDemoFlow(driver, extraDbFields = {}) {
     const takePage = await req(new Jar(), `/t/${rawToken}`);
     assert.equal(takePage.status, 200);
 
+    // تحلیل بالینی جامع (v1.4): زوج و فرد، برای مدیر
+    const compCoupleNames = await db.one(`
+      SELECT c1.full_name AS n1, c2.full_name AS n2, a1.id AS a1id
+      FROM couples cp JOIN clients c1 ON c1.id = cp.partner1_client_id JOIN clients c2 ON c2.id = cp.partner2_client_id
+      JOIN assessments a1 ON a1.couple_id = cp.id AND a1.partner_slot = 1
+      WHERE cp.id = ?`, [compCouple.id]);
+    const anRes = await req(adminJar, `/couples/${compCouple.id}/analysis`);
+    assert.equal(anRes.status, 200);
+    const first1 = compCoupleNames.n1.split(' ')[0];
+    const first2 = compCoupleNames.n2.split(' ')[0];
+    for (const needle of ['تحلیل بالینی جامع زوج', 'خلاصه اجرایی', 'روی دیگر نقاط قوت', 'برنامه پیشنهادی جلسات', 'پرچم‌های قرمز', `وظایف و توصیه‌های ${first1}`, `وظایف و توصیه‌های ${first2}`]) {
+      assert.ok(anRes.text.includes(needle), `analysis page missing: ${needle}`);
+    }
+    assert.ok(!/<script>(?!<\/script>)/.test(anRes.text.replace(/<script src="[^"]+"><\/script>/g, '')), 'no inline scripts (CSP)');
+    assert.ok((await req(adminJar, `/couples/${compCouple.id}/report`)).text.includes(`/couples/${compCouple.id}/analysis`), 'report must link to analysis');
+    const indAn = await req(adminJar, `/reports/${compAssess.id}/analysis`);
+    assert.equal(indAn.status, 200);
+    assert.ok(indAn.text.includes('تحلیل بالینی جامع') && indAn.text.includes('نقاط قوت') && indAn.text.includes('آسیب‌پذیری‌ها'));
+    assert.equal((await req(adminJar, '/reports/999999/analysis')).status, 404);
+    assert.equal((await req(adminJar, '/couples/999999/analysis')).status, 404);
+    const openCouple = await db.one("SELECT id FROM couples WHERE status <> 'completed' ORDER BY id ASC LIMIT 1");
+    const openRes = await req(adminJar, `/couples/${openCouple.id}/analysis`);
+    assert.equal(openRes.status, 302, 'incomplete couple must redirect');
+    assert.equal(openRes.loc, `/couples/${openCouple.id}`);
+
+    // روان‌شناس: دسترسی مجاز
+    const docJar = new Jar();
+    const dlp = await req(docJar, '/login');
+    const dlr = await req(docJar, '/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: getCsrf(dlp.text), email: 'doctor@clinic.local', password: 'Doctor#2026!Ok' }),
+    });
+    assert.equal(dlr.status, 302);
+    assert.equal((await req(docJar, `/couples/${compCouple.id}/analysis`)).status, 200);
+    assert.equal((await req(docJar, `/reports/${compAssess.id}/analysis`)).status, 200);
+
     // بررسی ورود منشی نمونه و عدم دسترسی به گزارش بالینی
     const secJar = new Jar();
     const slp = await req(secJar, '/login');
@@ -176,6 +213,12 @@ async function runDemoFlow(driver, extraDbFields = {}) {
     assert.equal((await req(secJar, '/clients')).status, 200);
     assert.equal((await req(secJar, `/reports/${compAssess.id}`)).status, 403);
     assert.equal((await req(secJar, `/couples/${compCouple.id}/report`)).status, 403);
+    assert.equal((await req(secJar, `/couples/${compCouple.id}/analysis`)).status, 403);
+    assert.equal((await req(secJar, `/reports/${compAssess.id}/analysis`)).status, 403);
+    // کاربر واردنشده به صفحه ورود هدایت می‌شود
+    const anon = await req(new Jar(), `/couples/${compCouple.id}/analysis`);
+    assert.equal(anon.status, 302);
+    assert.equal(anon.loc, '/login');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await db.closePool();

@@ -7,6 +7,7 @@
   <div class="head-actions">
     <% if (bothDone && canViewReports) { %>
       <a href="/couples/<%= couple.id %>/report" class="btn btn-violet">مشاهده گزارش گرافیکی هم‌خوانی زوج</a>
+      <a href="/couples/<%= couple.id %>/analysis" class="btn btn-secondary">تحلیل بالینی جامع زوج</a>
     <% } %>
     <a href="/couples/<%= couple.id %>/cards" target="_blank" class="btn btn-secondary">چاپ مشترک هر دو کارت QR</a>
     <% if (user.role === 'admin') { %>

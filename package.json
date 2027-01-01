@@ -1,6 +1,6 @@
 {
   "name": "ravan-clinic",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "سامانه تک‌کلینیکی اجرای آزمون ۲۴۰ سؤالی NEO، مشاوره پیش از ازدواج (زوجین)، ضدتقلب و گزارش‌های گرافیکی (SQLite + MySQL برای cPanel بدون ترمینال)",
   "main": "server.js",
   "private": true,

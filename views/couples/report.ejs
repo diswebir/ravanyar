@@ -5,6 +5,7 @@
     <p><strong><%= couple.title %></strong> · مقایسه نیم‌رخ ۲۴۰ سؤالی NEO هر دو داوطلب</p>
   </div>
   <div class="head-actions no-print">
+    <a href="/couples/<%= couple.id %>/analysis" class="btn btn-violet btn-sm">تحلیل بالینی جامع (متن آماده چاپ)</a>
     <a href="/reports/<%= a1.id %>" class="btn btn-secondary btn-sm">گزارش فردی <%= couple.p1_name %></a>
     <a href="/reports/<%= a2.id %>" class="btn btn-secondary btn-sm">گزارش فردی <%= couple.p2_name %></a>
     <button type="button" class="btn btn-secondary btn-sm" data-copy="#couple-summary-src">کپی خلاصه جلسه</button>

@@ -1,0 +1,260 @@
+<%- include('../partials/head', { title, printMode }) %>
+<%
+  const levelCls = { high: 'b-danger', medium: 'b-warn', low: 'b-muted' };
+  const frictionCls = ['b-ok', 'b-muted', 'b-warn', 'b-danger'];
+  const vCls = { valid: 'b-ok', caution: 'b-warn', invalid: 'b-danger' };
+  const p = [n.people[0], n.people[1]];
+%>
+<div class="page-head no-print">
+  <div>
+    <h1>تحلیل بالینی جامع زوج</h1>
+    <p><%= couple.title %> · متن آماده چاپ برای جلسه مشاوره پیش از ازدواج</p>
+  </div>
+  <div class="head-actions">
+    <a href="/couples/<%= couple.id %>/report" class="btn btn-secondary btn-sm">گزارش گرافیکی هم‌خوانی</a>
+    <a href="/reports/<%= a1.id %>/analysis" class="btn btn-secondary btn-sm">تحلیل فردی <%= n.p1Name %></a>
+    <a href="/reports/<%= a2.id %>/analysis" class="btn btn-secondary btn-sm">تحلیل فردی <%= n.p2Name %></a>
+    <button type="button" class="btn btn-primary" data-print>چاپ / ذخیره PDF</button>
+  </div>
+</div>
+
+<article class="an-doc" aria-label="تحلیل بالینی جامع زوج">
+  <header class="an-cover">
+    <div class="an-cover-main">
+      <span class="an-kicker"><%= clinicName %> · محرمانه — ویژه روان‌شناس</span>
+      <h1 class="an-title">تحلیل بالینی جامع زوج: <span class="p1-text"><%= n.p1Full %></span> و <span class="p2-text"><%= n.p2Full %></span></h1>
+      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %> · آزمون ۲۴۰ سؤالی NEO (۵ عامل، ۳۰ خرده‌مقیاس) · شاخص کلی هم‌خوانی: <strong><%= fmt.num(n.overallScore) %> از ۱۰۰</strong> (<%= n.overallLabel %>)</p>
+    </div>
+    <table class="an-score-table">
+      <thead><tr><th>عامل</th><th class="p1-text"><%= n.p1Name %></th><th class="p2-text"><%= n.p2Name %></th></tr></thead>
+      <tbody>
+        <% n.domains.forEach((d) => { %>
+          <tr><td><%= d.plain %></td><td><%= fmt.num(d.p1Score) %> <small>(<%= d.p1Band %>)</small></td><td><%= fmt.num(d.p2Score) %> <small>(<%= d.p2Band %>)</small></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </header>
+
+  <% if (n.validity.blocking) { %>
+    <div class="alert alert-error"><div class="alert-body"><strong>هشدار اعتبار:</strong> <%= n.validity.advice %></div></div>
+  <% } %>
+
+  <section class="an-section" id="an-summary">
+    <h2><span class="an-num">۱</span> خلاصه اجرایی</h2>
+    <% n.executiveSummary.forEach((t) => { %><p><%= t %></p><% }) %>
+  </section>
+
+  <section class="an-section" id="an-validity">
+    <h2><span class="an-num">۲</span> ملاحظات اعتبار پاسخ‌نامه‌ها</h2>
+    <p><%= n.validity.advice %></p>
+    <div class="an-grid-2">
+      <% n.validity.items.forEach((v) => { %>
+        <div class="an-block">
+          <h4><%= v.name %> <span class="badge <%= vCls[v.status] %>"><%= v.label %></span></h4>
+          <% if (v.flags.length) { %>
+            <ul class="an-list"><% v.flags.forEach((f) => { %><li><%= f %></li><% }) %></ul>
+          <% } else { %><p class="an-muted">هیچ پرچم اعتباری ثبت نشده است.</p><% } %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="an-section an-break" id="an-domains">
+    <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۳</span> پویایی رابطه در پنج عامل اصلی</h2>
+    <p class="an-muted">ترتیب عوامل بر اساس اهمیت پژوهشی در رضایت زناشویی است (حساسیت هیجانی و سازگاری مهم‌ترین‌اند).</p>
+    <% n.domains.forEach((d) => { %>
+      <div class="an-block">
+        <h3><%= d.plain %> <small class="an-muted">(<%= d.name %>، <%= d.code %>)</small> <span class="badge <%= frictionCls[d.friction] %>">احتمال اصطکاک: <%= d.frictionWord %></span></h3>
+        <p><strong><%= d.headline %></strong></p>
+        <p><%= d.meaning %></p>
+        <p><%= d.frictionText %></p>
+        <div class="an-grid-2">
+          <div class="an-person p1">
+            <p class="an-label">توصیه به <%= n.p1Name %></p>
+            <% if (d.adviceP1.length) { %><ul class="an-list"><% d.adviceP1.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } else { %><p class="an-muted">اقدام ویژه‌ای لازم نیست؛ همین الگو را حفظ کند.</p><% } %>
+          </div>
+          <div class="an-person p2">
+            <p class="an-label">توصیه به <%= n.p2Name %></p>
+            <% if (d.adviceP2.length) { %><ul class="an-list"><% d.adviceP2.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } else { %><p class="an-muted">اقدام ویژه‌ای لازم نیست؛ همین الگو را حفظ کند.</p><% } %>
+          </div>
+        </div>
+        <% if (d.shared.length) { %>
+          <p class="an-label">توافق مشترک پیشنهادی</p>
+          <ul class="an-list"><% d.shared.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+        <% } %>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section" id="an-patterns">
+    <h2><span class="an-num">۴</span> الگوهای تعاملی کلیدی (ترکیب خرده‌مقیاس‌ها)</h2>
+    <% if (!n.patterns.length) { %><p class="an-muted">ترکیب پرخطر یا برجسته‌ای در سطح خرده‌مقیاس‌ها دیده نشد.</p><% } %>
+    <% n.patterns.forEach((pt) => { %>
+      <div class="an-block">
+        <h4><%= pt.title %> <span class="badge <%= pt.severity >= 3 ? 'b-danger' : (pt.severity === 2 ? 'b-warn' : 'b-muted') %>"><%= pt.severity >= 3 ? 'مهم' : (pt.severity === 2 ? 'متوسط' : 'خفیف') %></span></h4>
+        <p><%= pt.text %></p>
+        <div class="an-grid-2">
+          <div class="an-person p1"><p class="an-label"><%= n.p1Name %></p><ul class="an-list"><% pt.adviceP1.forEach((t) => { %><li><%= t %></li><% }) %></ul></div>
+          <div class="an-person p2"><p class="an-label"><%= n.p2Name %></p><ul class="an-list"><% pt.adviceP2.forEach((t) => { %><li><%= t %></li><% }) %></ul></div>
+        </div>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section" id="an-facets">
+    <h2><span class="an-num">۵</span> بیشترین تفاوت‌ها و شباهت‌ها در خرده‌مقیاس‌ها</h2>
+    <h3>بیشترین تفاوت‌ها</h3>
+    <% if (n.widestFacets.length) { %>
+      <ul class="an-list"><% n.widestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
+    <% } else { %><p class="an-muted">هیچ خرده‌مقیاسی تفاوت معناداری (بیش از ۳ امتیاز) ندارد.</p><% } %>
+    <h3>بیشترین شباهت‌ها</h3>
+    <ul class="an-list"><% n.closestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
+  </section>
+
+  <section class="an-section an-break" id="an-strengths">
+    <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۶</span> نقاط قوت هر نفر</h2>
+    <div class="an-grid-2">
+      <% p.forEach((person) => { %>
+        <div class="an-person <%= person.slot %>">
+          <h3><%= person.name %></h3>
+          <%- include('../partials/analysis-traits', { person, mode: 'strengths', partnerTerm: '', partnerActionTerm: '' }) %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="an-section" id="an-shadows">
+    <h2><span class="an-num">۷</span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز ناشی از شدت زیاد یک ویژگی</h2>
+    <p class="an-muted">ویژگی‌هایی که در اصل مثبت‌اند، وقتی بسیار شدید باشند می‌توانند به رفتارهای مشکل‌ساز تبدیل شوند. این بخش اثر هر مورد بر طرف مقابل و وظیفه هر دو نفر را نشان می‌دهد.</p>
+    <% p.forEach((person) => { %>
+      <div class="an-person <%= person.slot %> an-person-wide">
+        <h3><%= person.name %></h3>
+        <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر ' + person.partner, partnerActionTerm: 'وظیفه ' + person.partner }) %>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section" id="an-shared">
+    <h2><span class="an-num">۸</span> نقاط قوت مشترک رابطه</h2>
+    <ul class="an-list"><% n.sharedStrengths.forEach((s) => { %><li><strong><%= s.title %>:</strong> <%= s.text %></li><% }) %></ul>
+  </section>
+
+  <section class="an-section an-break" id="an-risks">
+    <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۹</span> حوزه‌های خطر به ترتیب اولویت</h2>
+    <% if (!n.risks.length) { %><p class="an-muted">حوزه پرخطر برجسته‌ای دیده نشد؛ تمرکز بر پیشگیری و تقویت مهارت‌ها باشد.</p><% } %>
+    <ol class="an-risk-list">
+      <% n.risks.forEach((r) => { %>
+        <li>
+          <h4><%= r.title %> <span class="badge <%= levelCls[r.level] %>"><%= r.levelLabel %></span></h4>
+          <p><%= r.why %></p>
+          <% if (r.focus) { %><p><span class="an-label-inline">تمرکز پیشنهادی:</span> <%= r.focus %></p><% } %>
+        </li>
+      <% }) %>
+    </ol>
+  </section>
+
+  <section class="an-section" id="an-scenarios">
+    <h2><span class="an-num">۱۰</span> سناریوهای محتمل زندگی روزمره و پاسخ درست هر نفر</h2>
+    <% n.scenarios.forEach((s) => { %>
+      <div class="an-block">
+        <h4><%= s.area %> <span class="badge <%= s.severity >= 3 ? 'b-danger' : (s.severity === 2 ? 'b-warn' : 'b-muted') %>"><%= s.severity >= 3 ? 'احتمال بالا' : (s.severity === 2 ? 'احتمال متوسط' : 'پیشگیرانه') %></span></h4>
+        <p><span class="an-label-inline">موقعیت محتمل:</span> <%= s.situation %></p>
+        <dl class="an-dl">
+          <dt class="p1-text"><%= n.p1Name %></dt><dd><%= s.p1Response %></dd>
+          <dt class="p2-text"><%= n.p2Name %></dt><dd><%= s.p2Response %></dd>
+          <dt>با هم</dt><dd><%= s.together %></dd>
+        </dl>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section an-break" id="an-plan">
+    <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۱۱</span> برنامه عمل شخصی و توافق‌های مشترک</h2>
+    <div class="an-grid-2">
+      <div class="an-person p1">
+        <h3>وظایف و توصیه‌های <%= n.p1Name %></h3>
+        <ol class="an-list"><% n.actionPlan.p1.forEach((t) => { %><li><%= t %></li><% }) %></ol>
+      </div>
+      <div class="an-person p2">
+        <h3>وظایف و توصیه‌های <%= n.p2Name %></h3>
+        <ol class="an-list"><% n.actionPlan.p2.forEach((t) => { %><li><%= t %></li><% }) %></ol>
+      </div>
+    </div>
+    <h3>توافق‌های مشترک</h3>
+    <ol class="an-list"><% n.actionPlan.shared.forEach((t) => { %><li><%= t %></li><% }) %></ol>
+  </section>
+
+  <section class="an-section" id="an-comm">
+    <h2><span class="an-num">۱۲</span> راهنمای ارتباط: چه بگوییم، از چه بپرهیزیم</h2>
+    <div class="an-grid-2">
+      <% [['p1', n.p1Name, n.communication.p1], ['p2', n.p2Name, n.communication.p2]].forEach(([slot, nm, g]) => { %>
+        <div class="an-person <%= slot %>">
+          <h3><%= nm %></h3>
+          <p class="an-label">بهتر است بگوید</p>
+          <ul class="an-list"><% g.say.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+          <p class="an-label">بهتر است پرهیز کند</p>
+          <ul class="an-list"><% g.avoid.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <div class="an-clinician-divider an-break">
+    <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <strong>بخش ویژه متخصص</strong>
+    <span>بخش‌های ۱۳ تا ۱۷ برای استفاده روان‌شناس است و نیازی به ارائه مستقیم به مراجعین ندارد.</span>
+  </div>
+
+  <section class="an-section" id="an-sessions">
+    <h2><span class="an-num">۱۳</span> برنامه پیشنهادی جلسات</h2>
+    <% n.sessions.forEach((s) => { %>
+      <div class="an-block">
+        <h4>جلسه <%= fmt.num(s.n) %>: <%= s.title %></h4>
+        <dl class="an-dl">
+          <dt>اهداف</dt><dd><ul class="an-list"><% s.goals.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd>
+          <dt>تمرین در جلسه</dt><dd><ul class="an-list"><% s.exercises.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd>
+          <dt>تکلیف خانگی</dt><dd><ul class="an-list"><% s.homework.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd>
+        </dl>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section" id="an-questions">
+    <h2><span class="an-num">۱۴</span> پرسش‌های ویژه متخصص</h2>
+    <ol class="an-list"><% n.clinicianQuestions.forEach((q) => { %><li><%= q %></li><% }) %></ol>
+  </section>
+
+  <section class="an-section" id="an-redflags">
+    <h2><span class="an-num">۱۵</span> پرچم‌های قرمز و نیاز به ارزیابی تکمیلی</h2>
+    <% if (!n.redFlags.length) { %><p class="an-muted">بر اساس نمره‌ها، پرچم قرمزی برای ارزیابی تکمیلی شناسایی نشد. این به معنای نبود مشکل نیست؛ غربالگری معمول مصاحبه بالینی را انجام دهید.</p><% } %>
+    <% n.redFlags.forEach((f) => { %>
+      <div class="an-block an-flag">
+        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'فوری' : 'بررسی' %></span> <%= f.who %>: <%= f.text %></h4>
+        <p><%= f.action %></p>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="an-section an-break" id="an-basis">
+    <p class="an-running" aria-hidden="true"><%= n.p1Full %> و <%= n.p2Full %> — تحلیل بالینی جامع زوج، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+    <h2><span class="an-num">۱۶</span> مبانی علمی، محدودیت‌ها و بیانیه</h2>
+    <ul class="an-list an-small"><% n.basis.forEach((b) => { %><li><%= b %></li><% }) %></ul>
+    <div class="disclaimer-box"><strong>بیانیه علمی و حرفه‌ای:</strong> <%= n.disclaimer %></div>
+  </section>
+
+  <section class="an-section" id="an-notes">
+    <h2><span class="an-num">۱۷</span> یادداشت‌های متخصص</h2>
+    <% if (couple.psychologist_note) { %>
+      <p class="an-note-saved"><%= couple.psychologist_note %></p>
+    <% } else { %>
+      <p class="an-muted no-print">یادداشت ذخیره‌شده‌ای وجود ندارد. یادداشت را در <a href="/couples/<%= couple.id %>/report">گزارش هم‌خوانی</a> ثبت کنید یا پس از چاپ دست‌نویس کنید.</p>
+    <% } %>
+    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 12; i++) { %><span></span><% } %></div>
+    <p class="an-sign">نام و امضای روان‌شناس: ................................ تاریخ: ....................</p>
+  </section>
+</article>
+<%- include('../partials/foot') %>

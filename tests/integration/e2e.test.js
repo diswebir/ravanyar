@@ -268,7 +268,7 @@ test('گردش کامل E2E روی MySQL واقعی: نصب → کاربران �
     assert.ok(!dash.text.includes('میانگین ۵ عامل شخصیت'));
     const bk = await req(adminJar, '/backup/json');
     assert.equal(bk.status, 200);
-    assert.equal(JSON.parse(bk.text).version, '1.3.0');
+    assert.equal(JSON.parse(bk.text).version, '1.4.0');
     const respCnt = await db.one('SELECT COUNT(*) AS n FROM responses');
     assert.equal(Number(respCnt.n), 492);
     const revCnt = await db.one('SELECT SUM(revision_count) AS r FROM assessments');
