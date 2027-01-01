@@ -1,0 +1,87 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div>
+    <h1>پرونده زوج: <%= couple.title %></h1>
+    <p>هر یک از زوجین با لینک و کد QR اختصاصی خودش در گوشی/سیستم جداگانه آزمون را تکمیل می‌کند.</p>
+  </div>
+  <div class="head-actions">
+    <% if (bothDone && canViewReports) { %>
+      <a href="/couples/<%= couple.id %>/report" class="btn btn-violet">مشاهده گزارش گرافیکی هم‌خوانی زوج</a>
+    <% } %>
+    <a href="/couples/<%= couple.id %>/cards" target="_blank" class="btn btn-secondary">چاپ مشترک هر دو کارت QR</a>
+    <% if (user.role === 'admin') { %>
+      <form method="post" action="/couples/<%= couple.id %>/delete" class="inline-form" data-confirm="آیا از حذف پیوند زوجی مطمئن هستید؟ (پرونده فردی هر نفر حفظ می‌شود)">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button type="submit" class="btn btn-danger">حذف پرونده زوج</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<% if (bothDone) { %>
+  <div class="alert alert-ok">
+    هر دو نفر آزمون را تکمیل کرده‌اند!
+    <% if (canViewReports) { %>
+      گزارش تحلیلی و نمودارهای مقایسه‌ای زوج آماده است: <a href="/couples/<%= couple.id %>/report"><strong>باز کردن گزارش هم‌خوانی</strong></a>
+    <% } else { %>
+      گزارش مقایسه‌ای در اختیار روان‌شناس و مدیر کلینیک قرار گرفت.
+    <% } %>
+  </div>
+<% } %>
+
+<div class="grid-2">
+  <% [
+    { slot: 1, name: couple.p1_name, label: couple.partner1_label, a: a1, qr: qr1, link: link1, share: share1, cls: '', badgeCls: 'b-accent' },
+    { slot: 2, name: couple.p2_name, label: couple.partner2_label, a: a2, qr: qr2, link: link2, share: share2, cls: 'p2', badgeCls: 'b-violet' }
+  ].forEach((p) => { %>
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2 style="margin-bottom:2px"><%= p.name %></h2>
+        <span class="badge <%= p.badgeCls %>" style="margin-top:4px"><%= p.label %></span>
+      </div>
+      <% if (p.a) { %>
+        <span class="badge <%= p.a.eff_status === 'completed' ? 'b-ok' : (p.a.eff_status === 'in_progress' ? 'b-info' : 'b-muted') %>">
+          <%= labels.status[p.a.eff_status] || p.a.eff_status %>
+        </span>
+      <% } %>
+    </div>
+
+    <% if (p.a) {
+         const pct = Math.min(100, Math.round((p.a.answered_count / totalNeo) * 100));
+    %>
+      <div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:4px">
+          <span>پیشرفت</span>
+          <strong><%= fmt.num(p.a.answered_count) %> / <%= fmt.num(totalNeo) %></strong>
+        </div>
+        <div class="progress <%= p.cls %>"><span style="width:<%= pct %>%"></span></div>
+      </div>
+
+      <% if (p.qr && p.link) { %>
+        <div class="qr-panel">
+          <img src="<%= p.qr %>" alt="QR <%= p.name %>">
+          <div class="copy-box">
+            <input id="couple-link-<%= p.slot %>" readonly value="<%= p.link %>">
+            <button type="button" class="btn btn-primary btn-sm" data-copy="#couple-link-<%= p.slot %>">کپی</button>
+          </div>
+          <textarea id="couple-invite-<%= p.slot %>" class="sr-only" readonly><%= p.share.inviteText %></textarea>
+          <div class="share-row">
+            <button type="button" class="btn btn-secondary btn-sm" data-copy="#couple-invite-<%= p.slot %>">کپی پیام دعوت</button>
+            <% if (p.share.waLink) { %><a href="<%= p.share.waLink %>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">واتساپ</a><% } %>
+            <% if (p.share.smsLink) { %><a href="<%= p.share.smsLink %>" class="btn btn-secondary btn-sm">پیامک</a><% } %>
+          </div>
+        </div>
+      <% } %>
+
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <a href="/assessments/<%= p.a.id %>" class="btn btn-secondary btn-sm">مدیریت QR / جزئیات</a>
+        <% if (canViewReports && p.a.status === 'completed') { %>
+          <a href="/reports/<%= p.a.id %>" class="btn btn-primary btn-sm">گزارش فردی</a>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+  <% }) %>
+</div>
+<%- include('../partials/foot') %>

@@ -1,0 +1,95 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div>
+    <h1>آزمون #<%= fmt.num(a.id) %> · <%= a.full_name %></h1>
+    <p>
+      وضعیت: <strong><%= labels.status[a.eff_status] || a.eff_status %></strong>
+      · ترتیب: <%= a.order_mode === 'interleaved' ? 'درهم و هوشمند' : 'ثابت دفترچه' %>
+      · پایش: <%= a.proctor_mode === 'strict' ? 'سخت‌گیرانه' : 'استاندارد' %>
+      <% if (a.couple_title) { %> · زوج: <a href="/couples/<%= a.couple_id %>"><%= a.couple_title %></a><% } %>
+    </p>
+  </div>
+  <div class="head-actions">
+    <% if (canViewReports && a.status === 'completed') { %>
+      <a href="/reports/<%= a.id %>" class="btn btn-primary">مشاهده گزارش تحلیلی</a>
+    <% } %>
+    <% if (link) { %>
+      <a href="/assessments/<%= a.id %>/print" target="_blank" class="btn btn-secondary">چاپ کارت QR</a>
+    <% } %>
+    <% if (['pending', 'expired'].includes(a.eff_status)) { %>
+      <form method="post" action="/assessments/<%= a.id %>/regenerate" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button type="submit" class="btn btn-secondary">بازتولید QR</button>
+      </form>
+      <form method="post" action="/assessments/<%= a.id %>/cancel" class="inline-form" data-confirm="آیا از لغو این لینک مطمئن هستید؟">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button type="submit" class="btn btn-danger">لغو لینک</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>کد QR و لینک اختصاصی مراجع</h2></div>
+    <% if (qr && link) { %>
+      <div class="qr-panel">
+        <img src="<%= qr %>" alt="کد QR آزمون">
+        <p class="muted" style="margin-bottom:6px">این QR را به مراجع نمایش دهید یا کارت چاپی را تحویل دهید.<br>اعتبار تا: <strong><%= fmt.dateTime(a.expires_at) %></strong></p>
+        <div class="copy-box">
+          <input id="exam-link" readonly value="<%= link %>">
+          <button type="button" class="btn btn-primary btn-sm" data-copy="#exam-link">کپی لینک</button>
+        </div>
+        <textarea id="invite-text-src" class="sr-only" readonly><%= inviteText %></textarea>
+        <div class="share-row">
+          <button type="button" class="btn btn-secondary btn-sm" data-copy="#invite-text-src">کپی پیام دعوت</button>
+          <% if (waLink) { %><a href="<%= waLink %>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">ارسال واتساپ</a><% } %>
+          <% if (smsLink) { %><a href="<%= smsLink %>" class="btn btn-secondary btn-sm">ارسال پیامک</a><% } %>
+        </div>
+      </div>
+    <% } else { %>
+      <div class="empty-state">
+        <p><%= a.status === 'completed' ? 'این آزمون تکمیل شده و لینک آن جهت حفظ امنیت بسته شده است.' : 'لینک فعال در دسترس نیست.' %></p>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>وضعیت اجرا و پایش</h2></div>
+    <% const pct = Math.min(100, Math.round((a.answered_count / totalNeo) * 100)); %>
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-size:0.88rem;margin-bottom:5px">
+        <span>پیشرفت پاسخ‌دهی (۲۴۰ عبارت NEO)</span>
+        <strong><%= fmt.num(a.answered_count) %> / <%= fmt.num(totalNeo) %> (<%= fmt.num(pct) %>٪)</strong>
+      </div>
+      <div class="progress"><span style="width:<%= pct %>%"></span></div>
+    </div>
+    <div class="check-row"><span>زمان ایجاد لینک</span><strong><%= fmt.dateTime(a.created_at) %></strong></div>
+    <div class="check-row"><span>زمان شروع</span><strong><%= fmt.dateTime(a.started_at) %></strong></div>
+    <div class="check-row"><span>زمان تکمیل</span><strong><%= fmt.dateTime(a.completed_at) %></strong></div>
+    <div class="check-row"><span>تعداد خروج از تب</span><span class="badge <%= a.tab_switches > 0 ? 'b-warn' : 'b-ok' %>"><%= fmt.num(a.tab_switches) %></span></div>
+    <div class="check-row"><span>تعداد ویرایش پاسخ قبلی</span><span class="badge b-muted"><%= fmt.num(a.revision_count || 0) %></span></div>
+    <% if (canViewReports) { %>
+      <div class="check-row"><span>امتیاز ریسک ضدتقلب</span><span class="badge <%= a.proctor_score >= 18 ? 'b-danger' : (a.proctor_score >= 8 ? 'b-warn' : 'b-ok') %>"><%= fmt.num(a.proctor_score) %></span></div>
+      <% if (events.length) { %>
+        <h3 style="margin-top:16px">آخرین رویدادهای ثبت‌شده</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>رویداد</th><th>سؤال</th><th>شدت</th><th>زمان</th></tr></thead>
+            <tbody>
+              <% events.slice(0, 15).forEach((ev) => { %>
+              <tr>
+                <td><%= labels.proctor[ev.event_type] || ev.event_type %></td>
+                <td dir="ltr" style="text-align:right"><%= ev.item_code || '—' %></td>
+                <td><span class="badge <%= ev.severity === 'critical' ? 'b-danger' : (ev.severity === 'warn' ? 'b-warn' : 'b-muted') %>"><%= ev.severity %></span></td>
+                <td class="muted"><%= fmt.dateTime(ev.created_at) %></td>
+              </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/foot') %>

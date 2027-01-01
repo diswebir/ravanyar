@@ -1,0 +1,56 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div><h1>کاربران کلینیک</h1><p>مدیریت حساب روان‌شناسان، منشی‌ها و مدیران (منشی به گزارش نتایج دسترسی ندارد)</p></div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>افزودن کاربر جدید</h2></div>
+  <form method="post" action="/staff" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label>نام و نام خانوادگی</label><input name="full_name" required></div>
+    <div class="field"><label>ایمیل</label><input name="email" type="email" required dir="ltr"></div>
+    <div class="field">
+      <label>نقش کاربری</label>
+      <select name="role">
+        <option value="psychologist">روان‌شناس / متخصص (مشاهده کامل گزارش‌ها)</option>
+        <option value="secretary">منشی (مدیریت مراجعین و صدور QR — بدون گزارش)</option>
+        <option value="admin">مدیر کلینیک (دسترسی کامل)</option>
+      </select>
+    </div>
+    <div class="field"><label>رمز اولیه (حداقل ۱۰ کاراکتر)</label><input name="password" type="password" required dir="ltr"></div>
+    <div class="full"><button type="submit" class="btn btn-primary">ایجاد حساب کاربری</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>نام</th><th>ایمیل</th><th>نقش</th><th>وضعیت</th><th>آخرین ورود</th><th>عملیات</th></tr></thead>
+      <tbody>
+        <% staff.forEach((u) => { %>
+        <tr>
+          <td><strong><%= u.full_name %></strong></td>
+          <td dir="ltr" style="text-align:right"><%= u.email %></td>
+          <td><span class="badge <%= u.role === 'admin' ? 'b-violet' : (u.role === 'psychologist' ? 'b-info' : 'b-muted') %>"><%= labels.role[u.role] %></span></td>
+          <td><span class="badge <%= u.status === 'active' ? 'b-ok' : 'b-danger' %>"><%= labels.status[u.status] %></span></td>
+          <td class="muted"><%= fmt.dateTime(u.last_login_at) %></td>
+          <td>
+            <% if (u.id !== user.id) { %>
+              <form method="post" action="/staff/<%= u.id %>/status" class="inline-form">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button type="submit" class="btn btn-secondary btn-sm"><%= u.status === 'active' ? 'غیرفعال' : 'فعال' %></button>
+              </form>
+            <% } %>
+            <form method="post" action="/staff/<%= u.id %>/password" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input name="password" type="password" placeholder="رمز جدید (۱۰+)" aria-label="رمز عبور جدید برای <%= u.full_name %>" dir="ltr" minlength="10" class="inline-pw-input" required>
+              <button type="submit" class="btn btn-secondary btn-sm">تغییر رمز</button>
+            </form>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<%- include('../partials/foot') %>

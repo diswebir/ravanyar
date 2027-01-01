@@ -1,0 +1,397 @@
+<%- include('../partials/head', { title }) %>
+<%
+  const totalTracked = Math.max(1, kpi.completed_total + kpi.open_total);
+  const completionRate = Math.round((kpi.completed_total / totalTracked) * 100);
+  const coupleReadyRate = kpi.couples_total > 0 ? Math.round((kpi.couples_done / kpi.couples_total) * 100) : 0;
+  const trendConfig = { days: trend14 };
+  const donutConfig = canViewReports && validityStats
+    ? {
+        centerValue: validityStats.total ? `${fmt.num(validityStats.validPct)}٪` : '۰',
+        centerLabel: 'معتبر',
+        items: [
+          { label: 'معتبر', value: validityStats.validN, tone: 'ok', href: '/assessments?validity=valid' },
+          { label: 'نیازمند بررسی', value: validityStats.cautionN, tone: 'warn', href: '/assessments?validity=caution' },
+          { label: 'نامعتبر', value: validityStats.invalidN, tone: 'danger', href: '/assessments?validity=invalid' },
+        ],
+      }
+    : {
+        centerValue: statusStats.total ? `${fmt.num(completionRate)}٪` : '۰',
+        centerLabel: 'تکمیل‌شده',
+        items: [
+          { label: 'تکمیل‌شده', value: statusStats.completed, tone: 'ok', href: '/assessments?status=completed' },
+          { label: 'در حال انجام', value: statusStats.inProgress, tone: 'info', href: '/assessments?status=in_progress' },
+          { label: 'در انتظار شروع', value: statusStats.pending, tone: 'muted', href: '/assessments?status=pending' },
+          { label: 'منقضی‌شده', value: statusStats.expired, tone: 'danger', href: '/assessments?status=expired' },
+        ],
+      };
+  const showAlerts = expiringSoon.length > 0 || (canViewReports && kpi.flagged_total > 0);
+%>
+
+<!-- ۱. سرصفحه و نوار توجه سریع -->
+<div class="page-head">
+  <div>
+    <span class="dash-date-pill"><%= todayLabel %></span>
+    <h1>داشبورد کلینیک</h1>
+    <p>نمای یکپارچه مراجعین، روند ۱۴ روز گذشته، پایش زنده آزمون‌ها و مشاوره پیش از ازدواج</p>
+  </div>
+  <div class="head-actions">
+    <a href="/couples/new" class="btn btn-violet">+ ثبت زوج جدید</a>
+    <a href="/clients" class="btn btn-primary">+ ثبت مراجع و QR</a>
+    <% if (canViewReports) { %>
+      <a href="/export.csv" class="btn btn-secondary" data-no-pjax>خروجی CSV</a>
+    <% } %>
+  </div>
+</div>
+
+<% if (showAlerts) { %>
+<div class="dash-alert-strip" role="status">
+  <% if (expiringSoon.length > 0) { %>
+    <a href="/assessments?status=pending" class="dash-alert-item">
+      <span class="dash-alert-dot" aria-hidden="true"></span>
+      <span><%= fmt.num(expiringSoon.length) %> لینک دعوت کمتر از ۲۴ ساعت تا انقضا</span>
+    </a>
+  <% } %>
+  <% if (expiringSoon.length > 0 && canViewReports && kpi.flagged_total > 0) { %>
+    <span class="dash-alert-sep" aria-hidden="true">|</span>
+  <% } %>
+  <% if (canViewReports && kpi.flagged_total > 0) { %>
+    <a href="/assessments?validity=caution" class="dash-alert-item">
+      <span class="dash-alert-dot is-danger" aria-hidden="true"></span>
+      <span><%= fmt.num(kpi.flagged_total) %> گزارش نیازمند بررسی اعتبار بالینی</span>
+    </a>
+  <% } %>
+</div>
+<% } %>
+
+<!-- ۲. کارت‌های KPI اجرایی و قابل کلیک -->
+<div class="dash-kpi-grid">
+  <a href="/clients" class="dash-kpi">
+    <div class="dash-kpi-top">
+      <span class="dash-kpi-lbl">کل مراجعین</span>
+      <span class="dash-kpi-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </span>
+    </div>
+    <div class="dash-kpi-val"><%= fmt.num(kpi.clients_total) %></div>
+    <div class="dash-kpi-bar"><span style="width:100%"></span></div>
+    <div class="dash-kpi-foot"><span>پرونده فعال ثبت‌شده</span><span>← مشاهده</span></div>
+  </a>
+
+  <a href="/couples" class="dash-kpi">
+    <div class="dash-kpi-top">
+      <span class="dash-kpi-lbl">پرونده‌های زوج</span>
+      <span class="dash-kpi-icon is-p2" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </span>
+    </div>
+    <div class="dash-kpi-val"><%= fmt.num(kpi.couples_total) %></div>
+    <div class="dash-kpi-bar is-p2"><span style="width:<%= coupleReadyRate %>%"></span></div>
+    <div class="dash-kpi-foot"><span><%= fmt.num(kpi.couples_done) %> آماده گزارش</span><span><%= fmt.num(coupleReadyRate) %>٪</span></div>
+  </a>
+
+  <a href="/assessments?status=completed" class="dash-kpi">
+    <div class="dash-kpi-top">
+      <span class="dash-kpi-lbl">آزمون‌های تکمیل‌شده</span>
+      <span class="dash-kpi-icon is-accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      </span>
+    </div>
+    <div class="dash-kpi-val"><%= fmt.num(kpi.completed_total) %></div>
+    <div class="dash-kpi-bar"><span style="width:<%= completionRate %>%"></span></div>
+    <div class="dash-kpi-foot"><span><%= fmt.num(kpi.open_total) %> لینک فعال</span><span><%= fmt.num(completionRate) %>٪</span></div>
+  </a>
+
+  <% if (canViewReports) { %>
+  <a href="/assessments?validity=caution" class="dash-kpi">
+    <div class="dash-kpi-top">
+      <span class="dash-kpi-lbl">نیازمند بررسی اعتبار</span>
+      <span class="dash-kpi-icon<%= kpi.flagged_total > 0 ? ' is-warn' : '' %>" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </span>
+    </div>
+    <div class="dash-kpi-val<%= kpi.flagged_total > 0 ? ' is-warn' : '' %>"><%= fmt.num(kpi.flagged_total) %></div>
+    <div class="dash-kpi-bar is-warn"><span style="width:<%= kpi.completed_total ? Math.round((kpi.flagged_total / kpi.completed_total) * 100) : 0 %>%"></span></div>
+    <div class="dash-kpi-foot"><span>توجه، سرعت یا ضدتقلب</span><span>← بررسی</span></div>
+  </a>
+  <% } else { %>
+  <a href="/assessments?status=pending" class="dash-kpi">
+    <div class="dash-kpi-top">
+      <span class="dash-kpi-lbl">لینک‌های در انتظار</span>
+      <span class="dash-kpi-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 20h3v1h-3zM20 14h1v3h-1z"/></svg>
+      </span>
+    </div>
+    <div class="dash-kpi-val"><%= fmt.num(kpi.pending_total) %></div>
+    <div class="dash-kpi-bar"><span style="width:<%= kpi.open_total ? Math.round((kpi.pending_total / kpi.open_total) * 100) : 0 %>%"></span></div>
+    <div class="dash-kpi-foot"><span><%= fmt.num(kpi.in_progress_total) %> در حال پاسخ‌دهی</span><span>← QRها</span></div>
+  </a>
+  <% } %>
+</div>
+
+<!-- ۳. ردیف تحلیلی گرافیکی: روند ۱۴ روزه + نمودار حلقه‌ای اعتبار/وضعیت -->
+<div class="dash-charts-grid">
+  <div class="card" style="margin-bottom:0">
+    <div class="card-head">
+      <div>
+        <h2>روند ۱۴ روز گذشته کلینیک</h2>
+        <small class="muted"><%= fmt.num(trendSummary.issuedTotal) %> دعوت جدید · <%= fmt.num(trendSummary.completedTotal) %> آزمون تکمیل‌شده</small>
+      </div>
+      <div class="dash-trend-legend">
+        <span class="dash-tl-key"><span class="dash-tl-swatch"></span>دعوت جدید</span>
+        <span class="dash-tl-key"><span class="dash-tl-swatch is-done"></span>تکمیل‌شده</span>
+      </div>
+    </div>
+    <div data-chart="dash-trend" data-config='<%= JSON.stringify(trendConfig) %>'></div>
+  </div>
+
+  <div class="card" style="margin-bottom:0">
+    <div class="card-head">
+      <div>
+        <% if (canViewReports && validityStats) { %>
+          <h2>سلامت و توزیع اعتبار آزمون‌ها</h2>
+          <small class="muted"><%= fmt.num(validityStats.total) %> آزمون تکمیل‌شده · <%= fmt.num(validityStats.lockedN) %> قفل و تأییدشده</small>
+        <% } else { %>
+          <h2>توزیع وضعیت آزمون‌ها</h2>
+          <small class="muted"><%= fmt.num(statusStats.total) %> لینک و آزمون ثبت‌شده</small>
+        <% } %>
+      </div>
+      <a href="<%= canViewReports ? '/assessments?status=completed' : '/assessments' %>" class="btn btn-secondary btn-sm">جزئیات</a>
+    </div>
+    <div data-chart="dash-donut" data-config='<%= JSON.stringify(donutConfig) %>'></div>
+  </div>
+</div>
+
+<!-- ۴. میزکار زنده: جلسات فعال + آخرین پرونده‌های زوج -->
+<div class="grid-2" style="margin-bottom:16px">
+  <div class="card dash-card-stretch" style="margin-bottom:0">
+    <div class="card-head">
+      <div>
+        <h2>آزمون‌های در حال انجام و منتظر شروع</h2>
+        <small class="muted"><%= fmt.num(kpi.open_total) %> جلسه باز در کل سامانه</small>
+      </div>
+      <a href="/assessments" class="btn btn-secondary btn-sm">مشاهده همه</a>
+    </div>
+    <% if (!active.length) { %>
+      <div class="empty-state">
+        <p>هم‌اکنون آزمون بازی وجود ندارد.</p>
+        <a href="/clients" class="btn btn-primary btn-sm">ایجاد دعوت جدید</a>
+      </div>
+    <% } else { %>
+      <div class="live-list">
+        <% active.forEach((a) => {
+             const pct = Math.min(100, Math.round((a.answered_count / totalNeo) * 100));
+        %>
+        <div class="live-item">
+          <div class="live-item-top">
+            <div>
+              <div class="live-name-row">
+                <strong><%= a.full_name %></strong>
+                <% if (a.couple_id) { %><span class="badge b-violet">زوج</span><% } %>
+                <span class="badge <%= a.eff_status === 'in_progress' ? 'b-info' : (a.eff_status === 'expired' ? 'b-danger' : 'b-muted') %>">
+                  <%= labels.status[a.eff_status] || a.eff_status %>
+                </span>
+              </div>
+              <div class="live-phone dash-phone" dir="ltr">
+                <%= a.phone || 'بدون شماره تماس' %>
+                <% if (a.eff_status === 'pending' && a.hoursLeft !== null) { %>
+                  · <span class="<%= a.hoursLeft <= 24 ? 'dash-exp-warn' : '' %>">اعتبار: <%= fmt.num(a.hoursLeft) %> ساعت</span>
+                <% } %>
+              </div>
+            </div>
+            <a href="/assessments/<%= a.id %>" class="btn btn-secondary btn-sm">جزئیات و QR</a>
+          </div>
+
+          <div class="live-progress-row">
+            <div class="progress<%= a.couple_id && Number(a.partner_slot) === 2 ? ' p2' : '' %>"><span style="width:<%= pct %>%"></span></div>
+            <span class="live-progress-num"><%= fmt.num(a.answered_count) %> / <%= fmt.num(totalNeo) %> (<%= fmt.num(pct) %>٪)</span>
+          </div>
+
+          <div class="live-item-foot">
+            <div class="live-tags">
+              <% if (a.tab_switches > 0) { %>
+                <span class="badge b-warn"><%= fmt.num(a.tab_switches) %> خروج تب</span>
+              <% } else { %>
+                <span class="badge b-ok">پایش سالم</span>
+              <% } %>
+              <% if (a.proctor_mode === 'strict') { %>
+                <span class="badge b-muted">نظارت سخت‌گیرانه</span>
+              <% } %>
+              <% if (Number(a.revision_count) > 0) { %>
+                <span class="badge b-muted"><%= fmt.num(a.revision_count) %> ویرایش پاسخ</span>
+              <% } %>
+            </div>
+            <small class="muted"><%= a.started_at ? `شروع: ${fmt.dateTime(a.started_at)}` : `ایجاد: ${fmt.date(a.created_at)}` %></small>
+          </div>
+        </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card dash-card-stretch" style="margin-bottom:0">
+    <div class="card-head">
+      <div>
+        <h2>آخرین پرونده‌های مشاوره پیش از ازدواج</h2>
+        <small class="muted"><%= fmt.num(kpi.couples_total) %> پرونده فعال و تکمیل‌شده</small>
+      </div>
+      <a href="/couples" class="btn btn-secondary btn-sm">همه زوج‌ها</a>
+    </div>
+    <% if (!recentCouples.length) { %>
+      <div class="empty-state">
+        <p>هنوز پرونده زوجی ثبت نشده است.</p>
+        <a href="/couples/new" class="btn btn-violet btn-sm">ثبت اولین زوج</a>
+      </div>
+    <% } else { %>
+      <div class="live-list">
+        <% recentCouples.forEach((cp) => {
+             const p1Pct = cp.p1_status === 'completed' ? 100 : Math.min(100, Math.round(((cp.p1_answered || 0) / totalNeo) * 100));
+             const p2Pct = cp.p2_status === 'completed' ? 100 : Math.min(100, Math.round(((cp.p2_answered || 0) / totalNeo) * 100));
+        %>
+        <div class="live-item">
+          <div class="live-item-top">
+            <div>
+              <div class="live-name-row">
+                <strong><%= cp.title %></strong>
+                <% if (cp.ready) { %><span class="badge b-ok">آماده گزارش</span><% } %>
+              </div>
+              <div class="live-phone">
+                ثبت: <%= fmt.date(cp.created_at) %>
+                <% if (cp.ready && canViewReports && cp.harmony) { %>
+                  · <span class="couple-harmony-pill">هم‌خوانی <strong><%= fmt.num(cp.harmony.score) %> از ۱۰۰</strong></span>
+                <% } %>
+              </div>
+            </div>
+            <% if (cp.ready && canViewReports) { %>
+              <a href="/couples/<%= cp.id %>/report" class="btn btn-violet btn-sm">گزارش هم‌خوانی</a>
+            <% } else { %>
+              <a href="/couples/<%= cp.id %>" class="btn btn-secondary btn-sm">کارت‌های QR</a>
+            <% } %>
+          </div>
+          <div class="dash-couple-tracks">
+            <div class="dash-cp-track">
+              <span class="dash-cp-name is-p1"><%= cp.p1_name %></span>
+              <div class="progress"><span style="width:<%= p1Pct %>%"></span></div>
+              <span class="dash-cp-stat"><%= cp.p1_status === 'completed' ? 'تکمیل' : `${fmt.num(cp.p1_answered || 0)}/${fmt.num(totalNeo)}` %></span>
+            </div>
+            <div class="dash-cp-track">
+              <span class="dash-cp-name is-p2"><%= cp.p2_name %></span>
+              <div class="progress p2"><span style="width:<%= p2Pct %>%"></span></div>
+              <span class="dash-cp-stat"><%= cp.p2_status === 'completed' ? 'تکمیل' : `${fmt.num(cp.p2_answered || 0)}/${fmt.num(totalNeo)}` %></span>
+            </div>
+          </div>
+        </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<!-- ۵. ردیف پایینی: آخرین تکمیل‌شده‌ها (ردیفی تمیز بدون جدول) + فعالیت‌ها / لینک‌های فوری -->
+<div class="dash-bottom-grid">
+  <div class="card dash-card-stretch" style="margin-bottom:0">
+    <div class="card-head">
+      <div>
+        <h2>آخرین آزمون‌های تکمیل‌شده</h2>
+        <small class="muted">دسترسی سریع به گزارش‌های تحلیلی</small>
+      </div>
+      <a href="/assessments?status=completed" class="btn btn-secondary btn-sm">مشاهده همه</a>
+    </div>
+    <% if (!recentCompleted.length) { %>
+      <div class="empty-state"><p>هنوز آزمون تکمیل‌شده‌ای ثبت نشده است.</p></div>
+    <% } else { %>
+      <div class="dash-done-list">
+        <% recentCompleted.forEach((r) => { %>
+        <div class="dash-done-row<%= canViewReports ? '' : ' is-secretary' %>">
+          <div class="dash-done-info">
+            <div class="dash-done-name">
+              <a href="/clients/<%= r.client_id %>"><%= r.full_name %></a>
+              <% if (r.couple_id) { %>
+                <span class="badge b-violet">زوج</span>
+              <% } else { %>
+                <span class="badge b-muted">فردی</span>
+              <% } %>
+            </div>
+            <div class="dash-done-meta">تکمیل: <%= fmt.dateTime(r.completed_at) %></div>
+          </div>
+
+          <% if (canViewReports) { %>
+          <div class="dash-done-badges">
+            <% if (r.validity_status) { %>
+              <span class="badge <%= r.validity_status === 'valid' ? 'b-ok' : (r.validity_status === 'caution' ? 'b-warn' : 'b-danger') %>">
+                <%= r.validity_status === 'valid' ? 'معتبر' : (r.validity_status === 'caution' ? 'نیازمند بررسی' : 'نامعتبر') %>
+              </span>
+            <% } %>
+            <% if (r.locked_at) { %>
+              <span class="badge b-muted">قفل‌شده</span>
+            <% } %>
+          </div>
+          <div class="dash-done-action">
+            <a href="/reports/<%= r.id %>" class="btn btn-primary btn-sm">مشاهده گزارش</a>
+          </div>
+          <% } else { %>
+          <div class="dash-done-action">
+            <a href="/assessments/<%= r.id %>" class="btn btn-secondary btn-sm">مدیریت QR</a>
+          </div>
+          <% } %>
+        </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card dash-card-stretch" style="margin-bottom:0">
+    <div class="card-head">
+      <div>
+        <% if (user.role === 'admin' && recentAudit.length) { %>
+          <h2>آخرین فعالیت‌های کلینیک</h2>
+          <small class="muted">ثبت لحظه‌ای رویدادهای مهم سامانه</small>
+        <% } else { %>
+          <h2>لینک‌های نیازمند پیگیری</h2>
+          <small class="muted">کمتر از ۲۴ ساعت تا انقضای دعوت‌نامه</small>
+        <% } %>
+      </div>
+      <% if (user.role === 'admin') { %>
+        <a href="/audit" class="btn btn-secondary btn-sm">گزارش کامل</a>
+      <% } else { %>
+        <a href="/assessments?status=pending" class="btn btn-secondary btn-sm">همه لینک‌ها</a>
+      <% } %>
+    </div>
+
+    <% if (user.role === 'admin' && recentAudit.length) { %>
+      <div class="timeline-list">
+        <% recentAudit.forEach((ev) => { %>
+          <div class="timeline-item">
+            <div class="timeline-main">
+              <span class="timeline-dot"></span>
+              <div>
+                <strong><%= labels.audit[ev.action] || ev.action %></strong>
+                <div class="muted" style="font-size:0.76rem"><%= ev.actor_name || 'سیستم / مراجع' %><% if (ev.target) { %> · <span dir="ltr"><%= ev.target %></span><% } %></div>
+              </div>
+            </div>
+            <small class="muted" style="white-space:nowrap"><%= fmt.dateTime(ev.created_at) %></small>
+          </div>
+        <% }) %>
+      </div>
+    <% } else if (!expiringSoon.length) { %>
+      <div class="empty-state" style="padding:22px 12px">
+        <p style="margin:0;color:var(--ok)">✓ هیچ لینک فعالی در آستانه انقضا (کمتر از ۲۴ ساعت) وجود ندارد.</p>
+      </div>
+    <% } else { %>
+      <div class="timeline-list">
+        <% expiringSoon.forEach((a) => { %>
+          <div class="timeline-item">
+            <div class="timeline-main">
+              <span class="timeline-dot" style="background:var(--warn)"></span>
+              <div>
+                <strong><%= a.full_name %></strong>
+                <div class="muted" style="font-size:0.76rem">تنها <%= fmt.num(a.hoursLeft) %> ساعت تا پایان اعتبار لینک</div>
+              </div>
+            </div>
+            <a href="/assessments/<%= a.id %>" class="btn btn-secondary btn-sm">تمدید / QR</a>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/foot') %>

@@ -1,0 +1,54 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div><h1>تنظیمات کلینیک و پشتیبان‌گیری</h1><p>مشخصات عمومی کلینیک، اعتبار پیش‌فرض QR، پیام پایان آزمون و دانلود نسخه پشتیبان</p></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>تنظیمات عمومی</h2></div>
+    <form method="post" action="/settings" class="form-grid">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field full"><label>نام کلینیک</label><input name="clinic_name" value="<%= s.clinic_name || '' %>" required></div>
+      <div class="field"><label>تلفن تماس</label><input name="clinic_phone" value="<%= s.clinic_phone || '' %>" dir="ltr"></div>
+      <div class="field"><label>مدت اعتبار پیش‌فرض لینک QR (ساعت)</label><input name="token_ttl_hours" type="number" min="1" max="720" value="<%= s.token_ttl_hours || 72 %>" dir="ltr"></div>
+      <div class="field full"><label>نشانی کلینیک</label><input name="clinic_address" value="<%= s.clinic_address || '' %>"></div>
+      <div class="field full">
+        <label>حالت پیش‌فرض ضدتقلب برای آزمون‌های جدید</label>
+        <select name="default_proctor_mode">
+          <option value="standard" <%= s.default_proctor_mode !== 'strict' ? 'selected' : '' %>>استاندارد</option>
+          <option value="strict" <%= s.default_proctor_mode === 'strict' ? 'selected' : '' %>>سخت‌گیرانه</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label>پیام نمایش‌داده‌شده به مراجع پس از اتمام آزمون</label>
+        <textarea name="completion_message"><%= s.completion_message || '' %></textarea>
+        <div class="hint">به‌منظور حفظ اصول حرفه‌ای، نتیجه آزمون هیچ‌گاه مستقیماً به مراجع نمایش داده نمی‌شود.</div>
+      </div>
+      <div class="full"><button type="submit" class="btn btn-primary">ذخیره تنظیمات</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>پشتیبان‌گیری یک‌کلیک کلینیک</h2>
+      <span class="badge b-info"><%= dbDriver === 'sqlite' ? 'SQLite' : 'MySQL' %></span>
+    </div>
+    <p class="muted">توصیه می‌شود پیش از به‌روزرسانی سامانه یا به‌صورت هفتگی یک نسخه پشتیبان امن از داده‌های کلینیک تهیه و در محل محفوظ نگهداری نمایید.</p>
+    <div style="display:grid;gap:10px;margin-top:16px">
+      <a href="/backup/json" class="btn btn-primary" data-no-pjax>دانلود پشتیبان کامل (JSON)</a>
+      <% if (dbDriver === 'sqlite') { %>
+        <a href="/backup/sqlite" class="btn btn-secondary" data-no-pjax>دانلود مستقیم فایل دیتابیس (.sqlite)</a>
+      <% } else { %>
+        <div class="disclaimer-box" style="font-size:0.82rem">
+          سامانه روی <strong>MySQL</strong> اجرا می‌شود. برای پشتیبان‌گیری کامل جداول خام می‌توانید علاوه بر خروجی JSON، از بخش phpMyAdmin در cPanel نیز خروجی SQL بگیرید.
+        </div>
+      <% } %>
+      <a href="/export.csv" class="btn btn-secondary" data-no-pjax>دانلود خروجی تحلیلی اکسل (CSV)</a>
+    </div>
+    <div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">
+      <h3>راهنمای کوتاه</h3>
+      <p class="muted" style="font-size:0.82rem;margin:0">فایل پشتیبان JSON شامل تنظیمات کلینیک، فهرست مراجعین، پرونده‌های زوجین، نمرات تفسیرشده و یادداشت‌های بالینی است و تمام عملیات دانلود در گزارش فعالیت‌ها (Audit Log) ثبت می‌شوند.</p>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

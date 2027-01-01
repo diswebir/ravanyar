@@ -1,0 +1,195 @@
+/*
+ * روان‌کلینیک — منبع واحد توکن‌های رنگی و مقیاس (Design System v1.3.0)
+ * تم فعال: Editorial Monochrome & Forest (ادیتوریال مونوکروم و زمرد مات)
+ *
+ * قانون طلایی: تمام کامپوننت‌ها در style.css فقط از این متغیرها استفاده می‌کنند.
+ * نوشتن override اختصاصی مثل `:root[data-theme="dark"] .some-component` ممنوع است.
+ */
+
+:root {
+  /* ---- Surfaces & Backgrounds ---- */
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-alt: #F6F6F5;
+  --surface-hover: #EFEFED;
+
+  /* ---- Sidebar ---- */
+  --sidebar-bg: #F3F3F2;
+  --sidebar-border: #E4E4E2;
+  --sidebar-text: #3F3F3C;
+  --sidebar-muted: #767671;
+  --sidebar-hover-bg: #E9E9E7;
+  --sidebar-active-bg: #18181B;
+  --sidebar-active-text: #FFFFFF;
+
+  /* ---- Borders ---- */
+  --border: #E5E5E3;
+  --border-strong: #CECECA;
+
+  /* ---- Typography ---- */
+  --text: #141413;
+  --text-soft: #484845;
+  --text-muted: #71716C;
+
+  /* ---- Primary Action (Monochrome Ink) ---- */
+  --primary: #18181B;
+  --primary-hover: #2E2E33;
+  --primary-ink: #FFFFFF;
+  --primary-soft: #EFEFED;
+
+  /* ---- Accent / Partner 1 (Muted Forest) ---- */
+  --accent: #1F6B54;
+  --accent-hover: #185744;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #EAF4F0;
+
+  /* ---- Partner 2 (Muted Burgundy — جایگزین بنفش AI) ---- */
+  --p2: #7F324B;
+  --p2-hover: #67263B;
+  --p2-ink: #FFFFFF;
+  --p2-soft: #F7ECEF;
+
+  /* Legacy aliases for backwards compatibility */
+  --violet: var(--p2);
+  --violet-soft: var(--p2-soft);
+
+  /* ---- Semantic Status ---- */
+  --ok: #1F6B54;
+  --ok-soft: #EAF4F0;
+  --ok-border: #B8DCCE;
+  --warn: #9A5B13;
+  --warn-soft: #FBF2E6;
+  --warn-border: #E9CFA5;
+  --danger: #B42E38;
+  --danger-soft: #FBEBED;
+  --danger-border: #EBC1C5;
+  --info: #284C68;
+  --info-soft: #EEF3F7;
+  --info-border: #C5D5E2;
+
+  /* ---- NEO 5 Domains (Muted Editorial Palette) ---- */
+  --dom-n: #A63A46;
+  --dom-n-soft: #FBEBED;
+  --dom-e: #9A5B13;
+  --dom-e-soft: #FBF2E6;
+  --dom-o: #555568;
+  --dom-o-soft: #EFEFF3;
+  --dom-a: #1F6B54;
+  --dom-a-soft: #EAF4F0;
+  --dom-c: #284C68;
+  --dom-c-soft: #EEF3F7;
+
+  /* ---- Range Spectrum Band Tones ---- */
+  --band-vlow-bg: #EAF4F0;
+  --band-vlow-fg: #184E3E;
+  --band-low-bg: #D5EADF;
+  --band-low-fg: #184E3E;
+  --band-avg-bg: #E6EDF3;
+  --band-avg-fg: #1F3B52;
+  --band-high-bg: #F9E9D4;
+  --band-high-fg: #7B480F;
+  --band-vhigh-bg: #F6DCDE;
+  --band-vhigh-fg: #87232B;
+
+  /* ---- Charts Surface Helpers ---- */
+  --chart-ring-alt: #F6F6F5;
+  --chart-avg-band: rgba(40, 76, 104, 0.08);
+  --chart-dot-stroke: #FFFFFF;
+  --tooltip-bg: #18181B;
+  --tooltip-ink: #F4F4F2;
+  --tooltip-muted: #A1A1AA;
+  --tooltip-border: rgba(255, 255, 255, 0.14);
+
+  /* ---- Spacing, Radius, Elevation, Motion ---- */
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-xs: 6px;
+  --shadow: 0 1px 2px rgba(20, 20, 19, 0.04);
+  --shadow-lg: 0 10px 28px -12px rgba(20, 20, 19, 0.14);
+  --sidebar-w: 252px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root[data-theme="dark"] {
+  --bg: #111111;
+  --surface: #181818;
+  --surface-alt: #212121;
+  --surface-hover: #2A2A2A;
+
+  --sidebar-bg: #161616;
+  --sidebar-border: #262626;
+  --sidebar-text: #D4D4D2;
+  --sidebar-muted: #868680;
+  --sidebar-hover-bg: #222222;
+  --sidebar-active-bg: #F4F4F2;
+  --sidebar-active-text: #141413;
+
+  --border: #2A2A2A;
+  --border-strong: #424242;
+
+  --text: #F4F4F2;
+  --text-soft: #C5C5C0;
+  --text-muted: #8E8E88;
+
+  --primary: #F4F4F2;
+  --primary-hover: #E2E2DE;
+  --primary-ink: #141413;
+  --primary-soft: rgba(244, 244, 242, 0.12);
+
+  --accent: #4FB894;
+  --accent-hover: #62C6A3;
+  --accent-ink: #0F1714;
+  --accent-soft: rgba(79, 184, 148, 0.16);
+
+  --p2: #D47A95;
+  --p2-hover: #DF90A8;
+  --p2-ink: #1A1014;
+  --p2-soft: rgba(212, 122, 149, 0.18);
+
+  --ok: #4FB894;
+  --ok-soft: rgba(79, 184, 148, 0.16);
+  --ok-border: rgba(79, 184, 148, 0.34);
+  --warn: #E2A952;
+  --warn-soft: rgba(226, 169, 82, 0.16);
+  --warn-border: rgba(226, 169, 82, 0.34);
+  --danger: #E06C75;
+  --danger-soft: rgba(224, 108, 117, 0.18);
+  --danger-border: rgba(224, 108, 117, 0.38);
+  --info: #73A5C9;
+  --info-soft: rgba(115, 165, 201, 0.16);
+  --info-border: rgba(115, 165, 201, 0.34);
+
+  --dom-n: #E06C75;
+  --dom-n-soft: rgba(224, 108, 117, 0.16);
+  --dom-e: #E2A952;
+  --dom-e-soft: rgba(226, 169, 82, 0.16);
+  --dom-o: #A4A4BD;
+  --dom-o-soft: rgba(164, 164, 189, 0.16);
+  --dom-a: #4FB894;
+  --dom-a-soft: rgba(79, 184, 148, 0.16);
+  --dom-c: #73A5C9;
+  --dom-c-soft: rgba(115, 165, 201, 0.16);
+
+  --band-vlow-bg: rgba(79, 184, 148, 0.14);
+  --band-vlow-fg: #8ED9BE;
+  --band-low-bg: rgba(79, 184, 148, 0.24);
+  --band-low-fg: #A8E5CF;
+  --band-avg-bg: rgba(115, 165, 201, 0.20);
+  --band-avg-fg: #B3D3EA;
+  --band-high-bg: rgba(226, 169, 82, 0.22);
+  --band-high-fg: #F1CC8E;
+  --band-vhigh-bg: rgba(224, 108, 117, 0.24);
+  --band-vhigh-fg: #F2AAB0;
+
+  --chart-ring-alt: rgba(255, 255, 255, 0.03);
+  --chart-avg-band: rgba(115, 165, 201, 0.14);
+  --chart-dot-stroke: #181818;
+  --tooltip-bg: #232322;
+  --tooltip-ink: #F4F4F2;
+  --tooltip-muted: #A6A6A0;
+  --tooltip-border: #3A3A38;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+}

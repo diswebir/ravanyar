@@ -1,0 +1,371 @@
+<%- include('../partials/head', { title, printMode }) %>
+<div class="page-head">
+  <div>
+    <h1>گزارش تحلیلی آزمون · <%= a.full_name %></h1>
+    <p>
+      <%= a.gender ? labels.gender[a.gender] : '—' %>
+      <%= a.age ? ` · ${fmt.num(a.age)} ساله` : '' %>
+      <%= a.education ? ` · ${a.education}` : '' %>
+      <%= a.marital_status ? ` · ${a.marital_status}` : '' %>
+      <%= a.occupation ? ` · ${a.occupation}` : '' %>
+      · تکمیل: <%= fmt.dateTime(a.completed_at) %>
+      · مدت پاسخ‌گویی: <%= fmt.durationSec(result.durationSec) %>
+    </p>
+  </div>
+  <div class="head-actions no-print">
+    <% if (a.couple_id) { %>
+      <a href="/couples/<%= a.couple_id %>/report" class="btn btn-violet">گزارش مقایسه‌ای زوج</a>
+    <% } %>
+    <button type="button" class="btn btn-secondary" data-copy="#summary-copy-src">کپی خلاصه جلسه</button>
+    <button type="button" class="btn btn-primary" data-print>چاپ / ذخیره PDF</button>
+    <a href="/clients/<%= a.client_id %>" class="btn btn-secondary">پرونده مراجع</a>
+  </div>
+</div>
+<textarea id="summary-copy-src" class="sr-only" readonly><%= summaryCopyText %></textarea>
+
+<!-- وضعیت اعتبار و ضدتقلب -->
+<% const v = result.validity; %>
+<div class="alert <%= v.status === 'valid' ? 'alert-ok' : (v.status === 'caution' ? 'alert-warn' : 'alert-error') %>">
+  <div class="alert-body">
+    <strong>وضعیت اعتبار پاسخ‌نامه: <%= labels.validity[v.status] || v.status %></strong>
+    <% if (v.flags && v.flags.length) { %>
+      <ul style="margin:6px 0 0;padding-right:18px">
+        <% v.flags.forEach((fl) => { %><li><%= fl.text %></li><% }) %>
+      </ul>
+    <% } else { %>
+      — تمام شاخص‌های توجه، سازگاری درونی، سرعت پاسخ‌دهی و پایش محیط در محدوده سالم قرار دارند.
+    <% } %>
+  </div>
+</div>
+
+<!-- کارت‌های خلاصه ۵ عامل اصلی -->
+<div class="grid-5" style="margin-bottom:20px">
+  <% result.domains.forEach((d) => { %>
+    <div class="domain-stat-card">
+      <div class="domain-stat-head">
+        <span class="range-code-chip" style="background:var(--dom-<%= d.code.toLowerCase() %>)"><%= d.code %></span>
+        <span class="muted" style="font-size:0.8rem"><%= d.name %></span>
+      </div>
+      <div class="score-big" style="color:var(--dom-<%= d.code.toLowerCase() %>)"><%= fmt.num(d.score) %><span class="muted" style="font-size:0.8rem;font-weight:500"> / <%= fmt.num(d.maxScore) %></span></div>
+      <span class="badge <%= d.bandKey === 'average' ? 'b-info' : (d.bandKey === 'high' || d.bandKey === 'very_high' ? (d.code === 'N' ? 'b-danger' : 'b-ok') : (d.code === 'N' ? 'b-ok' : 'b-muted')) %>" style="margin-top:6px"><%= d.bandLabel %></span>
+    </div>
+  <% }) %>
+</div>
+
+<!-- طیف بازه‌های دقیق ۵ عامل — تمام‌عرض و کلینیکال (بدون بریدگی متن فارسی!) -->
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>تفسیر گرافیکی بر اساس بازه‌های دقیق کلید کلینیک</h2>
+      <small class="muted">نشانگر دقیق بالای نوار، جایگاه نمره خام هر عامل را نسبت به ۵ بازه جدول تفسیر شما نمایش می‌دهد</small>
+    </div>
+  </div>
+  <div data-chart="domain-ranges" data-config="<%= JSON.stringify({
+    domains: result.domains.map(d => ({
+      code: d.code, name: d.name, en: d.en, color: d.color, score: d.score, maxScore: d.maxScore,
+      bandKey: d.bandKey, bandLabel: d.bandLabel, bandRange: d.bandRange, bands: d.bands, interpretation: d.interpretation
+    }))
+  }) %>"></div>
+</div>
+
+<!-- نمودار رادار + محورهای پیشنهادی گفت‌وگو -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head">
+      <h2>نمودار رادار ۵ عامل بزرگ</h2>
+      <small class="muted">نسبت به حداکثر نمره خام (۱۹۲)</small>
+    </div>
+    <div class="chart-box" data-chart="radar" data-config="<%= JSON.stringify({
+      title: 'نمودار رادار ۵ عامل بزرگ',
+      labels: result.domains.map(d => d.name + ' (' + d.code + ')'),
+      series: [{ name: a.full_name, role: 'p1', values: result.domains.map(d => d.score), max: 192 }]
+    }) %>"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>محورهای پیشنهادی گفت‌وگو در جلسه مشاوره</h2></div>
+    <ul style="margin:0 0 18px;padding-right:20px;color:var(--text-soft)">
+      <% result.talkingPoints.forEach((tp) => { %>
+        <li style="margin-bottom:8px"><%= tp %></li>
+      <% }) %>
+    </ul>
+    <h3>شاخص‌ترین خرده‌مقیاس‌ها</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+      <% result.highlights.prominent.forEach((pf) => { %>
+        <span class="badge <%= pf.score >= 20 ? 'b-info' : (pf.score <= 12 ? 'b-warn' : 'b-muted') %>"><%= pf.code %> · <%= pf.short %>: <%= fmt.num(pf.score) %>/۳۲ (<%= pf.bandLabel %>)</span>
+      <% }) %>
+    </div>
+  </div>
+</div>
+
+<!-- پروفایل خطی ۳۰ خرده‌مقیاس -->
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>نمودار پروفایل کامل ۳۰ خرده‌مقیاس (۰ تا ۳۲)</h2>
+      <small class="muted">نوار آبی کم‌رنگ محدوده متوسط (۱۴ تا ۱۸) را نشان می‌دهد</small>
+    </div>
+  </div>
+  <div class="chart-box" data-chart="facet-profile" data-config="<%= JSON.stringify({
+    title: 'پروفایل ۳۰ خرده‌مقیاس',
+    max: 32,
+    labels: result.facets.map(f => f.code + ' ' + f.short),
+    facets: result.facets.map(f => ({
+      code: f.code, name: f.name, short: f.short, domain: f.domain,
+      bandLabel: f.bandLabel, narrative: f.narrative
+    })),
+    series: [{ name: a.full_name, role: 'p1', values: result.facets.map(f => f.score) }]
+  }) %>"></div>
+</div>
+
+<!-- نمودارهای اعتبارسنجی (زمان پاسخ و توزیع گزینه‌ها) -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2>توزیع زمان پاسخ‌دهی (هیستوگرام)</h2><small class="muted">میانه: <%= fmt.msToSec(v.medianRtMs) %> · میانگین: <%= fmt.msToSec(v.avgRtMs) %></small></div>
+    <div class="chart-box" data-chart="bar" data-config="<%= JSON.stringify({
+      title: 'زمان پاسخ',
+      width: 520, height: 220,
+      items: v.rtHistogram.map((b, i) => ({ label: b.label, value: b.count, color: i === 0 ? '#B42E38' : (i === 1 ? '#9A5B13' : '#1F6B54') }))
+    }) %>"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>توزیع انتخاب گزینه‌ها (تشخیص سوگیری)</h2><small class="muted">حداکثر تکرار پیاپی: <%= fmt.num(v.maxStraightRun) %></small></div>
+    <div class="chart-box" data-chart="bar" data-config="<%= JSON.stringify({
+      title: 'توزیع گزینه‌ها',
+      width: 520, height: 220,
+      items: [
+        { label: 'کاملاً مخالفم', value: v.responseDist[0], color: '#A63A46' },
+        { label: 'مخالفم', value: v.responseDist[1], color: '#9A5B13' },
+        { label: 'نظری ندارم', value: v.responseDist[2], color: '#71716C' },
+        { label: 'موافقم', value: v.responseDist[3], color: '#284C68' },
+        { label: 'کاملاً موافقم', value: v.responseDist[4], color: '#1F6B54' }
+      ]
+    }) %>"></div>
+  </div>
+</div>
+
+<!-- کارت‌های تفکیک ۶ خرده‌مقیاس درون هر ۵ عامل اصلی -->
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>نمای گرافیکی خرده‌مقیاس‌ها به تفکیک هر عامل</h2>
+      <small class="muted">مقایسه مستقیم ۶ زیرمقیاس در هر حوزه (حداکثر ۳۲ امتیاز)</small>
+    </div>
+  </div>
+  <div class="grid-3">
+    <% result.domains.forEach((d) => {
+         const dfs = result.facets.filter(f => f.domain === d.code);
+    %>
+      <div class="domain-stat-card">
+        <div class="domain-stat-head" style="margin-bottom:10px">
+          <span class="range-code-chip" style="background:var(--dom-<%= d.code.toLowerCase() %>)"><%= d.code %></span>
+          <h3 style="margin:0"><%= d.name %></h3>
+        </div>
+        <div data-chart="facet-mini" data-config="<%= JSON.stringify({ domain: d.code, facets: dfs.map(x => ({ code: x.code, short: x.short, score: x.score })) }) %>"></div>
+      </div>
+    <% }) %>
+  </div>
+</div>
+
+<!-- جدول کامل ۳۰ خرده‌مقیاس با فیلتر و مرتب‌سازی تعاملی -->
+<div class="card">
+  <div class="card-head">
+    <h2>جدول تفصیلی ۳۰ خرده‌مقیاس (<span data-tbl-count="#facet-table">۳۰</span>)</h2>
+    <input class="no-print tbl-search" data-tbl-search="#facet-table" placeholder="جست‌وجوی نام یا کد...">
+  </div>
+  <div class="filter-toolbar no-print" data-filter-target="#facet-table">
+    <div class="chip-group">
+      <button type="button" class="chip is-active" data-tbl-filter="all">همه</button>
+      <button type="button" class="chip" data-tbl-filter="N">N</button>
+      <button type="button" class="chip" data-tbl-filter="E">E</button>
+      <button type="button" class="chip" data-tbl-filter="O">O</button>
+      <button type="button" class="chip" data-tbl-filter="A">A</button>
+      <button type="button" class="chip" data-tbl-filter="C">C</button>
+      <button type="button" class="chip" data-tbl-filter="extreme">نمرات برجسته</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="facet-table">
+      <thead>
+        <tr>
+          <th><button type="button" class="sort-btn" data-sort-table="#facet-table" data-sort-col="0">کد</button></th>
+          <th><button type="button" class="sort-btn" data-sort-table="#facet-table" data-sort-col="1">خرده‌مقیاس</button></th>
+          <th><button type="button" class="sort-btn" data-sort-table="#facet-table" data-sort-col="2">نمره خام</button></th>
+          <th>سطح نسبی</th>
+          <th>توضیح تخصصی</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% result.facets.forEach((f) => {
+             const isExt = f.bandKey === 'high' || f.bandKey === 'very_high' || f.bandKey === 'low' || f.bandKey === 'very_low';
+        %>
+        <tr data-tags="<%= f.domain %><%= isExt ? ' extreme' : '' %>">
+          <td data-val="<%= f.code %>"><strong><%= f.code %></strong></td>
+          <td data-val="<%= f.name %>"><%= f.name %></td>
+          <td data-val="<%= f.score %>"><strong><%= fmt.num(f.score) %></strong> / ۳۲</td>
+          <td><span class="badge <%= f.bandKey === 'average' ? 'b-info' : 'b-muted' %>"><%= f.bandLabel %></span></td>
+          <td class="muted"><%= f.narrative %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- شاخص‌های فنی ضدتقلب و پایش محیط -->
+<div class="card">
+  <div class="card-head"><h2>خلاصه فنی کنترل کیفیت و ضدتقلب</h2></div>
+  <div class="grid-4">
+    <div class="check-row"><span>خطای کنترل توجه</span><strong><%= fmt.num(v.attentionFailed) %> از <%= fmt.num(v.attentionTotal) %></strong></div>
+    <div class="check-row"><span>ناسازگاری جفت‌سؤال‌ها</span><strong><%= fmt.num(v.consistencyMismatch) %> از <%= fmt.num(v.consistencyPairs) %></strong></div>
+    <div class="check-row"><span>خروج از تب</span><strong><%= fmt.num(v.proctor.tabSwitches) %> بار</strong></div>
+    <div class="check-row"><span>ویرایش پاسخ قبلی</span><strong><%= fmt.num(v.revisionsCount || a.revision_count || 0) %> بار</strong></div>
+  </div>
+  <% if (v.longPauses > 0) { %>
+    <p class="muted" style="margin:10px 0 0;font-size:0.82rem">
+      تعداد <strong><%= fmt.num(v.longPauses) %></strong> وقفه طولانی بالای ۳ دقیقه در میان پاسخ‌ها ثبت شده و برای جلوگیری از تحریف میانگین زمان پاسخ، از محاسبه میانگین حذف شده‌اند.
+    </p>
+  <% } %>
+  <% if (typeof events !== 'undefined' && events.length) { %>
+    <h3 style="margin:18px 0 8px">گزارش تفصیلی رویدادهای پایش محیط (<%= fmt.num(events.length) %>)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>رویداد</th><th>سؤال</th><th>شدت</th><th>جزئیات</th><th>زمان</th></tr></thead>
+        <tbody>
+          <% events.slice(0, 40).forEach((ev) => { %>
+          <tr>
+            <td><%= labels.proctor[ev.event_type] || ev.event_type %></td>
+            <td dir="ltr" style="text-align:right"><%= ev.item_code || '—' %></td>
+            <td><span class="badge <%= ev.severity === 'critical' ? 'b-danger' : (ev.severity === 'warn' ? 'b-warn' : 'b-muted') %>"><%= ev.severity %></span></td>
+            <td class="muted" dir="ltr" style="text-align:right"><%= ev.detail || '—' %></td>
+            <td class="muted"><%= fmt.dateTime(ev.created_at) %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<!-- بررسی پاسخ‌نامه کامل ۲۴۶ سؤالی و کلید نمره‌گذاری -->
+<div class="card no-print">
+  <details class="inspector">
+    <summary>
+      <span>بررسی پاسخ‌نامه کامل و کلید نمره‌گذاری (<%= fmt.num(answerSheet.length) %> مورد ثبت‌شده)</span>
+      <span class="badge b-info">باز کردن / بستن</span>
+    </summary>
+    <% if (!answerSheet.length) { %>
+      <p class="muted" style="margin:0">برای این گزارش آزمایشی، ردیف‌های خام پاسخ‌نامه ذخیره نشده‌اند. تمامی آزمون‌های تکمیل‌شده جدید به‌صورت خودکار پاسخ‌نامه کامل ۲۴۶ سؤالی را نگهداری می‌کنند.</p>
+    <% } else { %>
+      <div class="filter-toolbar" data-filter-target="#sheet-table">
+        <div class="chip-group">
+          <button type="button" class="chip is-active" data-tbl-filter="all">همه</button>
+          <button type="button" class="chip" data-tbl-filter="reverse">معکوس (R)</button>
+          <button type="button" class="chip" data-tbl-filter="fast">سریع (&lt;۱ ثانیه)</button>
+          <button type="button" class="chip" data-tbl-filter="ATT">کنترل توجه</button>
+          <button type="button" class="chip" data-tbl-filter="N">N</button>
+          <button type="button" class="chip" data-tbl-filter="E">E</button>
+          <button type="button" class="chip" data-tbl-filter="O">O</button>
+          <button type="button" class="chip" data-tbl-filter="A">A</button>
+          <button type="button" class="chip" data-tbl-filter="C">C</button>
+        </div>
+        <input class="tbl-search" data-tbl-search="#sheet-table" placeholder="جست‌وجو در متن سؤال...">
+      </div>
+      <div class="table-wrap" style="max-height:460px;overflow-y:auto">
+        <table id="sheet-table">
+          <thead>
+            <tr>
+              <th>کد</th>
+              <th>حوزه</th>
+              <th>متن عبارت</th>
+              <th>پاسخ خام</th>
+              <th>کلید</th>
+              <th>امتیاز</th>
+              <th>زمان</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% answerSheet.forEach((row) => {
+                 const tags = [row.domain];
+                 if (row.reverse) tags.push('reverse');
+                 if (row.rtMs < 1000 && row.kind === 'neo') tags.push('fast');
+            %>
+            <tr data-tags="<%= tags.join(' ') %>">
+              <td dir="ltr" style="text-align:right"><strong><%= row.code %></strong></td>
+              <td><span class="badge <%= row.kind === 'attention' ? 'b-warn' : 'b-muted' %>"><%= row.facet %></span></td>
+              <td style="min-width:220px"><%= row.text %></td>
+              <td><%= row.choiceLabel %></td>
+              <td>
+                <% if (row.kind === 'attention') { %>
+                  <span class="badge <%= row.attOk ? 'b-ok' : 'b-danger' %>"><%= row.attOk ? 'دقیق' : 'خطا' %></span>
+                <% } else if (row.reverse) { %>
+                  <span class="badge b-violet">معکوس (R)</span>
+                <% } else { %>
+                  <span class="badge b-muted">مستقیم (+)</span>
+                <% } %>
+              </td>
+              <td><strong><%= row.kind === 'attention' ? '—' : fmt.num(row.keyed) %></strong></td>
+              <td class="muted"><%= fmt.msToSec(row.rtMs) %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </details>
+</div>
+
+<!-- میز کار یادداشت بالینی و قفل گزارش -->
+<div class="card note-card no-print">
+  <div class="card-head" style="margin-bottom:0">
+    <div>
+      <h2>یادداشت بالینی و تأیید نهایی روان‌شناس</h2>
+      <small class="muted"><%= a.locked_at ? 'این یادداشت تأیید نهایی شده و قابل ویرایش نیست' : 'پیش‌نویس محرمانه پرونده · قابل ویرایش تا زمان قفل نهایی' %></small>
+    </div>
+    <% if (a.locked_at) { %>
+      <span class="badge b-ok">قفل‌شده توسط <%= a.locked_by_name || 'متخصص' %> · <%= fmt.dateTime(a.locked_at) %></span>
+    <% } else { %>
+      <span class="badge b-muted">پیش‌نویس</span>
+    <% } %>
+  </div>
+
+  <% if (!a.locked_at) { %>
+  <div class="note-chips" aria-label="سرفصل‌های آماده یادداشت">
+    <button type="button" class="note-chip" data-insert-target="note-indiv" data-insert-text="• مشاهدات رفتاری جلسه: ">+ مشاهدات رفتاری</button>
+    <button type="button" class="note-chip" data-insert-target="note-indiv" data-insert-text="• اولویت‌های مداخله: ">+ اولویت‌های مداخله</button>
+    <button type="button" class="note-chip" data-insert-target="note-indiv" data-insert-text="• برنامه جلسه بعد: ">+ برنامه جلسه بعد</button>
+  </div>
+  <% } %>
+
+  <form method="post" action="/reports/<%= a.id %>/note">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <textarea id="note-indiv" name="psychologist_note" class="ui-textarea" data-note-input maxlength="5000" <%= a.locked_at ? 'readonly' : '' %> placeholder="جمع‌بندی بالینی، مشاهدات رفتاری جلسه و توصیه‌های درمانی را اینجا ثبت کنید..."><%= a.psychologist_note || '' %></textarea>
+    <% if (!a.locked_at) { %>
+      <div class="note-footer">
+        <div class="note-footer-right">
+          <button type="submit" class="btn btn-primary">ذخیره یادداشت</button>
+          <span class="note-count" data-count-for="note-indiv">۰ / ۵۰۰۰</span>
+        </div>
+        <button type="submit" form="lock-indiv-form" class="btn btn-ghost-danger btn-sm">تأیید نهایی و قفل گزارش</button>
+      </div>
+    <% } %>
+  </form>
+  <% if (!a.locked_at) { %>
+    <form id="lock-indiv-form" method="post" action="/reports/<%= a.id %>/lock" data-confirm="پس از قفل کردن، یادداشت بالینی دیگر قابل ویرایش نخواهد بود. ادامه می‌دهید؟">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+    </form>
+  <% } %>
+</div>
+
+<% if (a.psychologist_note) { %>
+<div class="card">
+  <h3>جمع‌بندی متخصص</h3>
+  <p style="white-space:pre-line;margin:0"><%= a.psychologist_note %></p>
+</div>
+<% } %>
+
+<div class="disclaimer-box">
+  <strong>یادداشت حرفه‌ای و محدودیت علمی:</strong>
+  بازه‌های ۵ عامل اصلی دقیقاً منطبق بر جدول تفسیر ارائه‌شده توسط کلینیک است. این گزارش یک ابزار ارزیابی روان‌سنجی و کمکی است و به‌تنهایی تشخیص قطعی بالینی یا جایگزین مصاحبه تخصصی روان‌شناس محسوب نمی‌شود.
+</div>
+<%- include('../partials/foot') %>

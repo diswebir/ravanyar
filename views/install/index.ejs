@@ -1,0 +1,143 @@
+<%- include('../partials/head', { title, shell: false }) %>
+<div class="bare-wrap">
+  <div class="install-card">
+    <div class="install-head">
+      <div class="brand-mark brand-mark-lg">ر</div>
+      <div>
+        <h1 class="install-title">ویزارد نصب روان‌کلینیک (بدون SSH)</h1>
+        <p class="muted" style="margin:0">سامانه تک‌کلینیکی آزمون ۲۴۰ سؤالی NEO و ارزیابی زوجین پیش از ازدواج</p>
+      </div>
+    </div>
+
+    <div class="preflight-box">
+      <h3>بررسی پیش‌نیازهای سرور</h3>
+      <% checks.forEach((c) => { %>
+        <div class="check-row">
+          <span><%= c.label %></span>
+          <span class="badge <%= c.ok ? 'b-ok' : 'b-danger' %>"><%= c.value %></span>
+        </div>
+      <% }) %>
+    </div>
+
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form id="install-form" method="post" action="/install" class="form-grid" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+      <div class="field full">
+        <label for="installKey">کلید یک‌بارمصرف نصب</label>
+        <input id="installKey" name="installKey" type="text" required dir="ltr" placeholder="XXXXXX-XXXXXX-XXXXXX" autocomplete="off">
+        <div class="hint">مقدار این کلید در فایل <code><%= keyPath %></code> قرار دارد (از cPanel File Manager باز و کپی کنید). پس از نصب خودکار حذف می‌شود.</div>
+      </div>
+
+      <h2 class="full form-divider">۱. انتخاب نوع پایگاه‌داده (SQLite یا MySQL)</h2>
+
+      <div class="full driver-grid" role="radiogroup" aria-label="انتخاب نوع پایگاه‌داده">
+        <label class="driver-card <%= values.dbDriver !== 'mysql' ? 'active' : '' %>" data-driver-card="sqlite">
+          <input type="radio" name="dbDriver" value="sqlite" <%= values.dbDriver !== 'mysql' ? 'checked' : '' %>>
+          <div>
+            <strong>SQLite (سریع و بدون نیاز به ساخت دیتابیس)</strong>
+            <span class="muted">مناسب نصب فوری روی cPanel بدون تنظیم MySQL. همه داده‌ها به‌صورت امن در یک فایل داخل <code>storage/</code> ذخیره می‌شوند (موتور خالص جاوااسکریپت / بدون کامپایل).</span>
+          </div>
+        </label>
+        <label class="driver-card <%= values.dbDriver === 'mysql' ? 'active' : '' %>" data-driver-card="mysql">
+          <input type="radio" name="dbDriver" value="mysql" <%= values.dbDriver === 'mysql' ? 'checked' : '' %>>
+          <div>
+            <strong>MySQL / MariaDB (پیشنهادی برای کلینیک پرمراجع)</strong>
+            <span class="muted">مناسب حجم بالای مراجعین، دسترسی از phpMyAdmin و پشتیبان‌گیری استاندارد هاست cPanel.</span>
+          </div>
+        </label>
+      </div>
+
+      <div id="panel-sqlite" class="full form-grid driver-panel" <%= values.dbDriver === 'mysql' ? 'hidden' : '' %>>
+        <div class="field full">
+          <label for="sqliteFile">نام فایل دیتابیس SQLite (داخل پوشه محافظت‌شده <code>storage/</code>)</label>
+          <input id="sqliteFile" name="sqliteFile" value="<%= values.sqliteFile || 'ravan-clinic.sqlite' %>" dir="ltr" placeholder="ravan-clinic.sqlite">
+          <div class="hint">برای پشتیبان‌گیری کافی است همین یک فایل را از File Manager دانلود کنید. دسترسی مستقیم وب به پوشه <code>storage/</code> مسدود است.</div>
+        </div>
+      </div>
+
+      <div id="panel-mysql" class="full form-grid driver-panel" <%= values.dbDriver !== 'mysql' ? 'hidden' : '' %>>
+        <div class="field">
+          <label for="dbHost">میزبان (Host)</label>
+          <input id="dbHost" name="dbHost" value="<%= values.dbHost %>" dir="ltr" placeholder="localhost">
+        </div>
+        <div class="field">
+          <label for="dbPort">پورت</label>
+          <input id="dbPort" name="dbPort" type="number" min="1" max="65535" value="<%= values.dbPort %>" dir="ltr">
+        </div>
+        <div class="field">
+          <label for="dbName">نام دیتابیس</label>
+          <input id="dbName" name="dbName" value="<%= values.dbName %>" dir="ltr" placeholder="cpaneluser_ravan">
+        </div>
+        <div class="field">
+          <label for="dbUser">نام کاربری MySQL</label>
+          <input id="dbUser" name="dbUser" value="<%= values.dbUser %>" dir="ltr" placeholder="cpaneluser_user">
+        </div>
+        <div class="field full">
+          <label for="dbPass">رمز عبور MySQL</label>
+          <input id="dbPass" name="dbPass" type="password" dir="ltr" autocomplete="new-password">
+        </div>
+      </div>
+
+      <div class="full">
+        <button type="button" id="btn-test-db" class="btn btn-secondary btn-sm">تست زنده اتصال پایگاه‌داده</button>
+        <div id="db-test-result" hidden style="margin-top:10px" role="status"></div>
+      </div>
+
+      <h2 class="full form-divider">۲. مشخصات کلینیک و مدیر</h2>
+      <div class="field">
+        <label for="clinicName">نام کلینیک</label>
+        <input id="clinicName" name="clinicName" value="<%= values.clinicName %>" required>
+      </div>
+      <div class="field">
+        <label for="clinicPhone">شماره تماس کلینیک (اختیاری)</label>
+        <input id="clinicPhone" name="clinicPhone" value="<%= values.clinicPhone %>" dir="ltr" inputmode="tel">
+      </div>
+      <div class="field full">
+        <label for="baseUrl">آدرس عمومی سایت (برای لینک‌های QR)</label>
+        <input id="baseUrl" name="baseUrl" type="url" value="<%= values.baseUrl %>" dir="ltr" placeholder="https://clinic.example.com">
+      </div>
+      <div class="field">
+        <label for="adminName">نام مدیر کلینیک</label>
+        <input id="adminName" name="adminName" value="<%= values.adminName %>" required autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="adminEmail">ایمیل مدیر کلینیک</label>
+        <input id="adminEmail" name="adminEmail" type="email" value="<%= values.adminEmail %>" dir="ltr" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="adminPass">رمز عبور مدیر (حداقل ۱۰ کاراکتر)</label>
+        <input id="adminPass" name="adminPass" type="password" dir="ltr" required minlength="10" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label for="adminPassConfirm">تکرار رمز عبور</label>
+        <input id="adminPassConfirm" name="adminPassConfirm" type="password" dir="ltr" required minlength="10" autocomplete="new-password">
+      </div>
+      <h2 class="full form-divider">۳. محتوای اولیه سامانه</h2>
+      <div class="full driver-grid" role="radiogroup" aria-label="انتخاب محتوای اولیه">
+        <label class="driver-card <%= values.installMode !== 'demo' ? 'active' : '' %>" data-mode-card="clean">
+          <input type="radio" name="installMode" value="clean" <%= values.installMode !== 'demo' ? 'checked' : '' %>>
+          <div>
+            <strong>نصب نسخه تمیز و آماده کار (پیشنهادی برای کلینیک)</strong>
+            <span class="muted">بدون هیچ مراجع یا داده آزمایشی؛ فقط حساب مدیر کلینیک و تنظیمات پایه ساخته می‌شوند تا بلافاصله مراجعین واقعی را ثبت کنید.</span>
+          </div>
+        </label>
+        <label class="driver-card <%= values.installMode === 'demo' ? 'active' : '' %>" data-mode-card="demo">
+          <input type="radio" name="installMode" value="demo" <%= values.installMode === 'demo' ? 'checked' : '' %>>
+          <div>
+            <strong>درون‌ریزی دیتای دمو (برای ارائه و دمو)</strong>
+            <span class="muted">افزودن خودکار <strong>۱۸ مراجع</strong>، <strong>۶ پرونده زوج پیش از ازدواج</strong> (تکمیل‌شده، در حال انجام، آماده انقضا و QR تازه)، <strong>۲۰ آزمون واقعی ۲۴۰ سؤالی</strong> با تمام وضعیت‌های اعتبار (معتبر، نیازمند بررسی، نامعتبر و منقضی) و <strong>۳ کاربر نمونه</strong> (روان‌شناس و منشی).</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="full" style="margin-top:8px">
+        <button type="submit" id="btn-install-submit" class="btn btn-primary btn-lg" style="width:100%">نصب و راه‌اندازی کلینیک</button>
+      </div>
+    </form>
+  </div>
+</div>
+<%- include('../partials/foot', { installPage: true }) %>

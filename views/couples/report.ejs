@@ -1,0 +1,311 @@
+<%- include('../partials/head', { title, printMode }) %>
+<div class="page-head">
+  <div>
+    <h1>گزارش مقایسه‌ای و هم‌خوانی پیش از ازدواج</h1>
+    <p><strong><%= couple.title %></strong> · مقایسه نیم‌رخ ۲۴۰ سؤالی NEO هر دو داوطلب</p>
+  </div>
+  <div class="head-actions no-print">
+    <a href="/reports/<%= a1.id %>" class="btn btn-secondary btn-sm">گزارش فردی <%= couple.p1_name %></a>
+    <a href="/reports/<%= a2.id %>" class="btn btn-secondary btn-sm">گزارش فردی <%= couple.p2_name %></a>
+    <button type="button" class="btn btn-secondary btn-sm" data-copy="#couple-summary-src">کپی خلاصه جلسه</button>
+    <button type="button" class="btn btn-primary" data-print>چاپ / ذخیره PDF</button>
+  </div>
+</div>
+<textarea id="couple-summary-src" class="sr-only" readonly><%= summaryCopyText %></textarea>
+
+<!-- کارت خلاصه تحلیلی هم‌خوانی زوج (Editorial Flat — بدون گرادیان) -->
+<div class="couple-summary-card">
+  <div class="couple-summary-body">
+    <span class="ui-eyebrow">تحلیل مشاوره پیش از ازدواج</span>
+    <h2><%= comparison.overallLabel %></h2>
+    <p>
+      مقایسه مستقل <strong class="p1-text"><%= couple.p1_name %></strong>
+      و <strong class="p2-text"><%= couple.p2_name %></strong>
+      بر اساس ۵ عامل اصلی و ۳۰ خرده‌مقیاس. این شاخص برای جهت‌دهی به گفت‌وگوی تخصصی طراحی شده است.
+    </p>
+  </div>
+  <div class="score-ring">
+    <strong><%= fmt.num(comparison.overallScore) %></strong>
+    <span>از ۱۰۰</span>
+  </div>
+</div>
+
+<% if (comparison.validityAlert) { %>
+  <div class="alert alert-warn">
+    <div class="alert-body">
+      <strong>هشدار اعتبار پاسخ‌نامه‌ها:</strong>
+      اعتبار آزمون <%= couple.p1_name %>: <strong><%= labels.validity[comparison.p1Validity] %></strong> |
+      اعتبار آزمون <%= couple.p2_name %>: <strong><%= labels.validity[comparison.p2Validity] %></strong>.
+      قبل از نتیجه‌گیری نهایی، پرچم‌های ضدتقلب را در گزارش فردی بررسی نمایید.
+    </div>
+  </div>
+<% } %>
+
+<!-- نمودار رادار دوگانه + نمودار هم‌خوانی ۵ عامل -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head">
+      <h2>نمودار رادار مقایسه‌ای زوج</h2>
+      <small class="muted">هم‌پوشانی هر دو نفر روی ۵ عامل</small>
+    </div>
+    <div class="chart-box" data-chart="radar" data-config="<%= JSON.stringify({
+      title: 'نمودار رادار مقایسه‌ای زوج',
+      labels: comparison.domains.map(d => d.name + ' (' + d.code + ')'),
+      series: [
+        { name: couple.p1_name, role: 'p1', values: comparison.domains.map(d => d.p1Score), max: 192 },
+        { name: couple.p2_name, role: 'p2', values: comparison.domains.map(d => d.p2Score), max: 192 }
+      ]
+    }) %>"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>شاخص هم‌خوانی و فاصله در ۵ عامل</h2>
+      <small class="muted">بر اساس منطق روان‌شناسی روابط زوجی</small>
+    </div>
+    <div data-chart="harmony" data-config="<%= JSON.stringify({ domains: comparison.domains }) %>"></div>
+  </div>
+</div>
+
+<!-- نمودار دقیق گپ‌های مشاوره پیش از ازدواج: ۱) دمبل فاصله ۵ عامل -->
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>نمودار دقیق گپ‌های ۵ عامل اصلی (Dumbbell Gap)</h2>
+      <small class="muted">موقعیت واقعی هر نفر روی مقیاس ۰ تا ۱۹۲ و عرض پل فاصله عددی (Δ) میان زوجین</small>
+    </div>
+  </div>
+  <div data-chart="domain-dumbbell" data-config="<%= JSON.stringify({
+    p1Name: couple.p1_name,
+    p2Name: couple.p2_name,
+    domains: comparison.domains
+  }) %>"></div>
+</div>
+
+<!-- نمودار دقیق گپ‌های ۳۰ خرده‌مقیاس (واگرا / لالی‌پاپ با مرتب‌سازی و فیلتر حوزه) -->
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>نمودار دقیق شکاف‌های ۳۰ خرده‌مقیاس (گپ‌های مشاوره پیش از ازدواج)</h2>
+      <small class="muted">خط‌چین قرمز مرز اختلاف بالا (Δ ≥ ۱۰) را نشان می‌دهد؛ جهت میله مشخص می‌کند کدام نفر امتیاز بالاتری دارد</small>
+    </div>
+  </div>
+  <div class="filter-toolbar no-print">
+    <div class="chip-group">
+      <button type="button" class="chip is-active" data-gap-sort="gap" data-target="#facet-gap-chart">بیشترین شکاف</button>
+      <button type="button" class="chip" data-gap-sort="order" data-target="#facet-gap-chart">ترتیب ۵ عامل</button>
+    </div>
+    <div class="chip-group">
+      <button type="button" class="chip is-active" data-gap-domain="all" data-target="#facet-gap-chart">همه</button>
+      <button type="button" class="chip" data-gap-domain="N" data-target="#facet-gap-chart">N</button>
+      <button type="button" class="chip" data-gap-domain="E" data-target="#facet-gap-chart">E</button>
+      <button type="button" class="chip" data-gap-domain="O" data-target="#facet-gap-chart">O</button>
+      <button type="button" class="chip" data-gap-domain="A" data-target="#facet-gap-chart">A</button>
+      <button type="button" class="chip" data-gap-domain="C" data-target="#facet-gap-chart">C</button>
+    </div>
+  </div>
+  <div id="facet-gap-chart" data-chart="facet-gaps" data-sort="gap" data-domain="all" data-config="<%= JSON.stringify({
+    p1Name: couple.p1_name,
+    p2Name: couple.p2_name,
+    facets: comparison.facets
+  }) %>"></div>
+</div>
+
+<!-- نمودار خطی دوگانه ۳۰ خرده‌مقیاس -->
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2>مقایسه پروفایل ۳۰ خرده‌مقیاس (۰ تا ۳۲)</h2>
+      <small class="muted">خطوط عمودی رنگی نقاط دارای اختلاف قابل‌توجه (Δ ≥ ۶ و Δ ≥ ۱۰) را برجسته می‌کنند</small>
+    </div>
+  </div>
+  <div class="chart-box" data-chart="facet-profile" data-config="<%= JSON.stringify({
+    title: 'پروفایل مقایسه‌ای ۳۰ خرده‌مقیاس',
+    max: 32,
+    labels: comparison.facets.map(f => f.code + ' ' + f.short),
+    facets: comparison.facets.map(f => ({
+      code: f.code, name: f.name, short: f.short, domain: f.domain
+    })),
+    series: [
+      { name: couple.p1_name, role: 'p1', values: comparison.facets.map(f => f.p1Score) },
+      { name: couple.p2_name, role: 'p2', values: comparison.facets.map(f => f.p2Score), dashed: true }
+    ]
+  }) %>"></div>
+</div>
+
+<!-- تحلیل تفصیلی ۵ عامل -->
+<div class="card">
+  <div class="card-head"><h2>تحلیل زوجی ۵ عامل اصلی</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>عامل</th>
+          <th class="p1-text"><%= couple.p1_name %></th>
+          <th class="p2-text"><%= couple.p2_name %></th>
+          <th>اختلاف</th>
+          <th>وضعیت و تحلیل زوجی</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% comparison.domains.forEach((d) => { %>
+        <tr>
+          <td><strong style="color:var(--dom-<%= d.code.toLowerCase() %>)"><%= d.name %> (<%= d.code %>)</strong></td>
+          <td><strong><%= fmt.num(d.p1Score) %></strong> <span class="muted">(<%= d.p1Band %>)</span></td>
+          <td><strong><%= fmt.num(d.p2Score) %></strong> <span class="muted">(<%= d.p2Band %>)</span></td>
+          <td><strong><%= fmt.num(d.absDiff) %></strong></td>
+          <td>
+            <span class="badge <%= d.status === 'aligned' ? 'b-ok' : (d.status === 'complement' ? 'b-info' : (d.status === 'gap' ? 'b-warn' : 'b-danger')) %>"><%= d.statusLabel %></span>
+            <div class="muted" style="margin-top:4px;font-size:0.84rem"><%= d.note %></div>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- بیشترین هم‌سویی و بیشترین شکاف در خرده‌مقیاس‌ها -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-head"><h2 style="color:var(--ok)">نزدیک‌ترین شباهت‌ها (نقاط قوت مشترک)</h2></div>
+    <% comparison.closestFacets.forEach((f) => { %>
+      <div class="check-row">
+        <span><strong><%= f.name %></strong> (<%= f.code %>)</span>
+        <span>
+          <strong class="p1-text"><%= fmt.num(f.p1Score) %></strong> /
+          <strong class="p2-text"><%= fmt.num(f.p2Score) %></strong>
+          <span class="badge b-ok">فاصله <%= fmt.num(f.absDiff) %></span>
+        </span>
+      </div>
+    <% }) %>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 style="color:var(--warn)">بیشترین تفاوت‌ها (موضوعات گفت‌وگو)</h2></div>
+    <% comparison.widestFacets.forEach((f) => { %>
+      <div class="check-row">
+        <span><strong><%= f.name %></strong> (<%= f.code %>)</span>
+        <span>
+          <strong class="p1-text"><%= fmt.num(f.p1Score) %></strong> /
+          <strong class="p2-text"><%= fmt.num(f.p2Score) %></strong>
+          <span class="badge <%= f.absDiff >= 10 ? 'b-danger' : 'b-warn' %>">فاصله <%= fmt.num(f.absDiff) %></span>
+        </span>
+      </div>
+    <% }) %>
+  </div>
+</div>
+
+<!-- جدول کامل مقایسه ۳۰ خرده‌مقیاس با فیلتر و مرتب‌سازی -->
+<div class="card">
+  <div class="card-head">
+    <h2>جدول کامل مقایسه ۳۰ خرده‌مقیاس (<span data-tbl-count="#couple-facet-tbl">۳۰</span>)</h2>
+    <input class="no-print tbl-search" data-tbl-search="#couple-facet-tbl" placeholder="جست‌وجو...">
+  </div>
+  <div class="filter-toolbar no-print" data-filter-target="#couple-facet-tbl">
+    <div class="chip-group">
+      <button type="button" class="chip is-active" data-tbl-filter="all">همه</button>
+      <button type="button" class="chip" data-tbl-filter="gap">شکاف بالا (Δ≥۱۰)</button>
+      <button type="button" class="chip" data-tbl-filter="N">N</button>
+      <button type="button" class="chip" data-tbl-filter="E">E</button>
+      <button type="button" class="chip" data-tbl-filter="O">O</button>
+      <button type="button" class="chip" data-tbl-filter="A">A</button>
+      <button type="button" class="chip" data-tbl-filter="C">C</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="couple-facet-tbl">
+      <thead>
+        <tr>
+          <th><button type="button" class="sort-btn" data-sort-table="#couple-facet-tbl" data-sort-col="0">کد</button></th>
+          <th>خرده‌مقیاس</th>
+          <th><button type="button" class="sort-btn" data-sort-table="#couple-facet-tbl" data-sort-col="2"><%= couple.p1_name %></button></th>
+          <th><button type="button" class="sort-btn" data-sort-table="#couple-facet-tbl" data-sort-col="3"><%= couple.p2_name %></button></th>
+          <th><button type="button" class="sort-btn" data-sort-table="#couple-facet-tbl" data-sort-col="4">اختلاف (Δ)</button></th>
+          <th>وضعیت</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% comparison.facets.forEach((f) => { %>
+        <tr data-tags="<%= f.domain %><%= f.absDiff >= 10 ? ' gap' : '' %>">
+          <td data-val="<%= f.code %>"><strong style="color:var(--dom-<%= f.domain.toLowerCase() %>)"><%= f.code %></strong></td>
+          <td><%= f.name %></td>
+          <td data-val="<%= f.p1Score %>"><strong class="p1-text"><%= fmt.num(f.p1Score) %></strong> <span class="muted">(<%= f.p1Band %>)</span></td>
+          <td data-val="<%= f.p2Score %>"><strong class="p2-text"><%= fmt.num(f.p2Score) %></strong> <span class="muted">(<%= f.p2Band %>)</span></td>
+          <td data-val="<%= f.absDiff %>"><strong><%= fmt.num(f.absDiff) %></strong></td>
+          <td>
+            <span class="badge <%= f.status === 'aligned' ? 'b-ok' : (f.status === 'moderate' ? 'b-warn' : 'b-danger') %>">
+              <%= f.status === 'aligned' ? 'هم‌سو' : (f.status === 'moderate' ? 'متوسط' : 'گپ بالا') %>
+            </span>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- پرسش‌های کلیدی جلسه مشاوره پیش از ازدواج -->
+<div class="card">
+  <div class="card-head"><h2>پرسش‌های پیشنهادی برای جلسه مشاوره پیش از ازدواج</h2></div>
+  <ol style="margin:0;padding-right:22px;color:var(--text-soft)">
+    <% comparison.counselingQuestions.forEach((q) => { %>
+      <li style="margin-bottom:8px"><%= q %></li>
+    <% }) %>
+  </ol>
+</div>
+
+<!-- میز کار یادداشت و جمع‌بندی مشاور زوج -->
+<div class="card note-card no-print">
+  <div class="card-head" style="margin-bottom:0">
+    <div>
+      <h2>یادداشت و جمع‌بندی مشاور زوج</h2>
+      <small class="muted"><%= couple.locked_at ? 'این گزارش تأیید نهایی شده و قابل ویرایش نیست' : 'پیش‌نویس محرمانه پرونده · قابل ویرایش تا زمان قفل نهایی' %></small>
+    </div>
+    <% if (couple.locked_at) { %>
+      <span class="badge b-ok">قفل‌شده توسط <%= couple.locked_by_name || 'متخصص' %></span>
+    <% } else { %>
+      <span class="badge b-muted">پیش‌نویس</span>
+    <% } %>
+  </div>
+
+  <% if (!couple.locked_at) { %>
+  <div class="note-chips" aria-label="سرفصل‌های آماده یادداشت">
+    <button type="button" class="note-chip" data-insert-target="note-couple" data-insert-text="• نقاط قوت مشترک: ">+ نقاط قوت</button>
+    <button type="button" class="note-chip" data-insert-target="note-couple" data-insert-text="• توافق‌های کلیدی: ">+ توافق‌های کلیدی</button>
+    <button type="button" class="note-chip" data-insert-target="note-couple" data-insert-text="• توصیه جلسات بعدی: ">+ توصیه جلسات بعدی</button>
+  </div>
+  <% } %>
+
+  <form method="post" action="/couples/<%= couple.id %>/note">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <textarea id="note-couple" name="psychologist_note" class="ui-textarea" data-note-input maxlength="6000" <%= couple.locked_at ? 'readonly' : '' %> placeholder="جمع‌بندی جلسه مشاوره پیش از ازدواج، توافق‌ها و توصیه‌ها را ثبت کنید..."><%= couple.psychologist_note || '' %></textarea>
+    <% if (!couple.locked_at) { %>
+      <div class="note-footer">
+        <div class="note-footer-right">
+          <button type="submit" class="btn btn-primary">ذخیره یادداشت زوج</button>
+          <span class="note-count" data-count-for="note-couple">۰ / ۶۰۰۰</span>
+        </div>
+        <button type="submit" form="lock-couple-form" class="btn btn-ghost-danger btn-sm">تأیید نهایی و قفل گزارش</button>
+      </div>
+    <% } %>
+  </form>
+  <% if (!couple.locked_at) { %>
+    <form id="lock-couple-form" method="post" action="/couples/<%= couple.id %>/lock" data-confirm="گزارش پس از قفل شدن قابل ویرایش نیست. ادامه می‌دهید؟">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+    </form>
+  <% } %>
+</div>
+
+<% if (couple.psychologist_note) { %>
+<div class="card">
+  <h3>جمع‌بندی مشاور</h3>
+  <p style="white-space:pre-line;margin:0"><%= couple.psychologist_note %></p>
+</div>
+<% } %>
+
+<div class="disclaimer-box">
+  <strong>بیانیه علمی و حرفه‌ای:</strong>
+  <%= comparison.disclaimer %>
+</div>
+<%- include('../partials/foot') %>

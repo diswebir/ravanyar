@@ -1,0 +1,23 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div><h1>عیب‌یابی و سلامت سیستم</h1><p>بررسی زنده اتصال دیتابیس، فایل تنظیمات، بانک سؤالات و آمار رکوردها</p></div>
+</div>
+<% if (typeof stats !== 'undefined' && stats) { %>
+<div class="grid-3" style="margin-bottom:18px">
+  <div class="kpi"><div class="kpi-label">مراجعین</div><div class="kpi-value"><%= fmt.num(stats.clients) %></div></div>
+  <div class="kpi"><div class="kpi-label">پرونده‌های زوج</div><div class="kpi-value"><%= fmt.num(stats.couples) %></div></div>
+  <div class="kpi"><div class="kpi-label">آزمون‌ها (تکمیل‌شده)</div><div class="kpi-value"><%= fmt.num(stats.assessments) %> <small class="muted">(<%= fmt.num(stats.completed) %>)</small></div></div>
+  <div class="kpi"><div class="kpi-label">ردیف‌های خام پاسخ‌ها</div><div class="kpi-value"><%= fmt.num(stats.responses) %></div></div>
+  <div class="kpi"><div class="kpi-label">رویدادهای پایش محیط</div><div class="kpi-value"><%= fmt.num(stats.events) %></div></div>
+  <div class="kpi"><div class="kpi-label">موتور دیتابیس</div><div class="kpi-value" style="font-size:1.3rem"><%= dbDriver === 'sqlite' ? 'SQLite' : 'MySQL' %></div></div>
+</div>
+<% } %>
+<div class="card" style="max-width:740px">
+  <% checks.forEach((c) => { %>
+    <div class="check-row">
+      <span><%= c.label %></span>
+      <span class="badge <%= c.ok ? 'b-ok' : 'b-danger' %>"><%= c.value %></span>
+    </div>
+  <% }) %>
+</div>
+<%- include('../partials/foot') %>

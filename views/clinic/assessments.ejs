@@ -1,0 +1,155 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div>
+    <h1>لینک‌ها و آزمون‌ها (<%= fmt.num(pager.total) %>)</h1>
+    <p>مدیریت کدهای QR، جست‌وجو، فیلتر وضعیت و اعتبار، پیگیری تکمیل و دسترسی به گزارش‌ها</p>
+  </div>
+  <div class="head-actions">
+    <form class="search-bar" method="get" action="/assessments">
+      <% if (statusFilter) { %><input type="hidden" name="status" value="<%= statusFilter %>"><% } %>
+      <% if (validityFilter) { %><input type="hidden" name="validity" value="<%= validityFilter %>"><% } %>
+      <input name="q" value="<%= typeof q !== 'undefined' ? q : '' %>" placeholder="جست‌وجو بر اساس نام یا موبایل...">
+      <button type="submit" class="btn btn-secondary">جست‌وجو</button>
+    </form>
+  </div>
+</div>
+
+<%
+  const curQ = typeof q !== 'undefined' ? q : '';
+  const hasFilters = Boolean(curQ || statusFilter || validityFilter);
+  const filterUrl = (overrides = {}) => {
+    const p = new URLSearchParams();
+    const st = overrides.status !== undefined ? overrides.status : statusFilter;
+    const val = overrides.validity !== undefined ? overrides.validity : validityFilter;
+    const sq = overrides.q !== undefined ? overrides.q : curQ;
+    if (st) p.set('status', st);
+    if (val) p.set('validity', val);
+    if (sq) p.set('q', sq);
+    const qs = p.toString();
+    return qs ? `/assessments?${qs}` : '/assessments';
+  };
+%>
+<div class="filter-toolbar">
+  <div class="chip-group" role="navigation" aria-label="فیلتر وضعیت آزمون‌ها">
+    <a href="<%= filterUrl({ status: '' }) %>" class="chip <%= !statusFilter ? 'is-active' : '' %>">همه <span class="chip-count"><%= fmt.num(statusCounts.all) %></span></a>
+    <a href="<%= filterUrl({ status: 'pending' }) %>" class="chip <%= statusFilter === 'pending' ? 'is-active' : '' %>">در انتظار <span class="chip-count"><%= fmt.num(statusCounts.pending) %></span></a>
+    <a href="<%= filterUrl({ status: 'in_progress' }) %>" class="chip <%= statusFilter === 'in_progress' ? 'is-active' : '' %>">در حال انجام <span class="chip-count"><%= fmt.num(statusCounts.in_progress) %></span></a>
+    <a href="<%= filterUrl({ status: 'completed' }) %>" class="chip <%= statusFilter === 'completed' ? 'is-active' : '' %>">تکمیل‌شده <span class="chip-count"><%= fmt.num(statusCounts.completed) %></span></a>
+    <a href="<%= filterUrl({ status: 'expired' }) %>" class="chip <%= statusFilter === 'expired' ? 'is-active' : '' %>">منقضی‌شده <span class="chip-count"><%= fmt.num(statusCounts.expired) %></span></a>
+  </div>
+  <% if (canViewReports && validityCounts) { %>
+  <div class="chip-group" role="navigation" aria-label="فیلتر اعتبار آزمون‌ها">
+    <a href="<%= filterUrl({ validity: '' }) %>" class="chip <%= !validityFilter ? 'is-active' : '' %>">همه اعتبارها <span class="chip-count"><%= fmt.num(validityCounts.all) %></span></a>
+    <a href="<%= filterUrl({ validity: 'valid' }) %>" class="chip <%= validityFilter === 'valid' ? 'is-active' : '' %>">معتبر <span class="chip-count"><%= fmt.num(validityCounts.valid) %></span></a>
+    <a href="<%= filterUrl({ validity: 'caution' }) %>" class="chip <%= validityFilter === 'caution' ? 'is-active' : '' %>">نیازمند بررسی <span class="chip-count"><%= fmt.num(validityCounts.caution) %></span></a>
+    <a href="<%= filterUrl({ validity: 'invalid' }) %>" class="chip <%= validityFilter === 'invalid' ? 'is-danger' : '' %>">نامعتبر <span class="chip-count"><%= fmt.num(validityCounts.invalid) %></span></a>
+  </div>
+  <% } %>
+  <% if (hasFilters) { %>
+    <a href="/assessments" class="btn btn-ghost btn-sm">پاک کردن فیلترها ×</a>
+  <% } %>
+</div>
+
+<div class="card couple-list-card">
+  <% if (!rows.length) { %>
+    <div class="empty-state"><p>آزمونی در این فیلتر ثبت نشده است.</p></div>
+  <% } else { %>
+    <div class="assess-list">
+      <% rows.forEach((a) => {
+           const isDone = a.eff_status === 'completed';
+           const isExpired = a.eff_status === 'expired' || a.eff_status === 'cancelled';
+           const ans = isDone ? totalNeo : (Number(a.answered_count) || 0);
+           const pct = Math.min(100, Math.round((ans / totalNeo) * 100));
+           const isP2 = Boolean(a.couple_id && Number(a.partner_slot) === 2);
+           const statusBadgeCls = isDone ? 'b-ok' : (a.eff_status === 'in_progress' ? 'b-info' : (isExpired ? 'b-danger' : 'b-muted'));
+           const progLabel = isDone ? 'تکمیل‌شده' : (a.eff_status === 'in_progress' ? 'در حال پاسخ‌دهی' : (isExpired ? 'منقضی‌شده' : 'در انتظار شروع'));
+      %>
+      <article class="assess-row">
+        <div class="assess-row-info">
+          <div class="assess-row-head">
+            <span class="assess-id">#<%= fmt.num(a.id) %></span>
+            <a href="/clients/<%= a.client_id %>" class="couple-row-title"><%= a.full_name %></a>
+            <% if (a.couple_id) { %>
+              <a href="/couples/<%= a.couple_id %>" class="badge b-violet"<%= a.couple_title ? ` title="${a.couple_title}"` : '' %>>زوج</a>
+            <% } else { %>
+              <span class="badge b-muted">فردی</span>
+            <% } %>
+            <span class="badge <%= statusBadgeCls %>"><%= labels.status[a.eff_status] || a.eff_status %></span>
+            <% if (canViewReports && a.validity_status) { %>
+              <span class="badge <%= a.validity_status === 'valid' ? 'b-ok' : (a.validity_status === 'caution' ? 'b-warn' : 'b-danger') %>">
+                <%= a.validity_status === 'valid' ? 'معتبر' : (a.validity_status === 'caution' ? 'نیازمند بررسی' : 'نامعتبر') %>
+              </span>
+            <% } %>
+          </div>
+          <div class="assess-row-meta">
+            <% if (a.phone) { %>
+              <span class="cp-partner-phone"><%= a.phone %></span>
+              <span class="couple-meta-sep">•</span>
+            <% } %>
+            <span class="assess-date">ثبت: <%= fmt.dateTime(a.created_at) %></span>
+            <% if (Number(a.tab_switches) > 0) { %>
+              <span class="couple-meta-sep">•</span>
+              <span class="assess-warn-text"><%= fmt.num(a.tab_switches) %> خروج تب</span>
+            <% } %>
+            <% if (a.proctor_mode === 'strict') { %>
+              <span class="couple-meta-sep">•</span>
+              <span>نظارت سخت‌گیرانه</span>
+            <% } %>
+            <% if (Number(a.revision_count) > 0) { %>
+              <span class="couple-meta-sep">•</span>
+              <span><%= fmt.num(a.revision_count) %> ویرایش پاسخ</span>
+            <% } %>
+            <% if (a.locked_at) { %>
+              <span class="couple-meta-sep">•</span>
+              <span>قفل‌شده</span>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="assess-prog-box">
+          <div class="assess-prog-top">
+            <span class="assess-prog-lbl"><%= progLabel %></span>
+            <span class="assess-prog-val <%= isDone ? 'is-done' : '' %>">
+              <%= fmt.num(ans) %> / <%= fmt.num(totalNeo) %> (<%= fmt.num(pct) %>٪)
+            </span>
+          </div>
+          <div class="progress<%= isP2 ? ' p2' : '' %>"><span style="width:<%= pct %>%"></span></div>
+          <div class="assess-prog-sub">
+            <% if (isDone && a.completed_at) { %>
+              <span>تکمیل: <%= fmt.dateTime(a.completed_at) %></span>
+            <% } else if (isExpired) { %>
+              <span>مهلت لینک پایان یافته</span>
+            <% } else if (a.expires_at) { %>
+              <span>انقضا: <%= fmt.dateTime(a.expires_at) %></span>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="assess-row-actions">
+          <% if (canViewReports && a.status === 'completed') { %>
+            <a href="/reports/<%= a.id %>" class="btn btn-primary btn-sm">گزارش</a>
+            <a href="/assessments/<%= a.id %>" class="btn btn-secondary btn-sm">مدیریت QR</a>
+          <% } else { %>
+            <a href="/assessments/<%= a.id %>" class="btn btn-secondary btn-sm">مدیریت QR</a>
+            <% if (a.couple_id) { %>
+              <a href="/couples/<%= a.couple_id %>" class="btn btn-ghost btn-sm">پرونده زوج</a>
+            <% } else { %>
+              <a href="/clients/<%= a.client_id %>" class="btn btn-ghost btn-sm">پرونده</a>
+            <% } %>
+          <% } %>
+        </div>
+      </article>
+      <% }) %>
+    </div>
+    <% if (pager.pages > 1) { %>
+      <div class="couple-list-foot">
+        <div class="pager">
+          <% for (let p = 1; p <= pager.pages; p++) { %>
+            <a href="/assessments?page=<%= p %>&status=<%= encodeURIComponent(statusFilter) %>&validity=<%= encodeURIComponent(validityFilter) %>&q=<%= encodeURIComponent(curQ) %>" class="btn btn-sm <%= p === pager.page ? 'btn-primary' : 'btn-secondary' %>"><%= fmt.num(p) %></a>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

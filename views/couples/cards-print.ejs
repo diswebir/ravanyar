@@ -1,0 +1,26 @@
+<%- include('../partials/head', { title, shell: false }) %>
+<div style="text-align:center;margin:16px 0" class="no-print">
+  <button type="button" class="btn btn-primary" data-print>چاپ مشترک / ذخیره PDF</button>
+</div>
+<div style="text-align:center;margin-bottom:8px">
+  <h2><%= clinicName %></h2>
+  <p class="muted">کارت‌های اختصاصی ارزیابی پیش از ازدواج · پرونده: <strong><%= couple.title %></strong></p>
+</div>
+<div class="print-grid">
+  <% [
+    { name: couple.p1_name, label: couple.partner1_label, qr: qr1, link: link1, a: a1, color: '#1F6B54' },
+    { name: couple.p2_name, label: couple.partner2_label, qr: qr2, link: link2, a: a2, color: '#7F324B' }
+  ].forEach((p) => { %>
+  <div class="print-card" style="border-color:<%= p.color %>">
+    <span class="badge" style="background:#f1f5f9;color:<%= p.color %>"><%= p.label %></span>
+    <h3 style="margin:10px 0 4px"><%= p.name %></h3>
+    <% if (p.qr) { %><img src="<%= p.qr %>" alt="QR"><% } else { %><p class="muted">آزمون تکمیل شده یا فعال نیست</p><% } %>
+    <p class="muted" style="font-size:0.8rem">
+      لطفاً این کد را فقط با گوشی خود اسکن کنید و به‌صورت مستقل پاسخ دهید.
+      <% if (p.a) { %><br>مهلت: <%= fmt.dateTime(p.a.expires_at) %><% } %>
+    </p>
+    <% if (p.link) { %><div style="direction:ltr;font-size:0.68rem;word-break:break-all;color:#64748b"><%= p.link %></div><% } %>
+  </div>
+  <% }) %>
+</div>
+<%- include('../partials/foot', { shell: false }) %>

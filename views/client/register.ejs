@@ -1,0 +1,85 @@
+<%- include('../partials/head', { title }) %>
+<div class="bare-wrap">
+  <div class="client-card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div class="brand-mark">ر</div>
+      <div>
+        <h1 style="margin:0;font-size:1.3rem"><%= clinicName %></h1>
+        <span class="muted">پرسش‌نامه شخصیت‌شناسی ۲۴۰ سؤالی (فرم بلند NEO)</span>
+      </div>
+    </div>
+
+    <% if (a.couple_id) { %>
+      <div class="alert alert-info">
+        این لینک اختصاصی شما در ارزیابی <strong>مشاوره پیش از ازدواج</strong>
+        (<%= a.partner_slot === 1 ? a.partner1_label : a.partner2_label %>) است.
+        پاسخ‌های شما مستقل و محرمانه ثبت می‌شوند و تنها برای روان‌شناس کلینیک قابل مشاهده است.
+      </div>
+    <% } %>
+
+    <p style="font-size:0.9rem;color:var(--text-soft)">
+      در پاسخ دادن به هر سؤال، احساسات و رفتار عادی و عمومی خود را در نظر بگیرید.
+      پاسخ صحیح یا غلط وجود ندارد؛ اولین واکنش طبیعی شما بهترین پاسخ است.
+      تعداد سؤالات اصلی: <strong><%= fmt.num(totalNeo) %> عبارت</strong> (همراه با چند سؤال کوتاه کنترل دقت).
+      <% if (a.proctor_mode === 'strict') { %>
+        <br>توجه: در طول آزمون از تغییر تب یا خروج از صفحه خودداری نمایید؛ این رویدادها برای روان‌شناس ثبت می‌شوند.
+      <% } %>
+    </p>
+
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } %>
+
+    <form method="post" action="/t/<%= token %>/register" class="form-grid" style="margin-top:14px">
+      <div class="field full">
+        <label for="full_name">نام و نام خانوادگی</label>
+        <input id="full_name" name="full_name" value="<%= a.full_name || '' %>" required autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="gender">جنسیت</label>
+        <select id="gender" name="gender" required>
+          <option value="">انتخاب کنید...</option>
+          <option value="female" <%= a.gender === 'female' ? 'selected' : '' %>>زن</option>
+          <option value="male" <%= a.gender === 'male' ? 'selected' : '' %>>مرد</option>
+          <option value="other" <%= a.gender === 'other' ? 'selected' : '' %>>سایر</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="age">سن</label>
+        <input id="age" name="age" type="number" min="12" max="105" inputmode="numeric" value="<%= a.age || '' %>" required placeholder="مثلاً ۲۸">
+      </div>
+      <div class="field">
+        <label for="education">سطح تحصیلات</label>
+        <select id="education" name="education">
+          <option value="">انتخاب کنید...</option>
+          <% ['زیر دیپلم', 'دیپلم', 'کاردانی', 'کارشناسی', 'کارشناسی ارشد', 'دکتری و بالاتر'].forEach((ed) => { %>
+            <option value="<%= ed %>" <%= a.education === ed ? 'selected' : '' %>><%= ed %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="marital_status">وضعیت تأهل</label>
+        <select id="marital_status" name="marital_status">
+          <option value="">انتخاب کنید...</option>
+          <% ['مجرد', 'در آستانه ازدواج', 'متأهل', 'جدا شده / مطلقه', 'همسر فوت‌شده'].forEach((ms) => { %>
+            <option value="<%= ms %>" <%= a.marital_status === ms ? 'selected' : '' %>><%= ms %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field full">
+        <label for="occupation">شغل</label>
+        <input id="occupation" name="occupation" value="<%= a.occupation || '' %>" placeholder="مثلاً مهندس، دانشجو، پزشک...">
+      </div>
+      <div class="full">
+        <label class="checkbox-row">
+          <input type="checkbox" name="consent" value="yes" required>
+          <span>تأیید می‌کنم که با آگاهی کامل در این ارزیابی شرکت می‌کنم، پاسخ‌هایم تنها برای بررسی تخصصی در <strong><%= clinicName %></strong> ذخیره می‌شود و می‌دانم نتیجه آزمون به‌تنهایی تشخیص قطعی پزشکی یا روان‌شناختی نیست.</span>
+        </label>
+      </div>
+      <div class="full" style="margin-top:6px">
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%">ثبت مشخصات و شروع آزمون</button>
+      </div>
+    </form>
+  </div>
+</div>
+<%- include('../partials/foot') %>

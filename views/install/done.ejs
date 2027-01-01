@@ -1,0 +1,30 @@
+<%- include('../partials/head', { title, shell: false }) %>
+<div class="bare-wrap">
+  <div class="auth-card" style="text-align:center<%= (typeof demoImported !== 'undefined' && demoImported) ? ';max-width:560px' : '' %>">
+    <div style="font-size:2.6rem;color:var(--ok);margin-bottom:8px">✓</div>
+    <h1>نصب با موفقیت انجام شد</h1>
+    <p class="muted">
+      پایگاه‌داده <strong><%= (typeof driver !== 'undefined' && driver === 'sqlite') ? 'SQLite' : 'MySQL' %></strong> راه‌اندازی شد، حساب مدیر کلینیک ثبت گردید و کلید یک‌بارمصرف نصب حذف شد.
+    </p>
+    <div class="alert alert-info" style="text-align:right;font-size:0.84rem">
+      <div class="alert-body">از پوشه <code>storage/</code> (شامل <code>config.json</code><%= (typeof driver !== 'undefined' && driver === 'sqlite') ? ' و فایل SQLite' : '' %>) نسخه پشتیبان بگیرید و هرگز آن را عمومی نکنید.</div>
+    </div>
+    <% if (typeof demoImported !== 'undefined' && demoImported && demoSummary) { %>
+    <div class="preflight-box" style="text-align:right;font-size:0.84rem;margin-bottom:14px">
+      <h3 style="margin-top:0">دیتای دمو با موفقیت درون‌ریزی شد</h3>
+      <div class="check-row"><span>مراجعین و پرونده‌های زوج</span><strong><%= fmt.num(demoSummary.clients || 0) %> مراجع · <%= fmt.num(demoSummary.couples || 0) %> زوج</strong></div>
+      <div class="check-row"><span>آزمون‌ها و پاسخ‌های ثبت‌شده</span><strong><%= fmt.num(demoSummary.assessments || 0) %> آزمون · <%= fmt.num(demoSummary.responses || 0) %> پاسخ</strong></div>
+      <% if (Array.isArray(demoSummary.accounts) && demoSummary.accounts.length) { %>
+        <% demoSummary.accounts.forEach((acc) => { %>
+        <div class="check-row"><span>حساب <%= acc.roleLabel %></span><span dir="ltr"><code><%= acc.email %></code> / <code><%= acc.password %></code></span></div>
+        <% }) %>
+      <% } else { %>
+      <div class="check-row"><span>حساب روان‌شناس نمونه</span><span dir="ltr"><code>doctor@clinic.local</code> / <code>Doctor#2026!Ok</code></span></div>
+      <div class="check-row"><span>حساب منشی نمونه</span><span dir="ltr"><code>secretary@clinic.local</code> / <code>Sec#2026!Ok</code></span></div>
+      <% } %>
+    </div>
+    <% } %>
+    <a href="/login" class="btn btn-primary btn-lg" style="width:100%;margin-top:8px">ورود به پنل کلینیک</a>
+  </div>
+</div>
+<%- include('../partials/foot') %>

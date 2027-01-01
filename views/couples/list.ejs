@@ -1,0 +1,152 @@
+<%- include('../partials/head', { title }) %>
+<%
+  const qSuffix = q ? `&q=${encodeURIComponent(q)}` : '';
+  const allHref = q ? `/couples?q=${encodeURIComponent(q)}` : '/couples';
+%>
+<div class="page-head">
+  <div>
+    <h1>مشاوره پیش از ازدواج (<%= fmt.num(pager.total) %>)</h1>
+    <p>ایجاد دو کد QR مستقل با ترتیب سؤالات متفاوت و مقایسه گرافیکی و تخصصی نتایج پس از تکمیل</p>
+  </div>
+  <div class="head-actions">
+    <form class="search-bar" method="get" action="/couples">
+      <% if (statusFilter) { %><input type="hidden" name="status" value="<%= statusFilter %>"><% } %>
+      <input name="q" value="<%= q %>" placeholder="جست‌وجوی نام، موبایل یا عنوان...">
+      <button type="submit" class="btn btn-secondary">جست‌وجو</button>
+    </form>
+    <a href="/couples/new" class="btn btn-violet">+ ثبت زوج جدید</a>
+  </div>
+</div>
+
+<div class="filter-toolbar">
+  <div class="chip-group" role="navigation" aria-label="فیلتر وضعیت پرونده‌های زوج">
+    <a href="<%= allHref %>" class="chip <%= !statusFilter ? 'is-active' : '' %>">
+      همه <span class="chip-count"><%= fmt.num(counts.all) %></span>
+    </a>
+    <a href="/couples?status=active<%= qSuffix %>" class="chip <%= statusFilter === 'active' ? 'is-active' : '' %>">
+      در انتظار / فعال <span class="chip-count"><%= fmt.num(counts.active) %></span>
+    </a>
+    <a href="/couples?status=completed<%= qSuffix %>" class="chip <%= statusFilter === 'completed' ? 'is-active' : '' %>">
+      آماده گزارش <span class="chip-count"><%= fmt.num(counts.completed) %></span>
+    </a>
+  </div>
+  <% if (q) { %>
+    <a href="<%= statusFilter ? `/couples?status=${encodeURIComponent(statusFilter)}` : '/couples' %>" class="btn btn-ghost btn-sm">پاک کردن جست‌وجو ×</a>
+  <% } %>
+</div>
+
+<div class="card couple-list-card">
+  <% if (!couples.length) { %>
+    <div class="empty-state">
+      <p>پرونده زوجی با این فیلتر پیدا نشد.</p>
+      <a href="/couples/new" class="btn btn-violet">ساخت اولین پرونده زوج</a>
+    </div>
+  <% } else { %>
+    <div class="couple-list">
+      <% couples.forEach((cp) => {
+           const p1Done = cp.p1_status === 'completed';
+           const p2Done = cp.p2_status === 'completed';
+           const ready = p1Done && p2Done;
+           const p1Ans = p1Done ? totalNeo : (Number(cp.p1_answered) || 0);
+           const p2Ans = p2Done ? totalNeo : (Number(cp.p2_answered) || 0);
+           const p1Pct = Math.min(100, Math.round((p1Ans / totalNeo) * 100));
+           const p2Pct = Math.min(100, Math.round((p2Ans / totalNeo) * 100));
+           const totalAnswered = p1Ans + p2Ans;
+           const combinedPct = Math.min(100, Math.round((totalAnswered / (totalNeo * 2)) * 100));
+           const inProgress = !ready && (cp.p1_status === 'in_progress' || cp.p2_status === 'in_progress' || totalAnswered > 0);
+           const totalTabs = (Number(cp.p1_tabs) || 0) + (Number(cp.p2_tabs) || 0);
+           const hasProctorWarn = totalTabs > 0;
+           const hasValidityWarn = canViewReports && (['caution', 'invalid'].includes(cp.p1_validity) || ['caution', 'invalid'].includes(cp.p2_validity));
+           const p1Sub = p1Done ? 'آزمون تکمیل شده' : (cp.p1_status === 'in_progress' ? 'در حال پاسخ‌دهی' : 'در انتظار شروع');
+           const p2Sub = p2Done ? 'آزمون تکمیل شده' : (cp.p2_status === 'in_progress' ? 'در حال پاسخ‌دهی' : 'در انتظار شروع');
+      %>
+      <article class="couple-row">
+        <div class="couple-row-info">
+          <div class="couple-row-head">
+            <a href="/couples/<%= cp.id %>" class="couple-row-title"><%= cp.title %></a>
+            <% if (ready) { %>
+              <span class="badge b-ok">آماده گزارش</span>
+            <% } else if (inProgress) { %>
+              <span class="badge b-info">در حال انجام</span>
+            <% } else { %>
+              <span class="badge b-muted">در انتظار شروع</span>
+            <% } %>
+            <% if (hasValidityWarn) { %>
+              <span class="badge b-warn">نیازمند بررسی اعتبار</span>
+            <% } else if (hasProctorWarn) { %>
+              <span class="badge b-warn"><%= fmt.num(totalTabs) %> خروج تب</span>
+            <% } %>
+          </div>
+          <div class="couple-row-meta">
+            <span class="couple-row-date">ثبت: <%= fmt.date(cp.created_at) %></span>
+            <span class="couple-meta-sep">•</span>
+            <% if (ready && canViewReports && cp.harmony) { %>
+              <span class="couple-harmony-pill">هم‌خوانی <strong><%= fmt.num(cp.harmony.score) %> از ۱۰۰</strong></span>
+            <% } else if (ready) { %>
+              <span>تکمیل‌شده</span>
+            <% } else { %>
+              <span>پیشرفت کلی: <%= fmt.num(combinedPct) %>٪</span>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="couple-row-partners">
+          <div class="cp-partner is-p1">
+            <div class="cp-partner-top">
+              <div class="cp-partner-id">
+                <span class="cp-dot" aria-hidden="true"></span>
+                <span class="cp-partner-name" title="<%= cp.p1_name %>"><%= cp.p1_name %></span>
+              </div>
+              <span class="cp-partner-val <%= p1Done ? 'is-done' : '' %>">
+                <%= p1Done ? 'تکمیل شد' : `${fmt.num(p1Ans)}/${fmt.num(totalNeo)}` %>
+              </span>
+            </div>
+            <div class="progress"><span style="width:<%= p1Pct %>%"></span></div>
+            <div class="cp-partner-sub">
+              <span><%= p1Sub %></span>
+              <% if (cp.p1_phone) { %><span class="cp-partner-phone"><%= cp.p1_phone %></span><% } %>
+            </div>
+          </div>
+
+          <div class="cp-partner is-p2">
+            <div class="cp-partner-top">
+              <div class="cp-partner-id">
+                <span class="cp-dot" aria-hidden="true"></span>
+                <span class="cp-partner-name" title="<%= cp.p2_name %>"><%= cp.p2_name %></span>
+              </div>
+              <span class="cp-partner-val <%= p2Done ? 'is-done' : '' %>">
+                <%= p2Done ? 'تکمیل شد' : `${fmt.num(p2Ans)}/${fmt.num(totalNeo)}` %>
+              </span>
+            </div>
+            <div class="progress p2"><span style="width:<%= p2Pct %>%"></span></div>
+            <div class="cp-partner-sub">
+              <span><%= p2Sub %></span>
+              <% if (cp.p2_phone) { %><span class="cp-partner-phone"><%= cp.p2_phone %></span><% } %>
+            </div>
+          </div>
+        </div>
+
+        <div class="couple-row-actions">
+          <% if (ready && canViewReports) { %>
+            <a href="/couples/<%= cp.id %>/report" class="btn btn-violet btn-sm">گزارش هم‌خوانی</a>
+            <a href="/couples/<%= cp.id %>" class="btn btn-secondary btn-sm">کارت‌های QR</a>
+          <% } else { %>
+            <a href="/couples/<%= cp.id %>" class="btn btn-secondary btn-sm">کارت‌های QR</a>
+            <a href="/couples/<%= cp.id %>/cards" class="btn btn-ghost btn-sm" target="_blank" rel="noopener" data-no-pjax>چاپ کارت‌ها</a>
+          <% } %>
+        </div>
+      </article>
+      <% }) %>
+    </div>
+    <% if (pager.pages > 1) { %>
+      <div class="couple-list-foot">
+        <div class="pager">
+          <% for (let p = 1; p <= pager.pages; p++) { %>
+            <a href="/couples?page=<%= p %>&status=<%= encodeURIComponent(statusFilter) %>&q=<%= encodeURIComponent(q) %>" class="btn btn-sm <%= p === pager.page ? 'btn-primary' : 'btn-secondary' %>"><%= fmt.num(p) %></a>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

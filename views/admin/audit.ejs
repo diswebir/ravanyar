@@ -1,0 +1,33 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div><h1>گزارش فعالیت‌ها (Audit Log)</h1><p>ثبت تمام عملیات حساس بدون ذخیره داده‌های شخصی یا IP خام</p></div>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+  <a href="/audit" class="btn btn-sm <%= !catFilter ? 'btn-primary' : 'btn-secondary' %>">همه</a>
+  <a href="/audit?cat=auth" class="btn btn-sm <%= catFilter === 'auth' ? 'btn-primary' : 'btn-secondary' %>">ورود و امنیت</a>
+  <a href="/audit?cat=clients" class="btn btn-sm <%= catFilter === 'clients' ? 'btn-primary' : 'btn-secondary' %>">مراجعین و زوجین</a>
+  <a href="/audit?cat=assessments" class="btn btn-sm <%= catFilter === 'assessments' ? 'btn-primary' : 'btn-secondary' %>">آزمون‌ها و گزارش‌ها</a>
+  <a href="/audit?cat=system" class="btn btn-sm <%= catFilter === 'system' ? 'btn-primary' : 'btn-secondary' %>">تنظیمات و سیستم</a>
+</div>
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty-state"><p>رویدادی در این دسته‌بندی ثبت نشده است.</p></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>زمان</th><th>کاربر</th><th>رویداد</th><th>هدف</th></tr></thead>
+        <tbody>
+          <% rows.forEach((r) => { %>
+          <tr>
+            <td class="muted"><%= fmt.dateTime(r.created_at) %></td>
+            <td><%= r.actor_name || 'سیستم / مراجع' %></td>
+            <td><strong><%= labels.audit[r.action] || r.action %></strong></td>
+            <td dir="ltr" style="text-align:right" class="muted"><%= r.target || '—' %></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

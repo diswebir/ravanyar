@@ -1,0 +1,49 @@
+<%- include('partials/head', { title }) %>
+<% const hasDemo = typeof demoAccounts !== 'undefined' && Array.isArray(demoAccounts) && demoAccounts.length > 0; %>
+<div class="bare-wrap">
+  <div class="auth-card<%= hasDemo ? ' has-demo' : '' %>">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:22px">
+      <div class="brand-mark" style="width:46px;height:46px;font-size:1.3rem">ر</div>
+      <div>
+        <h1 style="font-size:1.25rem;margin:0"><%= clinicName %></h1>
+        <span class="muted">سامانه تخصصی آزمون NEO و مشاوره پیش از ازدواج</span>
+      </div>
+    </div>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><%= error %></div>
+    <% } %>
+    <form method="post" action="/login">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field" style="margin-bottom:14px">
+        <label for="email">ایمیل سازمانی</label>
+        <input id="email" name="email" type="email" value="<%= email %>" required autocomplete="username" dir="ltr" placeholder="admin@clinic.ir">
+      </div>
+      <div class="field" style="margin-bottom:18px">
+        <label for="password">رمز عبور</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" dir="ltr">
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%">ورود به پنل کلینیک</button>
+    </form>
+
+    <% if (hasDemo) { %>
+    <div class="demo-login-box">
+      <div class="demo-login-head">
+        <strong>دسترسی‌های ورود نسخه دمو</strong>
+        <span class="badge b-accent">حالت دمو</span>
+      </div>
+      <div class="demo-acc-list">
+        <% demoAccounts.forEach((acc) => { %>
+        <div class="demo-acc-row">
+          <div class="demo-acc-info">
+            <span class="demo-acc-role"><%= acc.roleLabel %></span>
+            <div class="demo-acc-creds" dir="ltr"><code><%= acc.email %></code> · <code><%= acc.password %></code></div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-fill-email="<%= acc.email %>" data-fill-pass="<%= acc.password %>">پر کردن</button>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/foot') %>

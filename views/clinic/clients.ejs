@@ -1,0 +1,123 @@
+<%- include('../partials/head', { title }) %>
+<div class="page-head">
+  <div>
+    <h1>مدیریت مراجعین</h1>
+    <p>ثبت پرونده جدید، صدور QR آزمون ۲۴۰ سؤالی و جست‌وجوی پرونده‌ها</p>
+  </div>
+  <div class="head-actions">
+    <form class="search-bar" method="get" action="/clients">
+      <input name="q" value="<%= q %>" placeholder="جست‌وجو بر اساس نام، موبایل یا شغل...">
+      <button type="submit" class="btn btn-secondary">جست‌وجو</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2>ثبت مراجع جدید و صدور QR</h2></div>
+  <form method="post" action="/clients" class="form-grid">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label for="full_name">نام و نام خانوادگی *</label>
+      <input id="full_name" name="full_name" required placeholder="مثلاً مریم احمدی">
+    </div>
+    <div class="field">
+      <label for="phone">شماره تماس</label>
+      <input id="phone" name="phone" dir="ltr" placeholder="09120000000">
+    </div>
+    <div class="field">
+      <label for="gender">جنسیت</label>
+      <select id="gender" name="gender">
+        <option value="">تکمیل توسط مراجع</option>
+        <option value="female">زن</option>
+        <option value="male">مرد</option>
+        <option value="other">سایر</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="age">سن</label>
+      <input id="age" name="age" type="number" min="12" max="105" placeholder="مثلاً ۲۹">
+    </div>
+    <div class="field">
+      <label for="order_mode">ترتیب ارائه سؤالات</label>
+      <select id="order_mode" name="order_mode">
+        <option value="interleaved">درهم و هوشمند (پیشنهادی برای ضدتقلب)</option>
+        <option value="sequential">ترتیب ثابت دفترچه (۱ تا ۲۴۰)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="proctor_mode">حالت نظارت و ضدتقلب</label>
+      <select id="proctor_mode" name="proctor_mode">
+        <option value="standard">استاندارد (پایش خروج از تب، کپی، سرعت و توجه)</option>
+        <option value="strict">سخت‌گیرانه (هشدار تمام‌صفحه + آستانه حساس‌تر)</option>
+      </select>
+    </div>
+    <div class="full" style="display:flex;gap:10px;flex-wrap:wrap">
+      <button type="submit" name="create_qr" value="yes" class="btn btn-primary">ثبت مراجع و ساخت فوری QR آزمون</button>
+      <button type="submit" name="create_qr" value="no" class="btn btn-secondary">فقط ثبت پرونده</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>فهرست مراجعین (<%= fmt.num(pager.total) %>)</h2>
+  </div>
+  <% if (!clients.length) { %>
+    <div class="empty-state"><p>مراجعی با این مشخصات پیدا نشد.</p></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>نام و نام خانوادگی</th>
+            <th>تماس</th>
+            <th>مشخصات</th>
+            <th>آخرین آزمون</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% clients.forEach((c) => { %>
+          <tr>
+            <td><a href="/clients/<%= c.id %>"><strong><%= c.full_name %></strong></a></td>
+            <td dir="ltr" style="text-align:right"><%= c.phone || '—' %></td>
+            <td class="muted">
+              <%= c.gender ? labels.gender[c.gender] : '—' %>
+              <%= c.age ? `· ${fmt.num(c.age)} سال` : '' %>
+              <%= c.occupation ? `· ${c.occupation}` : '' %>
+            </td>
+            <td>
+              <% if (!c.last_status) { %>
+                <span class="badge b-muted">بدون آزمون</span>
+              <% } else { %>
+                <span class="badge <%= c.last_status === 'completed' ? 'b-ok' : (c.last_status === 'in_progress' ? 'b-info' : 'b-muted') %>">
+                  <%= labels.status[c.last_status] || c.last_status %>
+                </span>
+                <% if (c.last_status !== 'completed') { %>
+                  <small class="muted"><%= fmt.num(c.last_answered || 0) %>/<%= fmt.num(totalNeo) %></small>
+                <% } %>
+              <% } %>
+            </td>
+            <td class="col-actions">
+              <div class="table-actions">
+                <a href="/clients/<%= c.id %>" class="btn btn-secondary btn-sm">پرونده</a>
+                <% if (canViewReports && c.last_status === 'completed' && c.last_assess_id) { %>
+                  <a href="/reports/<%= c.last_assess_id %>" class="btn btn-primary btn-sm">گزارش</a>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (pager.pages > 1) { %>
+      <div class="pager">
+        <% for (let p = 1; p <= pager.pages; p++) { %>
+          <a href="/clients?page=<%= p %>&q=<%= encodeURIComponent(q) %>" class="btn btn-sm <%= p === pager.page ? 'btn-primary' : 'btn-secondary' %>"><%= fmt.num(p) %></a>
+        <% } %>
+      </div>
+    <% } %>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

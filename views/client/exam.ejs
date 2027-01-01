@@ -1,0 +1,68 @@
+<%- include('../partials/head', { title }) %>
+<div class="exam-wrap" data-exam-token="<%= token %>" data-proctor-mode="<%= proctorMode %>">
+  <header class="exam-top">
+    <div>
+      <strong style="font-size:0.94rem"><%= clinicName %></strong>
+      <span id="exam-top-counter" class="muted" style="margin-right:10px">سؤال <%= fmt.num(q.index) %> از <%= fmt.num(q.total) %></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span id="exam-percent-badge" class="badge b-info"><%= fmt.num(percent) %>٪</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false">نمای تاریک</button>
+      <button type="button" id="btn-fullscreen" class="btn btn-secondary btn-sm">تمام‌صفحه</button>
+    </div>
+  </header>
+  <div class="exam-progress-bar"><span id="exam-progress-fill" style="width:<%= percent %>%"></span></div>
+
+  <main class="exam-body">
+    <div class="question-card">
+      <div class="q-meta">
+        <span>شماره <strong id="exam-q-index"><%= fmt.num(q.index) %></strong> از <span id="exam-q-total"><%= fmt.num(q.total) %></span></span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span id="exam-review-badge" class="review-pill"<%= isReviewing ? '' : ' hidden' %>>در حال بازنگری پاسخ قبلی</span>
+          <span id="exam-status-text"<%= isReviewing ? ' hidden' : '' %>><%= proctorMode === 'strict' ? 'حالت نظارت دقیق فعال است' : 'ذخیره خودکار فعال است' %></span>
+        </div>
+      </div>
+
+      <div id="exam-milestone" class="milestone-pill"<%= milestone ? '' : ' hidden' %>><%= milestone || '' %></div>
+
+      <div id="exam-error" class="alert alert-error" role="alert"<%= error ? '' : ' hidden' %>>
+        <span class="alert-body" id="exam-error-text"><%= error || '' %></span>
+      </div>
+
+      <p id="exam-q-text" class="q-text"><%= q.text %></p>
+
+      <form id="answer-form" method="post" action="/t/<%= token %>/answer" class="likert-list" data-no-pjax>
+        <input id="answer-code-input" type="hidden" name="code" value="<%= q.code %>">
+        <% likert.forEach((opt, idx) => {
+             const isPrev = prevChoice !== null && Number(prevChoice) === Number(opt.value);
+        %>
+          <button type="submit" name="choice" value="<%= opt.value %>" data-choice="<%= opt.value %>" class="likert-btn<%= isPrev ? ' is-previous' : '' %>">
+            <span>
+              <strong><%= opt.code %>:</strong> <%= opt.label %>
+              <span class="prev-badge"<%= isPrev ? '' : ' hidden' %>>(انتخاب فعلی شما)</span>
+            </span>
+            <span class="likert-key"><%= fmt.num(idx + 1) %></span>
+          </button>
+        <% }) %>
+      </form>
+
+      <div class="exam-nav-row">
+        <form id="prev-form" method="post" action="/t/<%= token %>/prev" data-no-disable data-no-pjax>
+          <button id="btn-prev-q" type="submit" class="btn btn-secondary btn-sm" <%= canGoBack ? '' : 'disabled' %>>→ سؤال قبلی</button>
+        </form>
+        <span class="muted" style="font-size:0.78rem;text-align:center">
+          دسکتاپ: کلیدهای ۱ تا ۵ برای انتخاب · کلید جهت راست برای بازگشت به سؤال قبلی
+        </span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="proctor-overlay" class="proctor-overlay" hidden>
+  <div class="proctor-box">
+    <h2 style="color:var(--warn)">توجه به تمرکز آزمون</h2>
+    <p class="muted">خروج از صفحه آزمون یا باز کردن تب دیگر ثبت شد. لطفاً برای حفظ اعتبار نتیجه، تمام پاسخ‌ها را بدون تغییر صفحه و در یک تب واحد تکمیل کنید.</p>
+    <button type="button" id="proctor-resume" class="btn btn-primary btn-lg" style="width:100%;margin-top:8px">ادامه آزمون</button>
+  </div>
+</div>
+<%- include('../partials/foot', { examMode: true }) %>
