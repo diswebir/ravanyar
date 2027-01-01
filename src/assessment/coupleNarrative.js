@@ -932,7 +932,8 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
   // هر موضوع فقط یک بار (بالاترین امتیاز) در فهرست اولویت‌ها می‌آید
   const seenTopic = new Set();
   const dedupRisks = risks.filter((r) => {
-    if (!r.topic || r.own) return true;
+    if (!r.topic) return true;
+    if (r.own) { seenTopic.add(r.topic); return true; }
     if (seenTopic.has(r.topic)) return false;
     seenTopic.add(r.topic);
     return true;
