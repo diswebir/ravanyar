@@ -286,6 +286,7 @@ function facetPatterns(ctx) {
   const push = (pt, slot, adviceX, adviceY) => {
     out.push({
       ...pt,
+      slot,
       adviceP1: slot === 'p1' ? adviceX : adviceY,
       adviceP2: slot === 'p1' ? adviceY : adviceX,
     });
@@ -778,9 +779,9 @@ function sessionPlan(risks, patterns, ctx) {
   }
   for (const t of ['family', 'communication', 'affection', 'C', 'O']) if (!order.includes(t)) order.push(t);
   const middle = order.slice(0, 4).map((t, i) => {
-    const r = risks.find((z) => z.topic === t);
+    const rs = risks.filter((z) => z.topic === t).slice(0, 2);
     const pt = patterns.find((z) => (z.area === 'affection' ? 'affection' : (z.area === 'trust' ? 'trust' : null)) === t);
-    const focus = r ? `در این زوج: ${r.title} — ${r.focus}` : (pt ? `در این زوج: ${pt.title} — ${pt.adviceP1[0] || pt.adviceP2[0] || ''}` : '');
+    const focus = rs.length ? `در این زوج: ${rs.map((r) => `${r.title} — ${r.focus}`).join(' / ')}` : (pt ? `در این زوج: ${pt.title} — ${pt.adviceP1[0] || pt.adviceP2[0] || ''}` : '');
     return { n: i + 2, ...SESSION_TOPICS[t], topic: t, focus };
   });
   return [
@@ -924,13 +925,14 @@ function buildCoupleNarrative(r1, r2, p1Full, p2Full, opts = {}) {
   }
   const topicOf = { affection: 'affection', trust: 'trust', values: 'O', conflict: 'A', money: 'C', decisions: 'A', work: 'C', communication: 'communication', support: 'communication' };
   for (const p of patterns) {
-    if (p.severity >= 2) risks.push({ score: p.severity * 25 + (p.area === 'conflict' ? 5 : 0), topic: topicOf[p.area] || null, title: p.title, why: p.text, focus: (p.adviceP1[0] || p.adviceP2[0] || '') });
+    // الگوی شدید (۳) حتی اگر موضوعش با یک عامل یکی باشد، جداگانه در فهرست اولویت‌ها می‌آید
+    if (p.severity >= 2) risks.push({ score: p.severity * 25 + (p.area === 'conflict' ? 5 : 0), topic: topicOf[p.area] || null, own: p.severity >= 3, title: p.title, why: p.text, focus: (p.slot === 'p2' ? (p.adviceP2[0] || p.adviceP1[0]) : (p.adviceP1[0] || p.adviceP2[0])) || '' });
   }
   risks.sort((a, b) => b.score - a.score);
   // هر موضوع فقط یک بار (بالاترین امتیاز) در فهرست اولویت‌ها می‌آید
   const seenTopic = new Set();
   const dedupRisks = risks.filter((r) => {
-    if (!r.topic) return true;
+    if (!r.topic || r.own) return true;
     if (seenTopic.has(r.topic)) return false;
     seenTopic.add(r.topic);
     return true;

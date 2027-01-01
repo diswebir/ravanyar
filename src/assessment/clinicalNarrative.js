@@ -764,7 +764,8 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
   if (x.di('E') === 4) recommendations.push('تعادل میان زندگی اجتماعی و زمان دونفره/خانوادگی؛ تمرین شنیدن بیشتر در گفت‌وگو.');
   if (x.di('O') <= 1) recommendations.push('تمرین انعطاف تدریجی در برابر تغییر و روشن‌کردن ارزش‌های بنیادی در برابر ترجیحات قابل مذاکره.');
   if (x.di('O') === 4) recommendations.push('روشن کردن ارزش‌های بنیادی و تعهدهای غیرقابل‌تغییر؛ پاسخ دادن به نیاز تنوع در قالب‌های امن.');
-  for (const sh of profile.shadows.slice(0, 3)) recommendations.push(`مراقبت از روی دیگر «${sh.trait}»: ${sh.selfAction}`);
+  // «روی دیگر»های سطح عامل با توصیه‌های بالا پوشش داده شده‌اند (جز آرامش بسیار زیاد)؛ فقط بقیه اضافه می‌شوند تا تکرار نشود
+  for (const sh of profile.shadows.filter((z) => z.level === 'facet' || z.key === 'N_lo').slice(0, 3)) recommendations.push(`مراقبت از روی دیگر «${sh.trait}»: ${sh.selfAction}`);
   if (!recommendations.length) recommendations.push('نیم‌رخ متعادل است؛ جلسات بر اهداف مراجع، بافت زندگی فعلی و خرده‌مقیاس‌های برجسته متمرکز شود.');
 
   // پرسش‌های متخصص

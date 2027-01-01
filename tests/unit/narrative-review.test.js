@@ -147,3 +147,15 @@ test('دور ۳: نامعتبر بدون شاخص و تفسیر در خلاصه�
   assert.ok(c.clinicianQuestions.some((q) => q.includes('وقتی رضا نگران یا دلخور است')), c.clinicianQuestions.slice(0, 4).join(' | '));
   assert.ok(!c.clinicianQuestions.some((q) => q.includes('«شاخص')));
 });
+
+test('دور ۴: الگوی شدید تندی در فهرست خطرها می‌ماند و توصیه فردی تکراری نیست', () => {
+  const r = synthByBand({ N: 'vh', E: 'a', O: 'l', A: 'vl', C: 'l' }, { N2: 26, A4: 8 }, { seed: 'r' });
+  const f = synthByBand({ N: 'l', E: 'h', O: 'vh', A: 'vh', C: 'h' }, { A4: 30 }, { seed: 'f' });
+  // جابه‌جایی نفرات: نفر تندخو p2 است؛ تمرکز پیشنهادی باید خطاب به او باشد
+  const n = buildCoupleNarrative(f, r, 'فاطمه', 'رضا', { now: NOW });
+  const hostile = n.risks.find((x) => x.title.startsWith('الگوی تندی'));
+  assert.ok(hostile, n.risks.map((x) => x.title).join(' | '));
+  assert.ok(hostile.focus.startsWith('رضا'), hostile.focus);
+  const m = buildIndividualNarrative(synthByBand({ N: 'vl', E: 'vh', O: 'h', A: 'vh', C: 'vh' }, {}, { seed: 'h' }), 'مهسا', { now: NOW });
+  assert.ok(!m.recommendations.some((t) => t.includes('روی دیگر «نظم و وظیفه‌شناسی')), m.recommendations.join(' | '));
+});
