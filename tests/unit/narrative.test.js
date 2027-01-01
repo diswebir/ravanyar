@@ -35,9 +35,9 @@ test('روایت زوج: نام‌ها، جهت تفاوت و مخاطب درس�
   assert.deepEqual(n.domains.map((d) => d.code), ['N', 'A', 'C', 'E', 'O']);
   // اولویت اول خطرها باید N یا A باشد
   // دور ۷: الگوی پافشاری/کناره‌گیری همراه با پرچم خشم بالاتر از N عمومی رتبه می‌گیرد
-  assert.ok(['حساسیت هیجانی', 'سازگاری و مدارا', 'چرخه پافشاری و کناره‌گیری در بحث'].includes(n.risks[0].title), n.risks[0].title);
+  assert.ok(['حساسیت هیجانی', 'سازگاری و مدارا', 'چرخه تندی و کوتاه‌آمدن'].includes(n.risks[0].title), n.risks[0].title);
   // الگوی شدید هم‌موضوع با A، عامل A را تکرار نمی‌کند
-  assert.ok(!(n.risks.some((r) => r.title === 'سازگاری و مدارا') && n.risks.some((r) => r.title.startsWith('چرخه پافشاری'))), n.risks.map((r) => r.title).join(' | '));
+  assert.ok(!(n.risks.some((r) => r.title === 'سازگاری و مدارا') && n.risks.some((r) => r.title.startsWith('چرخه تندی'))), n.risks.map((r) => r.title).join(' | '));
 });
 
 test('روایت زوج: جابه‌جایی نفرات، جهت متن را درست برعکس می‌کند', () => {
@@ -83,10 +83,10 @@ test('نقاط قوت و روی دیگر آن‌ها برای هر نفر، با
   // دور ۷: E فاطمه متوسط است؛ «روی دیگر» خرده‌مقیاسی فقط وقتی عامل مادر هم در همان قطب باشد
   assert.ok(!pf.shadows.some((s) => s.code === 'E1'), 'صمیمیت در عامل متوسط روی دیگر نمی‌گیرد');
 
-  // C خیلی بالا → کمال‌گرایی؛ N خیلی پایین → کم‌اهمیت‌شمردن نگرانی
-  const neat = synthResult({ N: 4, E: 16, O: 16, A: 16, C: 29 }, {}, { seed: 'c' });
+  // C خیلی بالا → کمال‌گرایی؛ N خیلی پایین → کم‌اهمیت‌شمردن نگرانی (دور ۸: قطب‌های سازگار فقط در سطح افراطی، حداکثر دو مورد)
+  const neat = synthResult({ N: 4, E: 19, O: 17.75, A: 20.6, C: 29 }, {}, { seed: 'c' });
   const ind = buildIndividualNarrative(neat, 'سید علی مرادی', { now: NOW });
-  assert.equal(ind.name, 'سید علی');
+  assert.equal(ind.name, 'علی');
   const codes = ind.shadows.map((s) => s.code);
   assert.ok(codes.includes('C') && codes.includes('N'), codes.join(','));
   assert.ok(ind.shadows.find((s) => s.code === 'C').behaviours.some((b) => b.includes('کمال‌گرایی')));
@@ -133,7 +133,7 @@ test('روایت فردی: همه بخش‌ها غیرخالی، قطعی و ب�
 
 test('نام نمایشی: پیشوند و نام کوچک تکراری', () => {
   assert.equal(displayName('رضا جنترانی'), 'رضا');
-  assert.equal(displayName('سیده مریم حسینی'), 'سیده مریم');
+  assert.equal(displayName('سیده مریم حسینی'), 'مریم'); // دور ۸: پیشوند فقط در نام کامل سرصفحه
   assert.equal(displayName('علی احمدی', 'علی رضایی'), 'علی احمدی');
   assert.equal(displayName(''), 'مراجع');
 });

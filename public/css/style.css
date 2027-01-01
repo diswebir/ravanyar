@@ -1986,6 +1986,8 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
 .an-focus-list { list-style: none; padding-right: 10px !important; margin: 2px 0 6px; }
 .an-focus-list li { margin: 0 0 2px; }
 .an-running { display: none; }
+.an-sheet .an-dl { grid-template-columns: 8.5em minmax(0, 1fr); }
+.an-sheet .an-list { margin-bottom: 0; }
 @media screen and (max-width: 860px) {
   .an-doc { padding: 20px 16px; }
   .an-cover { grid-template-columns: 1fr; }
@@ -2012,15 +2014,22 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  @page { size: A4; margin: 14mm 14mm 16mm; }
-  .an-doc { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 10.5pt; line-height: 1.85; }
+  @page { size: A4; margin: 12mm 12mm 14mm; }
+  .an-doc { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 10pt; line-height: 1.66; }
+  .an-section { padding: 14px 0 4px; }
+  .an-block { padding: 8px 0 6px; }
+  .an-list li { margin-bottom: 2px; }
   .an-break { break-before: page; page-break-before: always; }
   .an-section h2, .an-section h3, .an-section h4 { break-after: avoid; page-break-after: avoid; break-inside: avoid; page-break-inside: avoid; }
   .an-num { break-inside: avoid; }
   .an-note-lines { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
   .an-clinician-divider { break-after: avoid; page-break-after: avoid; }
   .an-section p, .an-list li { orphans: 3; widows: 3; }
-  .an-block { break-inside: auto; page-break-inside: auto; }
+  .an-block { break-inside: avoid; page-break-inside: avoid; }
+  .an-block-long, .an-person-wide .an-block { break-inside: auto; page-break-inside: auto; }
+  .an-keep, .an-flag, .an-list > li, .an-risk-list > li { break-inside: avoid; page-break-inside: avoid; }
+  .an-label { break-after: avoid; page-break-after: avoid; }
+  .an-section > h2 + p, .an-section > h2 + .an-block { break-before: avoid; page-break-before: avoid; }
   .an-block > h3, .an-block > h4, .an-block > p:first-of-type { break-after: avoid; page-break-after: avoid; }
   .an-focus { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .an-clinician-divider, .disclaimer-box { break-inside: avoid; page-break-inside: avoid; }

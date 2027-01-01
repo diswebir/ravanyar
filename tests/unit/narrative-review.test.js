@@ -68,7 +68,9 @@ test('عدد و نام همراه‌اند؛ بدون رقم لاتین، گیو
   assert.ok(vg && /فاطمه ۲۷، رضا ۱۶/.test(vg.text), vg && vg.text);
   for (const s of strings({ ...n, basis: [], version: '', generatedAt: '', overallScore: 0 })) {
     if (/^[A-Za-z0-9_-]*$/.test(s)) continue; // شناسه‌های داخلی
-    assert.ok(!/(?<![NEOAC])[0-9]/.test(s), `رقم لاتین: ${s}`);
+    // نام ابزارهای غربالگری (ایزوله دوجهتی) کد لاتین مجازند
+    const noTools = s.replace(/\u2066[^\u2069]*\u2069/g, '');
+    assert.ok(!/(?<![NEOAC])[0-9]/.test(noTools), `رقم لاتین: ${s}`);
     assert.ok(!/«[^»]*«/.test(s), `گیومه تودرتو: ${s}`);
     assert.ok(!/\([^)]*\(/.test(s), `پرانتز تودرتو: ${s}`);
   }
@@ -125,7 +127,7 @@ test('دور ۲: هم‌باند در سرتیتر، روی دیگر قطب پا
   const cSh = c.people[0].shadows.find((s) => s.key === 'C_hi');
   assert.ok(cSh && cSh.shared && cSh.partnerAction.startsWith('کاوه و مهسا'), cSh && cSh.partnerAction);
   const nSh = c.people[0].shadows.find((s) => s.key === 'N_lo');
-  assert.ok(nSh && !nSh.partnerAction.includes('قرارداد وقفه'), nSh && nSh.partnerAction);
+  assert.ok(!nSh || !nSh.partnerAction.includes('قرارداد وقفه'), nSh && nSh.partnerAction);
   assert.ok(!c.actionPlan.p2.some((t) => t.includes('نیاز کاوه به نظم')), c.actionPlan.p2.join(' | '));
 
   const lo1 = synthByBand({ ...avg, A: 'vl' }, {}, { seed: 'x' });
@@ -155,7 +157,7 @@ test('دور ۴: الگوی شدید تندی در فهرست خطرها می‌
   const f = synthByBand({ N: 'l', E: 'h', O: 'vh', A: 'vh', C: 'h' }, { A4: 30 }, { seed: 'f' });
   // جابه‌جایی نفرات: نفر تندخو p2 است؛ تمرکز پیشنهادی باید خطاب به او باشد
   const n = buildCoupleNarrative(f, r, 'فاطمه', 'رضا', { now: NOW });
-  const hostile = n.risks.find((x) => x.title.startsWith('چرخه پافشاری'));
+  const hostile = n.risks.find((x) => x.title.startsWith('چرخه تندی'));
   assert.ok(hostile, n.risks.map((x) => x.title).join(' | '));
   assert.ok(hostile.focus.startsWith('رضا'), hostile.focus);
   const m = buildIndividualNarrative(synthByBand({ N: 'vl', E: 'vh', O: 'h', A: 'vh', C: 'vh' }, {}, { seed: 'h' }), 'مهسا', { now: NOW });

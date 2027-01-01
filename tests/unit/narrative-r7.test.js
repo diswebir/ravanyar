@@ -28,7 +28,8 @@ test('R1: نیم‌رخ کاملاً متوسط هیچ خطر، الگو، رو�
   assert.equal(n.patterns.length, 0);
   assert.equal(n.redFlags.length, 0);
   assert.ok(n.people.every((p) => p.shadows.length === 0));
-  assert.equal(n.safetyFirst, false);
+  // دور ۸: مصاحبه فردی برای همه زوج‌ها روال است؛ سطح توجه «معمول»
+  assert.equal(n.concern.level, 'routine');
   const ind = buildIndividualNarrative(a, 'آرش', { now: NOW });
   assert.equal(ind.shadows.length, 0);
   assert.ok(!ind.summary.join(' ').includes('خرده‌مقیاس‌های بسیار'));
@@ -61,8 +62,10 @@ test('R1/R2: مطلوب‌نمایی (N بسیار پایین + A و C بالا)
   const n = buildCoupleNarrative(a, b, 'بابک', 'الهام', { now: NOW });
   assert.equal(n.validity.pim, true);
   assert.ok(n.executiveSummary[0].startsWith('احتیاط') && n.executiveSummary[0].includes('مطلوب‌نمایی'));
-  assert.ok(n.overallScore < 65 && n.overallLabel !== 'هم‌خوانی بسیار بالا', `${n.overallScore} ${n.overallLabel}`);
-  assert.ok(n.redFlags.some((f) => f.key === 'pim' && f.level === 'high' && f.text.includes('احتمال مطلوب‌نمایی')));
+  // دور ۸: زیر مطلوب‌نمایی شاخص قراردادی عددی گزارش نمی‌شود و پرچم در مسیر «اعتبار» است، نه امنیت
+  assert.equal(n.index.reliable, false);
+  assert.equal(n.index.score, null);
+  assert.ok(n.redFlags.some((f) => f.key === 'pim' && f.track === 'validity' && f.text.includes('احتمال مطلوب‌نمایی')));
   assert.ok(n.clinicianQuestions.some((q) => q.includes('خوب دیده شدن')));
   const ind = buildIndividualNarrative(a, 'بابک', { now: NOW });
   assert.equal(ind.validity.pim, true);
@@ -137,7 +140,8 @@ test('R1/R2: دروازه امنیت — با پرچم خشم، جلسه نخس�
   assert.equal(n.safetyFirst, true);
   assert.equal(n.sessions[0].topic, 'safety');
   assert.ok(n.sessions[0].title.includes('غربالگری امنیت'));
-  assert.ok(n.clinicianQuestions[0].startsWith('پیش از هر جلسه مشترک'));
+  assert.ok(n.clinicianQuestions[0].startsWith('در مصاحبه فردی جداگانه'));
+  assert.equal(n.concern.level, 'elevated');
   const txt = allText(n);
   assert.ok(!txt.includes('با این لحن نمی‌توانم ادامه دهم'));
   assert.ok(n.overallLabel !== 'هم‌خوانی بسیار بالا');
@@ -151,15 +155,18 @@ test('R2/R3: برچسب‌های شرم‌آور و نام‌های مبهم د�
     assert.ok(!bad.test(txt), txt.match(bad));
     assert.ok(!/تند، .* عقب‌نشین/.test(txt));
   }
-  assert.ok(n.patterns.some((p) => p.title === 'چرخه پافشاری و کناره‌گیری در بحث'));
+  assert.ok(n.patterns.some((p) => p.title === 'چرخه تندی و کوتاه‌آمدن'));
 });
 
-test('R2: هر نقطه قوت عاملی در سطح بالا/پایین روی دیگر متناظر دارد', () => {
+test('R1/R2 دور ۸: قطب خطر روی دیگر دارد؛ قطب سازگار فقط در سطح افراطی؛ حداکثر ۲ عاملی و ۳ کل', () => {
   for (const r of [reza, fatemeh]) {
     const ind = buildIndividualNarrative(r, 'x', { now: NOW });
     const x = indexResult(r);
-    for (const code of ['N', 'E', 'O', 'A', 'C']) {
-      if (x.di(code) !== 2) assert.ok(ind.shadows.some((s) => s.code === code && s.level === 'domain'), `${code} بدون روی دیگر`);
+    assert.ok(ind.shadows.length <= 3 && ind.shadows.filter((s) => s.level === 'domain').length <= 2);
+    if (x.di('N') >= 3) assert.ok(ind.shadows.some((s) => s.key === 'N_hi'));
+    for (const s of ind.shadows.filter((z) => z.level === 'domain' && z.adaptive)) {
+      const di = x.di(s.code);
+      assert.ok(di === 0 || di === 4, `${s.key} در سطح غیرافراطی`);
     }
   }
 });

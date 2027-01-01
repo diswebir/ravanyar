@@ -12,15 +12,22 @@
   <% person.shadows.forEach((sh) => { %>
     <div class="an-block">
       <h4><%= sh.trait %></h4>
-      <p class="an-label">رفتارهای مشکل‌ساز محتمل</p>
-      <ul class="an-list">
-        <% sh.behaviours.forEach((b) => { %><li><%= b %></li><% }) %>
-      </ul>
+      <% if (sh.shared && !sh.sharedFirst) { %>
+        <p class="an-muted">الگوی مشترک با <%= person.partner || 'طرف مقابل' %>؛ رفتارها، اثر و گام مشترک در کارت او آمده است.</p>
+      <% } else { %>
+      <% if (sh.strength) { %><p><span class="an-label-inline">نقطه قوت مرتبط:</span> <%= sh.strength %></p><% } %>
       <dl class="an-dl">
+        <dt>رفتارهای محتمل</dt><dd><%= sh.behaviours.join('؛ ') %>.</dd>
+        <% if (sh.shared) { %>
+        <dt>اثر مشترک</dt><dd><%= sh.partnerImpact %></dd>
+        <dt>گام مشترک</dt><dd><%= sh.partnerAction %></dd>
+        <% } else { %>
         <dt><%= partnerTerm %></dt><dd><%= sh.partnerImpact %></dd>
         <dt>گام پیشنهادی برای <%= person.name %></dt><dd><%= sh.selfAction %></dd>
         <dt><%= partnerActionTerm %></dt><dd><%= sh.partnerAction %></dd>
+        <% } %>
       </dl>
+      <% } %>
     </div>
   <% }) %>
 <% } %>

@@ -5,6 +5,7 @@
   const vCls = { valid: 'b-ok', caution: 'b-warn', invalid: 'b-danger' };
   const vText = { valid: 'معتبر', caution: 'نیازمند احتیاط', invalid: 'نامعتبر' };
   const person = { name: n.name, strengths: n.strengths, shadows: n.shadows };
+  const trackLabel = { validity: 'اعتبار', safety: 'امنیت در روابط', mental: 'سلامت روان' };
 %>
 <div class="page-head no-print">
   <div>
@@ -23,14 +24,14 @@
     <div class="an-cover-main">
       <span class="an-kicker"><%= clinicName %> · محرمانه · بخش‌های پیش از «بخش ویژه متخصص» قابل مرور با مراجع است</span>
       <h1 class="an-title">تحلیل بالینی جامع: <%= a.full_name %></h1>
-      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %><% if (a.completed_at) { %> · تاریخ آزمون: <%= fmt.date(a.completed_at) %><% } %><% if (a.age) { %> · سن: <%= fmt.num(a.age) %><% } %> · اعتبار: <span class="badge <%= vCls[n.validity.status] %>"><%= vText[n.validity.status] %></span><% if (n.validity.pim) { %> <span class="badge b-warn">احتمال مطلوب‌نمایی</span><% } %></p>
+      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %><% if (a.completed_at) { %> · تاریخ آزمون: <%= fmt.date(a.completed_at) %><% } %><% if (a.age) { %> · سن: <%= fmt.num(a.age) %><% } %> · اعتبار: <span class="badge <%= n.validity.badge || vCls[n.validity.status] %>"><%= n.validity.label || vText[n.validity.status] %></span><% if (n.validity.pim) { %> <span class="badge b-warn">احتمال مطلوب‌نمایی</span><% } %></p>
     </div>
     <table class="an-score-table">
       <thead><tr><th>عامل</th><th>نمره</th><th>سطح</th></tr></thead>
       <tbody>
         <% n.domains.forEach((d) => { %>
           <% if (n.suppressed) { %><tr><td><%= d.plain %></td><td class="an-void">—</td><td class="an-void">—</td></tr>
-          <% } else { %><tr><td><%= d.plain %></td><td><%= fmt.num(d.score) %></td><td><%= d.band %><%= d.edge ? ' (مرزی)' : '' %></td></tr><% } %>
+          <% } else { %><tr><td><%= d.plain %></td><td><%= fmt.num(d.score) %></td><td><%= d.bandLabel || d.band %></td></tr><% } %>
         <% }) %>
         <% if (n.suppressed) { %><tr><td colspan="3" class="an-void">پاسخ‌نامه نامعتبر؛ نمره‌ها تا اجرای مجدد تفسیر نمی‌شوند.</td></tr><% } %>
       </tbody>
@@ -53,9 +54,8 @@
     <h2><span class="an-num"><%= num() %></span> تفسیر عامل‌ها و خرده‌مقیاس‌ها</h2>
     <% n.domains.forEach((d) => { %>
       <div class="an-block">
-        <h3><%= d.plain %> <small class="an-muted">(<bdi><%= d.code %></bdi>)</small> — <%= fmt.num(d.score) %> از <%= fmt.num(d.maxScore) %> «<%= d.band %>»</h3>
+        <h3><%= d.plain %> <small class="an-muted">(<bdi><%= d.code %></bdi>)</small> — <%= fmt.num(d.score) %> از <%= fmt.num(d.maxScore) %> «<%= d.bandLabel || d.band %>»</h3>
         <p><%= d.text %></p>
-        <p><%= d.relation %></p>
         <% if (d.facets.length) { %>
           <p class="an-label">خرده‌مقیاس‌های قابل توجه</p>
           <ul class="an-list"><% d.facets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
@@ -100,15 +100,39 @@
     <span>بخش‌های بعدی فقط برای استفاده روان‌شناس است و مستقیم به مراجع ارائه نمی‌شود.</span>
   </div>
   <% if (!n.suppressed) { %>
+  <section class="an-section an-sheet">
+    <h2><span class="an-num"><%= num() %></span> برگه خلاصه جلسه برای روان‌شناس</h2>
+    <dl class="an-dl">
+      <dt>اعتبار</dt><dd><%= n.sessionSheet.validity %></dd>
+      <dt>پرچم‌ها</dt><dd><% if (n.sessionSheet.flags.length) { %><ul class="an-list"><% n.sessionSheet.flags.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } else { %>پرچم قرمزی ثبت نشد.<% } %></dd>
+      <dt>جلسه نخست</dt><dd><%= n.sessionSheet.first %></dd>
+      <dt>تمرکز جلسه‌ها</dt><dd><%= n.sessionSheet.focus.join('؛ ') || '—' %></dd>
+    </dl>
+  </section>
+
   <section class="an-section">
-    <h2><span class="an-num"><%= num() %></span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز محتمل</h2>
-    <p class="an-muted">هر قطب یک ویژگی نقطه قوتی دارد؛ وقتی ویژگی در سطح بالا یا پایین باشد، همان نقطه قوت می‌تواند به رفتار مشکل‌ساز تبدیل شود. برای هر مورد، اثر آن بر شریک زندگی و کاری که هر طرف می‌تواند انجام دهد آمده است.</p>
+    <h2><span class="an-num"><%= num() %></span> نقطه قوت و روی دیگر آن</h2>
+    <p class="an-muted">روی دیگر قطب‌های سازگار فقط در سطح افراطی آمده و حداکثر سه مورد به ترتیب اهمیت بالینی؛ برای هر مورد، اثر آن بر شریک زندگی و کاری که هر طرف می‌تواند انجام دهد آمده است.</p>
     <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر شریک زندگی و اطرافیان', partnerActionTerm: 'آنچه شریک زندگی یا نزدیکان می‌توانند انجام دهند' }) %>
   </section>
 
   <section class="an-section">
     <h2><span class="an-num"><%= num() %></span> آسیب‌پذیری‌ها</h2>
     <ul class="an-list"><% n.vulnerabilities.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num"><%= num() %></span> برنامه پیشنهادی جلسات فردی</h2>
+    <% n.sessions.forEach((s) => { %>
+      <div class="an-block">
+        <h4>جلسه <%= fmt.num(s.n) %>: <%= s.title %> <small class="an-muted">(<%= s.duration %>)</small></h4>
+        <dl class="an-dl">
+          <dt>اهداف</dt><dd><ul class="an-list"><% s.goals.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd>
+          <% if (s.moves && s.moves.length) { %><dt>اقدام‌های مشاور</dt><dd><ul class="an-list"><% s.moves.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd><% } %>
+          <% if (s.measure) { %><dt>سنجه پیشرفت</dt><dd><%= s.measure %></dd><% } %>
+        </dl>
+      </div>
+    <% }) %>
   </section>
 
   <% } %>
@@ -121,9 +145,10 @@
   <section class="an-section">
     <h2><span class="an-num"><%= num() %></span> پرچم‌های قرمز و نیاز به ارزیابی تکمیلی</h2>
     <% if (!n.redFlags.length) { %><p class="an-muted">بر اساس نمره‌ها، پرچم قرمزی شناسایی نشد. غربالگری معمول مصاحبه بالینی را انجام دهید.</p><% } %>
+    <% if (n.crisisLines) { %><p class="an-small"><%= n.crisisLines %></p><% } %>
     <% n.redFlags.forEach((f) => { %>
       <div class="an-block an-flag">
-        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'اولویت بالا' : 'نیازمند بررسی' %></span> <%= f.text %></h4>
+        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'اولویت: بالا' : 'اولویت: متوسط' %></span> <span class="an-muted"><%= trackLabel[f.track] || '' %></span> <%= f.text %></h4>
         <p><%= f.action %></p>
       </div>
     <% }) %>
@@ -137,13 +162,15 @@
 
   <section class="an-section an-notes">
     <h2><span class="an-num"><%= num() %></span> یادداشت‌های متخصص</h2>
+    <div class="an-keep">
     <% if (a.psychologist_note) { %>
       <p class="an-note-saved"><%= a.psychologist_note %></p>
     <% } else { %>
       <p class="an-muted no-print">یادداشت ذخیره‌شده‌ای وجود ندارد. یادداشت را در <a href="/reports/<%= a.id %>">گزارش گرافیکی</a> ثبت کنید یا پس از چاپ دست‌نویس کنید.</p>
     <% } %>
-    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 6; i++) { %><span></span><% } %></div>
+    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 5; i++) { %><span></span><% } %></div>
     <p class="an-sign">نام و امضای روان‌شناس: ................................ تاریخ: ....................</p>
+    </div>
   </section>
 </article>
 <%- include('../partials/foot') %>

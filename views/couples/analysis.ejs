@@ -6,6 +6,8 @@
   const frictionCls = ['b-ok', 'b-muted', 'b-warn', 'b-danger'];
   const sevCls = ['b-ok', 'b-muted', 'b-warn', 'b-danger'];
   const PRI = ['کم', 'پیشگیرانه', 'متوسط', 'بالا'];
+  const RDI = Object.fromEntries(Object.entries(n.rdi || {}).map(([k, v]) => [k, fmt.num(v)]));
+  const trackLabel = { validity: 'اعتبار', safety: 'امنیت رابطه', mental: 'سلامت روان فردی' };
   const coverOrder = ['N', 'E', 'O', 'A', 'C'];
   const coverDomains = coverOrder.map((c) => n.domains.find((d) => d.code === c)).filter(Boolean);
   const vCls = { valid: 'b-ok', caution: 'b-warn', invalid: 'b-danger' };
@@ -29,7 +31,7 @@
     <div class="an-cover-main">
       <span class="an-kicker"><%= clinicName %> · محرمانه · بخش‌های پیش از «بخش ویژه متخصص» قابل مرور با زوج است</span>
       <h1 class="an-title">تحلیل بالینی جامع زوج: <span class="an-nb p1-text"><%= n.p1Full %></span> <span class="an-nb">و <span class="p2-text"><%= n.p2Full %></span></span></h1>
-      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %> · <span class="an-nb">آزمون <bdi>NEO</bdi> ۲۴۰&nbsp;سؤالی</span> <span class="an-nb">(۵&nbsp;عامل، ۳۰&nbsp;خرده‌مقیاس)</span> <% if (!n.suppressed) { %>· <span class="an-nb">شاخص قراردادی هم‌خوانی (اعتباریابی‌نشده): <strong><%= fmt.num(n.overallScore) %>&nbsp;از&nbsp;۱۰۰</strong></span> <span class="an-nb">(<%= n.overallLabel %>)</span><% } else { %>· شاخص هم‌خوانی: تا اجرای مجدد محاسبه نمی‌شود<% } %></p>
+      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %> · <span class="an-nb">آزمون <bdi>NEO</bdi> ۲۴۰&nbsp;سؤالی</span> <span class="an-nb">(۵&nbsp;عامل، ۳۰&nbsp;خرده‌مقیاس)</span><% if (!n.suppressed && n.priorityLoad) { %> · <span class="an-nb"><%= n.priorityLoad %></span><% } %></p>
     </div>
     <table class="an-score-table">
       <thead><tr><th>عامل</th><th class="p1-text"><%= n.p1Name %></th><th class="p2-text"><%= n.p2Name %></th></tr></thead>
@@ -45,10 +47,6 @@
     </table>
   </header>
 
-  <% if (n.validity.blocking) { %>
-    <div class="alert alert-error"><div class="alert-body"><strong>هشدار اعتبار:</strong> <%= n.validity.advice %></div></div>
-  <% } %>
-
   <section class="an-section" id="an-summary">
     <h2><span class="an-num"><%= num() %></span> خلاصه اجرایی</h2>
     <% n.executiveSummary.forEach((t) => { %><p><%= t %></p><% }) %>
@@ -58,10 +56,10 @@
   <section class="an-section" id="an-validity">
     <h2><span class="an-num"><%= num() %></span> ملاحظات اعتبار پاسخ‌نامه‌ها</h2>
     <% if (!n.validity.blocking) { %><p><%= n.validity.advice %></p><% } %>
-    <div class="an-grid-2">
+    <div class="an-grid-2 an-keep">
       <% n.validity.items.forEach((v) => { %>
         <div class="an-block">
-          <h4><%= v.name %> <span class="badge <%= vCls[v.status] %>"><%= v.label %></span></h4>
+          <h4><%= v.name %> <span class="badge <%= v.badge || vCls[v.status] %>"><%= v.label %></span></h4>
           <% if (v.flags.length) { %>
             <ul class="an-list"><% v.flags.forEach((f) => { %><li><%= f %></li><% }) %></ul>
           <% } else { %><p class="an-muted">هیچ پرچم اعتباری ثبت نشده است.</p><% } %>
@@ -73,23 +71,24 @@
   <% if (!n.suppressed) { %>
   <section class="an-section" id="an-domains">
     <h2><span class="an-num"><%= num() %></span> پویایی رابطه در پنج عامل اصلی</h2>
-    <p class="an-muted">ترتیب عوامل بر اساس اهمیت پژوهشی در رضایت زناشویی است (حساسیت هیجانی و سازگاری مهم‌ترین‌اند). تفاوت کمتر از حدود ۱۷ نمره در حد خطای اندازه‌گیری است و «هم‌سطح» گزارش می‌شود.</p>
+    <p class="an-muted">ترتیب عوامل بر اساس اهمیت پژوهشی در رضایت زناشویی است (حساسیت هیجانی و سازگاری مهم‌ترین‌اند). تفاوتی کمتر از تفاوت قابل اتکای هر عامل (حساسیت هیجانی <%= RDI.N %>، سازگاری <%= RDI.A %>، نظم <%= RDI.C %>، برون‌گرایی <%= RDI.E %> و گشودگی <%= RDI.O %> نمره) «هم‌سطح» یا «احتمالی» گزارش می‌شود.</p>
     <% n.domains.forEach((d) => { %>
-      <div class="an-block">
-        <h3><%= d.plain %> <small class="an-muted">(<bdi><%= d.code %></bdi>)</small> <span class="badge <%= frictionCls[d.friction] %>">اولویت: <%= d.frictionWord %></span></h3>
+      <div class="an-block an-block-long">
+        <h3><%= d.plain %> <small class="an-muted">(<bdi><%= d.code %></bdi>)</small> <span class="badge <%= frictionCls[d.friction] %>"><%= d.priorityLabel %></span></h3>
         <p><strong><%= d.headline %></strong></p>
         <p><%= d.meaning %></p>
         <p><%= d.frictionText %></p>
-        <div class="an-grid-2">
-          <div class="an-person p1">
-            <p class="an-label">توصیه به <%= n.p1Name %></p>
-            <% if (d.adviceP1.length) { %><ul class="an-list"><% d.adviceP1.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } else { %><p class="an-muted">اقدام ویژه‌ای لازم نیست؛ همین الگو را حفظ کند.</p><% } %>
+        <% const adv = [[n.p1Name, 'p1', d.adviceP1], [n.p2Name, 'p2', d.adviceP2]].filter((z) => z[2].length); %>
+        <% if (adv.length) { %>
+        <div class="an-grid-2 an-keep">
+          <% adv.forEach(([nm, slot, list]) => { %>
+          <div class="an-person <%= slot %>">
+            <p class="an-label">توصیه به <%= nm %></p>
+            <ul class="an-list"><% list.forEach((t) => { %><li><%= t %></li><% }) %></ul>
           </div>
-          <div class="an-person p2">
-            <p class="an-label">توصیه به <%= n.p2Name %></p>
-            <% if (d.adviceP2.length) { %><ul class="an-list"><% d.adviceP2.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } else { %><p class="an-muted">اقدام ویژه‌ای لازم نیست؛ همین الگو را حفظ کند.</p><% } %>
-          </div>
+          <% }) %>
         </div>
+        <% } else if (!d.shared.length) { %><p class="an-muted">برای این عامل اقدام ویژه‌ای لازم نیست.</p><% } %>
         <% if (d.shared.length) { %>
           <p class="an-label">توافق مشترک پیشنهادی</p>
           <ul class="an-list"><% d.shared.forEach((t) => { %><li><%= t %></li><% }) %></ul>
@@ -105,7 +104,7 @@
       <div class="an-block">
         <h4><%= pt.title %> <span class="badge <%= sevCls[Math.min(3, pt.severity)] %>">اولویت: <%= PRI[Math.min(3, pt.severity)] %></span></h4>
         <p><%= pt.text %></p>
-        <div class="an-grid-2">
+        <div class="an-grid-2 an-keep">
           <div class="an-person p1"><p class="an-label"><%= n.p1Name %></p><ul class="an-list"><% pt.adviceP1.forEach((t) => { %><li><%= t %></li><% }) %></ul></div>
           <div class="an-person p2"><p class="an-label"><%= n.p2Name %></p><ul class="an-list"><% pt.adviceP2.forEach((t) => { %><li><%= t %></li><% }) %></ul></div>
         </div>
@@ -114,11 +113,11 @@
   </section>
 
   <section class="an-section" id="an-facets">
-    <h2><span class="an-num"><%= num() %></span> بیشترین تفاوت‌ها و شباهت‌ها در خرده‌مقیاس‌ها</h2>
-    <h3>بیشترین تفاوت‌ها</h3>
+    <h2><span class="an-num"><%= num() %></span> <%= n.closestFacets.length ? 'بیشترین تفاوت‌ها و شباهت‌ها در خرده‌مقیاس‌ها' : 'بیشترین تفاوت‌ها در خرده‌مقیاس‌ها' %></h2>
+    <% if (n.closestFacets.length) { %><h3>بیشترین تفاوت‌ها</h3><% } %>
     <% if (n.widestFacets.length) { %>
       <ul class="an-list"><% n.widestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
-    <% } else { %><p class="an-muted">در هیچ خرده‌مقیاسی تفاوت قابل‌توجهی (۶ امتیاز یا بیشتر) دیده نشد.</p><% } %>
+    <% } else { %><p class="an-muted">در هیچ خرده‌مقیاسی تفاوت قابل‌توجهی (۶ نمره یا بیشتر) دیده نشد.</p><% } %>
     <% if (n.closestFacets.length) { %>
       <h3>شباهت‌های برجسته</h3>
       <ul class="an-list"><% n.closestFacets.forEach((f) => { %><li><%= f.text %></li><% }) %></ul>
@@ -179,7 +178,7 @@
       <div class="an-block">
         <h4><%= c.area %> <span class="badge <%= sevCls[Math.min(3, c.severity)] %>">اولویت: <%= PRI[Math.min(3, c.severity)] %></span></h4>
         <p><%= c.why %></p>
-        <ul class="an-list"><% c.questions.forEach((q) => { %><li><%= q %></li><% }) %></ul>
+        <p><span class="an-label-inline">پرسش‌ها:</span> <%= c.questions.join(' ') %></p>
         <p><span class="an-label-inline">پیشنهاد:</span> <%= c.together %></p>
       </div>
     <% }) %>
@@ -231,9 +230,25 @@
   </div>
 
   <% if (!n.suppressed) { %>
+  <% const sh = n.sessionSheet; %>
+  <section class="an-section an-sheet" id="an-sheet">
+    <h2><span class="an-num"><%= num() %></span> برگه خلاصه جلسه برای روان‌شناس</h2>
+    <dl class="an-dl">
+      <dt>اعتبار</dt><dd><%= sh.validity %></dd>
+      <dt>مصاحبه فردی</dt><dd><%= sh.concern %><% if (sh.concernReasons.length) { %> — <%= sh.concernReasons.join('؛ ') %><% } %></dd>
+      <% if (sh.mentalReasons.length) { %><dt>سلامت روان فردی</dt><dd><%= sh.mentalReasons.join('؛ ') %></dd><% } %>
+      <dt>چرخه تعارض</dt><dd><%= sh.cycle %></dd>
+      <dt>سه اولویت</dt><dd><% if (sh.topRisks.length) { %><ol class="an-list"><% sh.topRisks.forEach((t) => { %><li><%= t %></li><% }) %></ol><% } else { %>—<% } %></dd>
+      <dt class="p1-text"><%= n.p1Name %></dt><dd><ol class="an-list"><% sh.p1Actions.forEach((t) => { %><li><%= t %></li><% }) %></ol></dd>
+      <dt class="p2-text"><%= n.p2Name %></dt><dd><ol class="an-list"><% sh.p2Actions.forEach((t) => { %><li><%= t %></li><% }) %></ol></dd>
+      <dt>جلسه‌های بعد</dt><dd><%= sh.next.join('؛ ') %></dd>
+      <dt>شاخص قراردادی</dt><dd><%= sh.index %>. <%= n.index.note %></dd>
+    </dl>
+  </section>
+
   <section class="an-section" id="an-shadows">
-    <h2><span class="an-num"><%= num() %></span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز محتمل</h2>
-    <p class="an-muted">هر قطب یک ویژگی نقطه قوتی دارد؛ وقتی ویژگی در سطح بالا یا پایین باشد، همان نقطه قوت می‌تواند به رفتار مشکل‌ساز تبدیل شود. این فهرست برای برنامه‌ریزی متخصص است؛ در جلسه با زبان رفتار و چرخه، نه برچسب، بازخورد داده شود.</p>
+    <h2><span class="an-num"><%= num() %></span> کارت هر نفر: نقطه قوت و روی دیگر آن</h2>
+    <p class="an-muted">روی دیگر قطب‌های سازگار (مثل مدارا یا نظم زیاد) فقط در سطح افراطی آمده و حداکثر سه مورد برای هر نفر به ترتیب اهمیت بالینی؛ در جلسه با زبان رفتار و چرخه، نه برچسب، بازخورد داده شود.</p>
     <% p.forEach((person) => { %>
       <div class="an-person <%= person.slot %> an-person-wide">
         <h3><%= person.name %></h3>
@@ -245,19 +260,23 @@
 
   <section class="an-section" id="an-sessions">
     <h2><span class="an-num"><%= num() %></span> برنامه پیشنهادی جلسات</h2>
-    <% if (n.safetyFirst) { %><p class="an-focus">پیش‌نیاز: به دلیل پرچم‌های قرمز این زوج، پیش از هر جلسه مشترک مصاحبه فردی جداگانه و غربالگری امنیت انجام شود.</p><% } %>
+    <p class="an-focus">پیش‌نیاز برای همه زوج‌ها: پیش از هر جلسه مشترک، مصاحبه فردی جداگانه با هر نفر (جلسه ۱).</p>
+    <dl class="an-dl an-keep">
+      <dt>شروع جلسه‌های مشترک</dt><dd><%= n.sessionCommon.checkIn %></dd>
+      <dt>متن آرام‌سازی مشترک</dt><dd><%= n.sessionCommon.calming %></dd>
+    </dl>
     <% n.sessions.forEach((s) => { %>
-      <div class="an-block">
+      <div class="an-block an-block-long">
         <h4>جلسه <%= fmt.num(s.n) %>: <%= s.title %> <small class="an-muted">(<%= s.duration %>)</small></h4>
         <% if (s.focus && s.focus.length) { %><ul class="an-focus an-focus-list"><% s.focus.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } %>
         <dl class="an-dl">
           <% if (s.checkIn) { %><dt>شروع جلسه</dt><dd><%= s.checkIn %></dd><% } %>
-          <dt>اهداف</dt><dd><ul class="an-list"><% s.goals.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd>
-          <% if (s.moves && s.moves.length) { %><dt>اقدام‌های مشاور</dt><dd><ul class="an-list"><% s.moves.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd><% } %>
-          <% if (s.exercises.length) { %><dt>تمرین در جلسه</dt><dd><ul class="an-list"><% s.exercises.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd><% } %>
-          <% if (s.calming) { %><dt>متن آرام‌سازی</dt><dd><%= s.calming %></dd><% } %>
+          <dt>اهداف</dt><dd><%= s.goals.join('؛ ') %>.</dd>
+          <% if (s.moves && s.moves.length) { %><dt>اقدام‌های مشاور</dt><dd><% if (s.topic === 'safety') { %><ul class="an-list"><% s.moves.forEach((t) => { %><li><%= t %></li><% }) %></ul><% } else { %><%= s.moves.join('؛ ') %>.<% } %></dd><% } %>
+          <% if (s.exercises.length) { %><dt>تمرین در جلسه</dt><dd><%= s.exercises.join('؛ ') %>.</dd><% } %>
+          <% if (s.calming) { %><dt>آرام‌سازی</dt><dd><%= s.calming %></dd><% } %>
           <% if (s.measure) { %><dt>سنجه پیشرفت</dt><dd><%= s.measure %></dd><% } %>
-          <% if (s.homework.length) { %><dt>تکلیف خانگی</dt><dd><ul class="an-list"><% s.homework.forEach((t) => { %><li><%= t %></li><% }) %></ul></dd><% } %>
+          <% if (s.homework.length) { %><dt>تکلیف خانگی</dt><dd><%= s.homework.join('؛ ') %>.</dd><% } %>
         </dl>
       </div>
     <% }) %>
@@ -283,9 +302,10 @@
   <section class="an-section" id="an-redflags">
     <h2><span class="an-num"><%= num() %></span> پرچم‌های قرمز و نیاز به ارزیابی تکمیلی</h2>
     <% if (!n.redFlags.length) { %><p class="an-muted">بر اساس نمره‌ها، پرچم قرمزی برای ارزیابی تکمیلی شناسایی نشد. این به معنای نبود مشکل نیست؛ غربالگری معمول مصاحبه بالینی را انجام دهید.</p><% } %>
+    <% if (n.crisisLines) { %><p class="an-small"><%= n.crisisLines %></p><% } %>
     <% n.redFlags.forEach((f) => { %>
       <div class="an-block an-flag">
-        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'اولویت بالا' : 'نیازمند بررسی' %></span> <%= f.who %>: <%= f.text %></h4>
+        <h4><span class="badge <%= f.level === 'high' ? 'b-danger' : 'b-warn' %>"><%= f.level === 'high' ? 'اولویت: بالا' : 'اولویت: متوسط' %></span> <span class="an-muted"><%= trackLabel[f.track] || '' %></span> <%= f.who %>: <%= f.text %></h4>
         <p><%= f.action %></p>
       </div>
     <% }) %>
@@ -299,13 +319,15 @@
 
   <section class="an-section an-notes" id="an-notes">
     <h2><span class="an-num"><%= num() %></span> یادداشت‌های متخصص</h2>
+    <div class="an-keep">
     <% if (couple.psychologist_note) { %>
       <p class="an-note-saved"><%= couple.psychologist_note %></p>
     <% } else { %>
       <p class="an-muted no-print">یادداشت ذخیره‌شده‌ای وجود ندارد. یادداشت را در <a href="/couples/<%= couple.id %>/report">گزارش هم‌خوانی</a> ثبت کنید یا پس از چاپ دست‌نویس کنید.</p>
     <% } %>
-    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 6; i++) { %><span></span><% } %></div>
+    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 5; i++) { %><span></span><% } %></div>
     <p class="an-sign">نام و امضای روان‌شناس: ................................ تاریخ: ....................</p>
+    </div>
   </section>
 </article>
 <%- include('../partials/foot') %>

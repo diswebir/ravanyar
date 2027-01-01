@@ -172,9 +172,11 @@ async function runDemoFlow(driver, extraDbFields = {}) {
       WHERE cp.id = ?`, [compCouple.id]);
     const anRes = await req(adminJar, `/couples/${compCouple.id}/analysis`);
     assert.equal(anRes.status, 200);
-    const first1 = compCoupleNames.n1.split(' ')[0];
-    const first2 = compCoupleNames.n2.split(' ')[0];
-    for (const needle of ['تحلیل بالینی جامع زوج', 'خلاصه اجرایی', 'روی دیگر نقاط قوت', 'برنامه پیشنهادی جلسات', 'پرچم‌های قرمز', `گام‌های پیشنهادی برای ${first1}`, `گام‌های پیشنهادی برای ${first2}`]) {
+    // دور ۸: نام روان بدون پیشوند احترام (سید/سیده)؛ بخش روی دیگر در «کارت هر نفر» و برگه خلاصه جلسه در ابتدای بخش متخصص
+    const { displayName } = require('../../src/assessment/clinicalNarrative');
+    const first1 = displayName(compCoupleNames.n1, compCoupleNames.n2);
+    const first2 = displayName(compCoupleNames.n2, compCoupleNames.n1);
+    for (const needle of ['تحلیل بالینی جامع زوج', 'خلاصه اجرایی', 'روی دیگر', 'برگه خلاصه جلسه', 'برنامه پیشنهادی جلسات', 'پرچم‌های قرمز', `گام‌های پیشنهادی برای ${first1}`, `گام‌های پیشنهادی برای ${first2}`]) {
       assert.ok(anRes.text.includes(needle), `analysis page missing: ${needle}`);
     }
     assert.ok(!/<script>(?!<\/script>)/.test(anRes.text.replace(/<script src="[^"]+"><\/script>/g, '')), 'no inline scripts (CSP)');

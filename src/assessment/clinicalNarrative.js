@@ -29,18 +29,17 @@ const PLAIN = {
 const NAME_PREFIXES = ['سید', 'سیده', 'میر', 'حاج', 'حاجی', 'دکتر', 'مهندس'];
 
 // نام کوچک برای متن روان؛ در صورت تکراری بودن نام کوچک دو نفر، نام کامل
+// پیشوندهای احترام (سید، سیده، ...) فقط در نام کامل سرصفحه می‌آیند؛ در متن روان نام کوچک
+function firstName(full) {
+  const parts = String(full || '').trim().split(/\s+/).filter(Boolean);
+  if (NAME_PREFIXES.includes(parts[0]) && parts[1]) return parts[1];
+  return parts[0] || '';
+}
 function displayName(full, other) {
   const clean = String(full || '').trim().replace(/\s+/g, ' ');
   if (!clean) return 'مراجع';
-  const parts = clean.split(' ');
-  let first = parts[0];
-  if (NAME_PREFIXES.includes(first) && parts[1]) first = `${parts[0]} ${parts[1]}`;
-  if (other) {
-    const o = String(other).trim().split(/\s+/);
-    let oFirst = o[0];
-    if (NAME_PREFIXES.includes(oFirst) && o[1]) oFirst = `${o[0]} ${o[1]}`;
-    if (oFirst === first) return clean;
-  }
+  const first = firstName(clean);
+  if (other && firstName(other) === first) return clean;
   return first;
 }
 
@@ -71,10 +70,18 @@ for (const code of DOMAIN_ORDER) {
   DOMAIN_SD[code] = sd;
   FACET_SD[code] = Math.max(4, sd / 4.5);
 }
-// تفاوت قابل اتکا میان دو نفر (خطای استاندارد تفاوت × ۱٫۹۶، با α≈۰٫۹ برای عامل و ≈۰٫۷ برای خرده‌مقیاس)
-const RELIABLE_DOMAIN_DIFF = 17;
+// تفاوت قابل اتکا میان دو نفر برای هر عامل: ۱٫۹۶ × انحراف معیار × √(۲(۱−α))
+// انحراف معیار از پهنای باندهای جدول هنجار و α از راهنمای NEO-PI-R (کاستا و مک‌کری، ۱۹۹۲)
+const DOMAIN_ALPHA = { N: 0.92, E: 0.89, O: 0.87, A: 0.86, C: 0.90 };
+const RELIABLE_DIFF = {};
+const PROBABLE_DIFF = {};
+for (const code of DOMAIN_ORDER) {
+  const seDiff = DOMAIN_SD[code] * Math.sqrt(2 * (1 - DOMAIN_ALPHA[code]));
+  RELIABLE_DIFF[code] = Math.round(1.96 * seDiff);
+  PROBABLE_DIFF[code] = Math.round(seDiff);
+}
 const RELIABLE_FACET_DIFF = 6;
-// فاصله از مرز محدوده متوسط که در آن نمره «مرزی» تلقی می‌شود (کمتر از یک خطای معیار اندازه‌گیری)
+// فاصله از مرز هر دو باند که در آن نمره «مرزی» تلقی می‌شود (کمتر از یک خطای معیار اندازه‌گیری)
 const EDGE_MARGIN = 4;
 const Z_EXT = 1.5;
 
@@ -109,11 +116,33 @@ function indexResult(result) {
     if (idx === 3) return d[code].score - b.max <= EDGE_MARGIN;
     return false;
   };
-  const di = (code) => (edge(code) ? 2 : rdi(code));
+  // مرز بیرونی (بالا/بسیار بالا و پایین/بسیار پایین): نمره‌های دو طرف مرز در حکم «بالا» یا «پایین» خوانده می‌شوند
+  // تا یک نمره خام پیامدهای سنگین (پرچم، اولویت، روی دیگر) را جابه‌جا نکند
+  const outer = (code) => {
+    const idx = rdi(code);
+    const bands = DOMAINS[code].bands;
+    const sc = d[code].score;
+    if (idx === 3 || idx === 4) return Math.abs(sc - (bands[4].min - 0.5)) <= EDGE_MARGIN;
+    if (idx === 0 || idx === 1) return Math.abs(sc - (bands[0].max + 0.5)) <= EDGE_MARGIN;
+    return false;
+  };
+  const di = (code) => {
+    if (edge(code)) return 2;
+    if (outer(code)) return rdi(code) >= 3 ? 3 : 1;
+    return rdi(code);
+  };
+  const border = (code) => edge(code) || outer(code);
+  // برچسب سطح با نشان «مرزی» (یکسان در جلد، سرتیتر و گزارش فردی)
+  const bandLabel = (code) => `${BAND_WORD[rdi(code)]}${border(code) ? '، مرزی' : ''}`;
+  // نمره z عامل نسبت به میانه محدوده متوسط جدول هنجار (پیوسته؛ برای شاخص‌هایی که نباید لبه داشته باشند)
+  const dz = (code) => {
+    const b = DOMAINS[code].bands[2];
+    return (d[code].score - (b.min + b.max) / 2) / DOMAIN_SD[code];
+  };
   const fs = (code) => (f[code] ? f[code].score : Math.round(FACET_MEAN[code.charAt(0)]));
   // نمره z خرده‌مقیاس نسبت به میانگین مورد انتظار عامل در جدول هنجار
   const fz = (code) => (fs(code) - FACET_MEAN[code.charAt(0)]) / FACET_SD[code.charAt(0)];
-  return { d, f, di, rdi, edge, fs, fz };
+  return { d, f, di, rdi, edge, outer, border, bandLabel, dz, fs, fz };
 }
 
 // سطح تقریبی خرده‌مقیاس نسبت به هنجار (برای نمایش در متن)
@@ -141,8 +170,16 @@ function facetRiskOk(x, code, dir) {
 }
 
 // نشانه مطلوب‌نمایی (پاسخ‌دهی در جهت پسند اجتماعی) — NEO-PI-R مقیاس اعتبار ندارد (Costa & McCrae, 1992)
+// شاخص پیوسته مطلوبیت: میانگین (−zN، zA، zC، zE) عامل‌ها؛ ≥۱ همراه با هم‌جهتی هر چهار عامل → احتیاط، ≥۱٫۷۵ → شدید
 function impressionCheck(x) {
   const reasons = [];
+  const parts = [-x.dz('N'), x.dz('A'), x.dz('C'), x.dz('E')];
+  const index = parts.reduce((a, b) => a + b, 0) / parts.length;
+  const consistent = Math.min(...parts) >= 0.5;
+  let level = null;
+  if (index >= 1.75 && consistent) level = 'high';
+  else if (index >= 1 && consistent) level = 'caution';
+  if (level) reasons.push(`نمره‌های هر چهار عامل حساسیت هیجانی، سازگاری، نظم و برون‌گرایی هم‌زمان در جهت مطلوب اجتماعی است؛ شاخص مطلوبیت ${fa(index.toFixed(1).replace('.', '٫'))} انحراف معیار`);
   if (x.rdi('N') === 0 && x.rdi('A') >= 3 && x.rdi('C') >= 3) reasons.push('حساسیت هیجانی بسیار پایین هم‌زمان با سازگاری و نظم بالا');
   const desirable = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'].filter((c) => x.fz(c) <= -Z_EXT).length
     + FACETS.filter((f) => ['E', 'A', 'C'].includes(f.domain) && x.fz(f.code) >= Z_EXT).length;
@@ -150,7 +187,9 @@ function impressionCheck(x) {
   const nS = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'].map((c) => x.fs(c));
   const spread = Math.max(...nS) - Math.min(...nS);
   if (x.rdi('N') === 0 && spread <= 1) reasons.push('همه خرده‌مقیاس‌های حساسیت هیجانی تقریباً یکسان و در کف');
-  return { flag: reasons.length > 0, reasons };
+  if (!level && reasons.length) level = 'caution';
+  if (level === 'caution' && reasons.length >= 3) level = 'high';
+  return { flag: !!level, level, index, reasons };
 }
 
 // نمره‌های خارج از دامنه جدول هنجار
@@ -165,7 +204,7 @@ const DOMAIN_TEXT = {
   N: {
     lo: {
       practice: '{P} معمولاً آرام و خونسرد می‌ماند، نگرانی‌ها را زود رها می‌کند و زیر فشار کمتر به‌هم می‌ریزد.',
-      relation: 'در رابطه می‌تواند تکیه‌گاه آرامش باشد؛ فقط باید مراقب باشد آرامش خودش را معیار «واکنش درست» برای دیگران نکند.',
+      relation: 'در رابطه می‌تواند تکیه‌گاه آرامش باشد؛ فقط بهتر است مراقب باشد آرامش خودش را معیار «واکنش درست» برای دیگران نکند.',
       work: 'در موقعیت‌های بحرانی و پرفشار کاری معمولاً خوب عمل می‌کند و تصمیم‌گیری‌اش کمتر تحت تأثیر اضطراب است.',
     },
     mid: {
@@ -256,7 +295,7 @@ const DOMAIN_STRENGTH = {
   N: {
     lo: ['ثبات و آرامش هیجانی', 'در فشار و بحران خونسرد می‌ماند و می‌تواند مایه آرامش اطرافیان باشد.'],
     mid: ['تعادل هیجانی', 'هم احساسات را تجربه می‌کند و هم معمولاً به‌موقع آرام می‌شود.'],
-    hi: ['عمق تجربه هیجانی', 'احساسات را عمیق تجربه می‌کند و مسائل را جدی می‌گیرد؛ اگر این حساسیت تنظیم شود، می‌تواند انگیزه‌ای برای رسیدگی زودهنگام به مسائل رابطه باشد.'],
+    hi: ['جدی گرفتن مسائل', 'مسائل را جدی می‌گیرد و نسبت به ناراحتی‌ها بی‌تفاوت نیست؛ با تنظیم هیجان، این جدیت می‌تواند به رسیدگی زودهنگام کمک کند.'],
   },
   E: {
     lo: ['عمق، تمرکز و شنوندگی', 'شنونده‌ای آرام و متمرکز است، روابط کم‌تعداد و عمیق می‌سازد و برای آرامش به هیجان بیرونی وابسته نیست.'],
@@ -278,6 +317,14 @@ const DOMAIN_STRENGTH = {
     mid: ['مسئولیت‌پذیری متعادل', 'کارهای اصلی را انجام می‌دهد بی‌آنکه خود و دیگران را تحت فشار بگذارد.'],
     hi: ['نظم، تعهد و قابل اتکا بودن', 'به قول‌هایش عمل می‌کند، برنامه‌ریز است و در امور مالی، کاری و خانه تکیه‌گاه مطمئنی است.'],
   },
+};
+
+// نقطه قوت مشروط: عامل متوسط (یا مرزی) که یک خرده‌مقیاس یا مرز آن را به یک قطب می‌کشد
+const CONDITIONAL_STRENGTH = {
+  N_mid_edge_hi: ['تعادل نسبی هیجانی', 'بیشتر وقت‌ها به‌موقع آرام می‌شود؛ نمره نزدیک مرز «بالا» است و در دوره‌های فشار ممکن است حساس‌تر شود.'],
+  O_mid_O6_lo: ['تعادل در بیشتر حوزه‌ها، پایبندی در ارزش‌ها', 'در بیشتر حوزه‌ها میان تازگی و ثبات تعادل دارد؛ در خرده‌مقیاس ارزش‌ها و سنت‌ها محافظه‌کارتر است.'],
+  O_mid_O6_hi: ['تعادل در بیشتر حوزه‌ها، گشودگی در ارزش‌ها', 'در بیشتر حوزه‌ها میان تازگی و ثبات تعادل دارد؛ در خرده‌مقیاس ارزش‌ها آماده‌تر به بازنگری است.'],
+  C_mid_C5_lo: ['مسئولیت‌پذیری در کارهای اصلی', 'کارهای اصلی را انجام می‌دهد؛ در به پایان رساندن کارهای طولانی ممکن است به یادآور و ساختار نیاز داشته باشد.'],
 };
 
 // نقاط قوت خرده‌مقیاسی برجسته (قطب بالا ≥۲۴ یا قطب پایین ≤۸)
@@ -309,7 +356,8 @@ const FACET_STRENGTH = {
 // ---------------------------------------------------------------------------
 const DOMAIN_SHADOW = {
   A_hi: {
-    when: (x) => x.di('A') >= 3,
+    when: (x) => x.di('A') === 4,
+    adaptive: true,
     trait: 'سازگاری و مدارای {L}',
     behaviours: [
       'فداکاری بیش از حد و نادیده گرفتن نیازهای خود برای راضی نگه‌داشتن دیگران',
@@ -322,7 +370,8 @@ const DOMAIN_SHADOW = {
     partnerAction: '{Q} وقتی {P} برای دیگران یا خانواده‌ها بیش از توان مایه می‌گذارد، بدون سرزنش یادآوری کند که نیازهای خودش هم مهم است و در برابر فشار خانواده‌ها پشتیبان او باشد.',
   },
   C_hi: {
-    when: (x) => x.di('C') >= 3,
+    when: (x) => x.di('C') === 4,
+    adaptive: true,
     trait: 'نظم و وظیفه‌شناسی {L}',
     behaviours: [
       'کمال‌گرایی و سخت‌گیری نسبت به خطاهای کوچک خود و دیگران',
@@ -335,7 +384,8 @@ const DOMAIN_SHADOW = {
     partnerAction: '{Q} نیاز {P} به نظم را لج‌بازی یا ایرادگیری شخصی تعبیر نکند؛ در کارهای توافق‌شده قابل اتکا باشد و نگرانی‌اش از کنترل‌شدن را آرام و مشخص بیان کند.',
   },
   E_hi: {
-    when: (x) => x.di('E') >= 3,
+    when: (x) => x.di('E') === 4,
+    adaptive: true,
     trait: 'برون‌گرایی {L}',
     behaviours: [
       'اولویت دادن به مهمانی، دوستان و فعالیت‌های بیرونی و کم‌گذاشتن وقت دونفره',
@@ -348,7 +398,8 @@ const DOMAIN_SHADOW = {
     partnerAction: '{Q} نیاز {P} به معاشرت را تهدید رابطه نبیند؛ برخی برنامه‌ها را همراهی کند و برای برخی دیگر، آزادی رفتن بدون خود را بدهد.',
   },
   O_hi: {
-    when: (x) => x.di('O') >= 3,
+    when: (x) => x.di('O') === 4,
+    adaptive: true,
     trait: 'گشودگی {L} به تجربه',
     behaviours: [
       'بی‌قراری و دلزدگی از روال‌های ثابت زندگی مشترک',
@@ -361,7 +412,8 @@ const DOMAIN_SHADOW = {
     partnerAction: '{Q} برای تنوع‌های کوچک و امن (سفر، تجربه تازه، فعالیت مشترک جدید) فضا بدهد تا نیاز {P} به تازگی در داخل رابطه پاسخ بگیرد.',
   },
   N_lo: {
-    when: (x) => x.di('N') <= 1,
+    when: (x) => x.di('N') === 0,
+    adaptive: true,
     trait: 'ثبات هیجانی {L} (آرامش زیاد)',
     behaviours: [
       'کم‌اهمیت جلوه دادن ناخواسته نگرانی‌های طرف مقابل («چیزی نیست، شلوغش نکن»)',
@@ -401,7 +453,7 @@ Object.assign(DOMAIN_SHADOW, {
     ],
     partnerImpact: '{Q} ممکن است در بحث‌ها احساس تحقیر یا شکست کند، حرفش را کمتر بزند یا متقابلاً تند شود.',
     selfAction: '{P} پیش از انتقاد یک نکته درست در حرف {Q} را بگوید، از طعنه و تمسخر پرهیز کند و پس از هر بحث تند، سهم خود را با یک جمله مشخص بپذیرد.',
-    partnerAction: '{Q} قاطعیت {P} را الزاماً بی‌محبتی نداند؛ اگر در غربالگری فردی نشانه خطری نبود، مرز لحن را آرام بگوید: «حرفت را می‌شنوم، ولی با این لحن نه».',
+    partnerAction: '{Q} قاطعیت {P} را الزاماً بی‌محبتی نداند و وقتی لحن تند شد، ادامه گفت‌وگو را به زمانی آرام موکول کند.',
   },
   C_lo: {
     when: (x) => x.di('C') <= 1,
@@ -417,7 +469,8 @@ Object.assign(DOMAIN_SHADOW, {
     partnerAction: '{Q} به جای یادآوری مکرر و انتقاد، ساختار مشترک (فهرست، تقویم، پرداخت خودکار) بسازد و پیگیری‌های {P} را ببیند و تأیید کند.',
   },
   E_lo: {
-    when: (x) => x.di('E') <= 1,
+    when: (x) => x.di('E') === 0,
+    adaptive: true,
     trait: 'درون‌گرایی {L} (روی دیگر عمق و آرامش)',
     behaviours: [
       'کناره‌گیری از جمع‌ها و مهمانی‌های خانوادگی',
@@ -430,7 +483,8 @@ Object.assign(DOMAIN_SHADOW, {
     partnerAction: '{Q} خلوت {P} را طرد یا بی‌علاقگی تعبیر نکند و برای گفت‌وگو زمان آرام و دونفره فراهم کند.',
   },
   O_lo: {
-    when: (x) => x.di('O') <= 1,
+    when: (x) => x.di('O') === 0,
+    adaptive: true,
     trait: 'پایبندی {L} به روال‌ها و سنت‌ها (روی دیگر ثبات و وفاداری)',
     behaviours: [
       'مقاومت در برابر تغییرهای لازم زندگی (شغل، محل زندگی، فرزند)',
@@ -445,6 +499,22 @@ Object.assign(DOMAIN_SHADOW, {
 });
 
 const FACET_SHADOW = {
+  N5: {
+    trait: 'تکانش‌وری بالا',
+    behaviours: 'دشواری در مقاومت در برابر میل‌ها و وسوسه‌های آنی؛ اینکه در خرج‌کردن یا تصمیم‌های مالی هم دیده می‌شود یا نه در مصاحبه بررسی شود',
+    partnerImpact: '{Q} ممکن است تصمیم‌های لحظه‌ای {P} را بی‌توجهی به برنامه مشترک تعبیر کند.',
+    selfAction: '{P} برای تصمیم‌ها و خریدهای بزرگ‌تر از سقف توافقی، یک فاصله زمانی و مشورت با {Q} بگذارد.',
+    partnerAction: '{Q} به جای سرزنش، در طراحی سقف‌ها و قاعده‌های ساده مشارکت کند.',
+  },
+  E1_lo: {
+    code: 'E1',
+    dir: 'lo',
+    trait: 'صمیمیت کم‌بیان',
+    behaviours: 'ابراز محبت کم‌کلام و بیشتر عملی که ممکن است سردی یا کم‌علاقگی تعبیر شود',
+    partnerImpact: '{Q} ممکن است احساس کند محبت کافی نمی‌بیند.',
+    selfAction: '{P} چند نشانه کوچک و قابل‌پیش‌بینی از محبت کلامی را به عادت تبدیل کند.',
+    partnerAction: '{Q} شکل‌های عملی محبت {P} را هم ببیند و به زبان بیاورد.',
+  },
   A3: {
     trait: 'نوع‌دوستی بسیار بالا',
     behaviours: 'بخشش و کمک بیش از توان به دیگران (از جمله خانواده‌ها و دوستان) و کم‌گذاشتن انرژی، وقت یا منابع مالی برای خود و رابطه',
@@ -589,11 +659,11 @@ const FACET_GAP_MEANING = {
   O4: 'یعنی {H} تنوع‌طلب‌تر است و {L} روال‌های آشنا را ترجیح می‌دهد؛ در سفر، غذا، تفریح و تغییر سبک زندگی اختلاف سلیقه پیش می‌آید.',
   O5: 'یعنی {H} به بحث‌های فکری و انتزاعی علاقه بیشتری دارد.',
   O6: 'یعنی {H} آماده‌تر به بازنگری در ارزش‌ها و سنت‌هاست و {L} پایبندتر است؛ درباره دین‌داری، نقش‌ها، تربیت فرزند و آداب خانوادگی گفت‌وگوی جدی لازم است.',
-  A1: 'یعنی {H} به دیگران زودتر اعتماد می‌کند و {L} محتاط‌تر است؛ انتظار هر دو از اعتماد و شفافیت باید روشن شود.',
-  A2: 'یعنی {H} صریح‌تر و بی‌پرده‌تر است؛ انتظار هر دو از شفافیت در رابطه باید روشن شود.',
+  A1: 'یعنی {H} به دیگران زودتر اعتماد می‌کند و {L} محتاط‌تر است؛ بهتر است انتظار هر دو از اعتماد و شفافیت روشن شود.',
+  A2: 'یعنی {H} صریح‌تر و بی‌پرده‌تر است؛ بهتر است انتظار هر دو از شفافیت در رابطه روشن شود.',
   A3: 'یعنی {H} بخشنده‌تر است و در کمک مالی یا وقت‌گذاشتن برای خانواده‌ها ممکن است با {L} اختلاف پیش بیاید.',
   A4: 'یعنی در تعارض‌ها {H} زودتر کوتاه می‌آید و {L} کمتر کوتاه می‌آید.',
-  A5: 'یعنی {H} فروتن‌تر است؛ ممکن است {L} در نظر او خودنما و خودش در نظر {L} بیش از حد متواضع باشد.',
+  A5: 'یعنی {H} فروتن‌تر است؛ ممکن است {L} در نظر او کمتر فروتن به نظر برسد و خودش در نظر {L} بیش از حد متواضع.',
   A6: 'یعنی {H} دل‌رحم‌تر است و {L} کمتر بر پایه دلسوزی تصمیم می‌گیرد؛ در تربیت فرزند و کمک به دیگران محسوس می‌شود.',
   C1: 'یعنی {H} به توانایی خود مطمئن‌تر است و ممکن است {L} در تصمیم‌ها بیشتر به او تکیه کند.',
   C2: 'یعنی {H} به نظم و تمیزی خانه حساس‌تر است؛ از رایج‌ترین منابع اصطکاک روزمره.',
@@ -606,6 +676,16 @@ const FACET_GAP_MEANING = {
 // ---------------------------------------------------------------------------
 // ۵) پرچم‌های قرمز فردی (نیازمند ارزیابی تکمیلی — نه تشخیص)
 // ---------------------------------------------------------------------------
+// منابع ارجاع فوری در ایران و ابزارهای کوتاه غربالگری (فقط در بخش ویژه متخصص)
+const CRISIS_LINES = 'منابع فوری در ایران: اورژانس اجتماعی ۱۲۳ (خشونت خانگی و بحران)، صدای مشاور بهزیستی ۱۴۸۰، اورژانس پزشکی ۱۱۵ و در خطر فوری پلیس ۱۱۰.';
+const T = (c) => `\u2066${c}\u2069`;
+const SCREEN_TOOLS = {
+  safety: `پرسش‌های کوتاه ${T('HITS')} یا چند پرسش منتخب ${T('CTS2')} درباره خشونت کلامی و فیزیکی، کنترل‌گری و ترس در رابطه`,
+  mood: `${T('PHQ-9')} یا ${T('BDI-II')} برای خلق و ${T('GAD-7')} یا ${T('BAI')} برای اضطراب`,
+  moodShort: `${T('PHQ-9')} یا ${T('BDI-II')}`,
+  suicide: `نسخه غربالگری ${T('C-SSRS')} در صورت نشانه‌های افسردگی یا ناامیدی`,
+};
+// track: 'validity' اعتبار | 'safety' امنیت رابطه | 'mental' سلامت روان فردی (افسردگی/اضطراب جدا از خشونت)
 // mode: 'individual' | 'couple' (متن قالب زوجی در گزارش فردی نشت نکند)
 function personRedFlags(result, P, mode = 'individual') {
   const x = indexResult(result);
@@ -613,48 +693,53 @@ function personRedFlags(result, P, mode = 'individual') {
   const couple = mode === 'couple';
   const v = result.validity || { status: 'valid', flags: [] };
   if (v.status === 'invalid') {
-    out.push({ key: 'invalid', level: 'high', text: `پاسخ‌نامه ${P} نامعتبر ارزیابی شده است.`, action: 'پیش از هر تفسیر، علت (بی‌دقتی، خستگی، مقاومت یا سوءبرداشت) را در مصاحبه بررسی و در صورت لزوم آزمون را دوباره اجرا کنید.' });
+    out.push({ key: 'invalid', track: 'validity', level: 'high', text: `پاسخ‌نامه ${P} نامعتبر ارزیابی شده است.`, action: 'پیش از هر تفسیر، علت (بی‌دقتی، خستگی، مقاومت یا سوءبرداشت) را در مصاحبه بررسی و در صورت لزوم آزمون را دوباره اجرا کنید.' });
     return out;
   }
   if (v.status === 'caution') {
-    out.push({ key: 'caution', level: 'medium', text: `پاسخ‌نامه ${P} نیازمند احتیاط است.`, action: 'یافته‌ها موقت‌اند؛ در جلسه نخست با مصاحبه بالینی اعتبارسنجی شوند.' });
+    out.push({ key: 'caution', track: 'validity', level: 'medium', text: `پاسخ‌نامه ${P} نیازمند احتیاط است.`, action: 'یافته‌ها موقت‌اند؛ در جلسه نخست با مصاحبه بالینی اعتبارسنجی شوند.' });
   }
   const pim = impressionCheck(x);
   if (pim.flag) {
-    out.push({ key: 'pim', level: 'high', text: `احتمال مطلوب‌نمایی در پاسخ‌های ${P} (${joinFa(pim.reasons)}).`, action: `این آزمون مقیاس اعتبار برای سنجش مطلوب‌نمایی ندارد؛ در مصاحبه جداگانه بپرسید آیا برای «خوب دیده شدن» یا به خاطر فشار خانواده‌ها پاسخ داده است، و نمونه‌های واقعی از دلخوری، نگرانی یا اختلاف اخیر بخواهید. تا آن زمان نقاط قوت را با احتیاط بخوانید.` });
+    out.push({ key: 'pim', track: 'validity', level: 'medium', text: `احتمال مطلوب‌نمایی در پاسخ‌های ${P} (${joinFa(pim.reasons)}).`, action: 'این آزمون مقیاس اعتبار برای سنجش مطلوب‌نمایی ندارد؛ در مصاحبه جداگانه بپرسید آیا برای «خوب دیده شدن» یا به خاطر فشار خانواده‌ها پاسخ داده است، و نمونه‌های واقعی از دلخوری، نگرانی یا اختلاف اخیر بخواهید. تا آن زمان نقاط قوت را با احتیاط بخوانید.' });
   }
   const over = aboveCeiling(x);
   if (over.length) {
-    out.push({ key: 'ceiling', level: 'medium', text: `نمره ${joinFa(over.map((c) => `«${PLAIN[c]}»`))} در ${P} فراتر از دامنه جدول هنجار است.`, action: 'نمره خارج از دامنه هنجار است و ممکن است نشانه اغراق در پاسخ‌دهی باشد؛ در مصاحبه بررسی کنید.' });
+    out.push({ key: 'ceiling', track: 'validity', level: 'medium', text: `نمره ${joinFa(over.map((c) => `«${PLAIN[c]}»`))} در ${P} فراتر از دامنه جدول هنجار است.`, action: 'نمره خارج از دامنه هنجار است و ممکن است نشانه اغراق در پاسخ‌دهی باشد؛ در مصاحبه بررسی کنید.' });
   }
-  if (x.di('N') === 4) {
-    out.push({ key: 'N', level: 'high', text: `حساسیت هیجانی ${P} در محدوده «بسیار بالا» است.`, action: couple
-      ? 'غربالگری اضطراب و خلق (مصاحبه بالینی و ابزارهای معتبر مانند BAI و BDI-II) در جلسه فردی جداگانه و بررسی نیاز به مداخله فردی پیش از جلسه‌های مشترک.'
-      : 'غربالگری اضطراب و خلق (مصاحبه بالینی و ابزارهای معتبر مانند BAI و BDI-II) و بررسی نیاز به مداخله فردی.' });
+  // N: دروازه چندشاخصی — «بسیار بالا» فقط با سطح عامل بیرون از ناحیه مرزی و دست‌کم سه خرده‌مقیاس بالاتر از میانگین
+  const nFacetsUp = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'].filter((c) => x.fz(c) >= 1).length;
+  const moodAction = `غربالگری اضطراب و خلق (مصاحبه بالینی و ${SCREEN_TOOLS.mood})${couple ? ' در مصاحبه فردی جداگانه' : ''} و بررسی نیاز به مداخله فردی.`;
+  if (x.di('N') === 4 && nFacetsUp >= 3) {
+    out.push({ key: 'N', track: 'mental', level: 'high', text: `حساسیت هیجانی ${P} در محدوده «بسیار بالا» است.`, action: moodAction });
+  } else if (x.rdi('N') >= 3 && x.outer('N')) {
+    out.push({ key: 'N', track: 'mental', level: 'medium', text: `حساسیت هیجانی ${P} در مرز «بالا» و «بسیار بالا» است.`, action: moodAction });
+  } else if (x.di('N') === 4) {
+    out.push({ key: 'N', track: 'mental', level: 'medium', text: `حساسیت هیجانی ${P} در محدوده «بسیار بالا» است، اما خرده‌مقیاس‌ها یکدست نیستند.`, action: moodAction });
   }
   if (x.fz('N3') >= 2) {
-    out.push({ key: 'N3', level: 'high', text: `نمره «${flabel('N3')}» (${tag('N3')}) در ${P} بسیار بالاست (${fa(x.fs('N3'))} از ۳۲).`, action: 'غربالگری نشانه‌های افسردگی و در صورت لزوم ارزیابی افکار آسیب به خود؛ این نمره یک ویژگی است و به‌تنهایی تشخیص نیست.' });
+    out.push({ key: 'N3', track: 'mental', level: x.di('N') >= 3 ? 'high' : 'medium', text: `نمره «${flabel('N3')}» (${tag('N3')}) در ${P} بسیار بالاست (${fa(x.fs('N3'))} از ۳۲)${x.di('N') >= 3 ? '' : '، در حالی که سطح کلی حساسیت هیجانی بالا نیست'}.`, action: `غربالگری نشانه‌های افسردگی (${SCREEN_TOOLS.moodShort}) و در صورت لزوم ارزیابی افکار آسیب به خود با ${SCREEN_TOOLS.suicide}؛ این نمره یک ویژگی است و به‌تنهایی تشخیص نیست.` });
   }
   if (facetExt(x, 'N2', 'hi') && facetExt(x, 'A4', 'lo') && (x.di('N') >= 3 || x.di('A') <= 1)) {
     const strong = x.fz('N2') >= 2 || x.di('N') === 4 || x.di('A') === 0;
-    out.push({ key: 'anger', level: strong ? 'high' : 'medium', text: `ترکیب خشم زودرس (${tag('N2')}: ${fa(x.fs('N2'))}) و سازش کم در تعارض (${tag('A4')}: ${fa(x.fs('A4'))}) در ${P}.`, action: couple
-      ? 'بررسی الگوی مدیریت خشم و سابقه پرخاشگری کلامی/فیزیکی؛ پرسش‌های امنیت رابطه را پیش از هر جلسه مشترک، جداگانه و محرمانه با هر نفر مطرح کنید.'
-      : 'بررسی الگوی مدیریت خشم و سابقه پرخاشگری کلامی/فیزیکی در روابط نزدیک؛ پرسش درباره امنیت را محرمانه مطرح کنید.' });
+    out.push({ key: 'anger', track: 'safety', level: strong ? 'high' : 'medium', text: `ترکیب خشم زودرس (${tag('N2')}: ${fa(x.fs('N2'))}) و سازش کم در تعارض (${tag('A4')}: ${fa(x.fs('A4'))}) در ${P}.`, action: couple
+      ? `بررسی الگوی مدیریت خشم و سابقه پرخاشگری کلامی یا فیزیکی در مصاحبه فردی (${SCREEN_TOOLS.safety})؛ اگر خشونت یا ترس گزارش شد، جلسه مشترک آغاز نشود و برنامه ایمنی فردی در اولویت است.`
+      : `بررسی الگوی مدیریت خشم و سابقه پرخاشگری کلامی یا فیزیکی در روابط نزدیک (${SCREEN_TOOLS.safety})؛ پرسش درباره امنیت را محرمانه مطرح کنید.` });
   }
   if (facetExt(x, 'N5', 'hi') && x.fz('C5') <= -1 && (x.di('N') >= 3 || x.di('C') <= 1)) {
-    out.push({ key: 'impulse', level: 'medium', text: `تکانش‌وری بالا همراه با خویشتن‌داری پایین در ${P}.`, action: 'بررسی الگوهای خرج‌کردن تکانشی، بدهی، قمار، مصرف مواد/الکل و رفتارهای پرخطر.' });
+    out.push({ key: 'impulse', track: 'mental', level: 'medium', text: `تکانش‌وری بالا همراه با خویشتن‌داری پایین در ${P}.`, action: 'بررسی الگوهای خرج‌کردن تکانشی، بدهی، قمار، مصرف مواد یا الکل و رفتارهای پرخطر.' });
   }
   if (facetExt(x, 'A1', 'lo') && x.fz('N1') >= 1 && (x.di('A') <= 1 || x.di('N') >= 3)) {
-    out.push({ key: 'trust', level: 'medium', text: `اعتماد پایین همراه با نگرانی بالا در ${P}.`, action: 'بررسی حسادت، نیاز به کنترل و سبک دلبستگی اضطرابی؛ سابقه خیانت یا آسیب در روابط قبلی را بپرسید.' });
+    out.push({ key: 'trust', track: 'safety', level: 'medium', text: `اعتماد پایین همراه با نگرانی بالا در ${P}.`, action: 'بررسی حسادت، نیاز به کنترل و سبک دلبستگی اضطرابی؛ سابقه خیانت یا آسیب در روابط قبلی را بپرسید.' });
   }
   if (facetExt(x, 'N4', 'hi') && facetExt(x, 'E2', 'lo')) {
-    out.push({ key: 'social', level: 'medium', text: `حساسیت بالا به قضاوت دیگران همراه با پرهیز شدید از جمع در ${P}.`, action: 'غربالگری اضطراب اجتماعی و اثر آن بر روابط با خانواده همسر و زندگی اجتماعی.' });
+    out.push({ key: 'social', track: 'mental', level: 'medium', text: `حساسیت بالا به قضاوت دیگران همراه با پرهیز شدید از جمع در ${P}.`, action: 'غربالگری اضطراب اجتماعی و اثر آن بر روابط با خانواده همسر و زندگی اجتماعی.' });
   }
   if (x.di('C') === 4 && x.fz('N1') >= 1) {
-    out.push({ key: 'perfect', level: 'medium', text: `کمال‌گرایی همراه با نگرانی بالا در ${P}.`, action: 'بررسی سخت‌گیری، وسواس فکری/عملی و انعطاف‌ناپذیری (بدون برچسب تشخیصی).' });
+    out.push({ key: 'perfect', track: 'mental', level: 'medium', text: `کمال‌گرایی همراه با نگرانی بالا در ${P}.`, action: 'بررسی سخت‌گیری، وسواس فکری یا عملی و انعطاف‌ناپذیری (بدون برچسب تشخیصی).' });
   }
   if (x.fz('N6') >= 2 && x.di('N') >= 3) {
-    out.push({ key: 'N6', level: 'medium', text: `آسیب‌پذیری بالا در برابر بحران (${tag('N6')}) در ${P}.`, action: 'شناسایی منابع حمایتی و طراحی برنامه مقابله با بحران.' });
+    out.push({ key: 'N6', track: 'mental', level: 'medium', text: `آسیب‌پذیری بالا در برابر بحران (${tag('N6')}) در ${P}.`, action: 'شناسایی منابع حمایتی و طراحی برنامه مقابله با بحران.' });
   }
   return out;
 }
@@ -674,15 +759,32 @@ function shadowLevelWord(key, x) {
   return idx === 0 ? 'بسیار زیاد' : 'زیاد';
 }
 
-function personTraitProfile(result, P, Q = 'شریک زندگی') {
+// نقطه قوت هر عامل؛ اگر عامل متوسط/مرزی است ولی مرز یا یک خرده‌مقیاس آن را به قطبی می‌کشد، متن مشروط
+function domainStrengthFor(x, code) {
+  const g = levelGroup(x.di(code));
+  if (g === 'mid') {
+    if (code === 'N' && x.edge('N') && x.rdi('N') === 3) return CONDITIONAL_STRENGTH.N_mid_edge_hi;
+    if (code === 'O' && x.fz('O6') <= -1) return CONDITIONAL_STRENGTH.O_mid_O6_lo;
+    if (code === 'O' && x.fz('O6') >= 1) return CONDITIONAL_STRENGTH.O_mid_O6_hi;
+    if (code === 'C' && x.fz('C5') <= -1) return CONDITIONAL_STRENGTH.C_mid_C5_lo;
+  }
+  return DOMAIN_STRENGTH[code][g];
+}
+
+const MAX_DOMAIN_SHADOWS = 2;
+const MAX_SHADOWS = 3;
+
+// opts.provisional: نقاط قوت «یافته موقت» (مطلوب‌نمایی یا اعتبار مرزی)
+function personTraitProfile(result, P, Q = 'شریک زندگی', opts = {}) {
   const x = indexResult(result);
   const v = result.validity || { status: 'valid' };
   const facetOk = v.status === 'valid';
+  const prov = opts.provisional ? 'یافته موقت: ' : '';
   const domainStrengths = [];
   for (const code of DOMAIN_ORDER) {
     const g = levelGroup(x.di(code));
-    const [title, text] = DOMAIN_STRENGTH[code][g];
-    domainStrengths.push({ code, title, text: `${P}: ${text}`, ext: Math.abs(x.di(code) - 2), riskPole: RISK_POLE[code] === g });
+    const [title, text] = domainStrengthFor(x, code);
+    domainStrengths.push({ code, title, text: `${P}: ${prov}${text}`, ext: Math.abs(x.di(code) - 2), riskPole: RISK_POLE[code] === g });
   }
   const facetStrengths = [];
   if (facetOk) {
@@ -691,8 +793,8 @@ function personTraitProfile(result, P, Q = 'شریک زندگی') {
       if (!map) continue;
       const dg = levelGroup(x.di(f.domain));
       // اگر عامل مادر در همان قطب است، نقطه قوت عامل همین معنا را پوشش داده (پرهیز از تکرار)
-      if (map.hi && facetClaimOk(x, f.code, 'hi') && dg !== 'hi') facetStrengths.push({ code: f.code, title: map.hi[0], text: `${P}: ${map.hi[1]}`, ext: x.fz(f.code) });
-      if (map.lo && facetClaimOk(x, f.code, 'lo') && !(f.domain === 'N' && dg === 'lo')) facetStrengths.push({ code: f.code, title: map.lo[0], text: `${P}: ${map.lo[1]}`, ext: -x.fz(f.code) });
+      if (map.hi && facetClaimOk(x, f.code, 'hi') && dg !== 'hi') facetStrengths.push({ code: f.code, title: map.hi[0], text: `${P}: ${prov}${map.hi[1]}`, ext: x.fz(f.code) });
+      if (map.lo && facetClaimOk(x, f.code, 'lo') && !(f.domain === 'N' && dg === 'lo')) facetStrengths.push({ code: f.code, title: map.lo[0], text: `${P}: ${prov}${map.lo[1]}`, ext: -x.fz(f.code) });
     }
   }
   // ترتیب: عامل‌های غیرمتوسط، خرده‌مقیاس‌های برجسته، سپس عامل‌های متوسط؛ حداکثر ۶ مورد
@@ -703,35 +805,48 @@ function personTraitProfile(result, P, Q = 'شریک زندگی') {
   const strengths = [...strong, ...fac, ...mid].slice(0, 6).map(({ ext, ...rest }) => rest);
   // اگر متوسط‌ها بریده شدند ولی کمتر از ۵ عامل پوشش داده شده، دست‌کم یک نقطه قوت برای هر عامل بماند
   for (const z of domainStrengths) if (!strengths.some((s) => s.code === z.code) && strengths.length < 7) { const { ext, ...rest } = z; strengths.push(rest); }
+  const strengthOf = (code) => (strengths.find((z) => z.code === code) || domainStrengths.find((z) => z.code === code.charAt(0)) || {}).title || '';
 
-  const shadows = [];
+  // «روی دیگر» عاملی: قطب خطر (N بالا، A و C پایین) از سطح «بالا/پایین»؛ قطب‌های سازگار فقط در سطح افراطی
+  // (اثر «زیادی از یک چیز خوب» منحنی‌وار و فقط در دو انتهاست)؛ حداکثر دو مورد به ترتیب شدت
+  const domainShadows = [];
   for (const key of Object.keys(DOMAIN_SHADOW)) {
     const sh = DOMAIN_SHADOW[key];
     if (!sh.when(x)) continue;
-    shadows.push({
+    const code = key.charAt(0);
+    domainShadows.push({
       key,
-      code: key.charAt(0),
+      code,
       level: 'domain',
-      trait: sh.trait.replace('{L}', shadowLevelWord(key, x)),
+      adaptive: !!sh.adaptive,
+      strength: strengthOf(code),
+      trait: sh.trait.replace('{L}', shadowLevelWord(key, x)) + (sh.adaptive ? ' — در صورت افراطی بودن' : ''),
       behaviours: sh.behaviours.slice(),
       partnerImpact: fill(sh.partnerImpact, P, Q),
       selfAction: fill(sh.selfAction, P, Q),
       partnerAction: fill(sh.partnerAction, P, Q),
+      _w: Math.abs(x.dz(code)) + (sh.adaptive ? 0 : 0.75),
     });
   }
+  const shadows = domainShadows.sort((a, b) => b._w - a._w).slice(0, MAX_DOMAIN_SHADOWS);
   // «روی دیگر» خرده‌مقیاسی فقط وقتی هم خرده‌مقیاس نسبت به هنجار افراطی است و هم عامل مادر در همان قطب
-  const COVERED_BY_DOMAIN = { A: ['A4'], C: ['C2', 'C4'], E: ['E2', 'E4'], O: ['O4', 'O6'] };
+  const COVERED_BY_DOMAIN = { A: ['A4'], C: ['C2', 'C4'], E: ['E2', 'E4'], O: ['O4', 'O6'], N: [] };
   const covered = new Set(shadows.flatMap((z) => COVERED_BY_DOMAIN[z.code] || []));
   const facetShadows = [];
   if (facetOk) {
-    for (const code of Object.keys(FACET_SHADOW)) {
-      if (covered.has(code) || !facetRiskOk(x, code, 'hi')) continue;
-      const sh = FACET_SHADOW[code];
+    for (const k of Object.keys(FACET_SHADOW)) {
+      const sh = FACET_SHADOW[k];
+      const code = sh.code || k;
+      const dir = sh.dir || 'hi';
+      if (covered.has(code) || !facetRiskOk(x, code, dir)) continue;
+      const riskFacet = code === 'N5' || dir === 'lo';
       facetShadows.push({
         code,
         level: 'facet',
-        z: x.fz(code),
-        trait: `${sh.trait} (${flabel(code)}: ${fa(x.fs(code))} از ۳۲)`,
+        adaptive: !riskFacet,
+        strength: riskFacet ? '' : strengthOf(code),
+        z: Math.abs(x.fz(code)) + (riskFacet ? 0.75 : 0),
+        trait: `${sh.trait} (${fa(x.fs(code))} از ۳۲)`,
         behaviours: [sh.behaviours],
         partnerImpact: fill(sh.partnerImpact, P, Q),
         selfAction: fill(sh.selfAction, P, Q),
@@ -745,8 +860,48 @@ function personTraitProfile(result, P, Q = 'شریک زندگی') {
     const cap = shadows.some((w) => w.level === 'domain' && w.code === dc) ? 1 : 2;
     perDomain[dc] = (perDomain[dc] || 0) + 1;
     return perDomain[dc] <= cap;
-  }).slice(0, 3).forEach(({ z, ...rest }) => shadows.push(rest));
-  return { strengths, shadows };
+  }).slice(0, Math.max(0, MAX_SHADOWS - shadows.length)).forEach(({ z, ...rest }) => shadows.push(rest));
+  return { strengths, shadows: shadows.map(({ _w, ...rest }) => rest) };
+}
+
+// ---------------------------------------------------------------------------
+// برنامه جلسات فردی (از پرچم‌ها و آسیب‌پذیری‌ها؛ جلسه نخست برای همه مراجعان یکسان است)
+// ---------------------------------------------------------------------------
+function individualSessionPlan(x, P, ctx) {
+  const { redFlags, pim, caution } = ctx;
+  const has = (k) => redFlags.some((f) => f.key === k);
+  const mood = redFlags.some((f) => f.track === 'mental');
+  const safety = redFlags.some((f) => f.track === 'safety');
+  const out = [];
+  out.push({
+    topic: 'intake', title: 'مصاحبه اولیه: شرح حال، سلامت روان و امنیت در روابط (روال همه مراجعان)', duration: '۶۰ دقیقه',
+    goals: [
+      'شرح حال، هدف مراجعه و بافت زندگی فعلی',
+      `غربالگری خلق و اضطراب (${SCREEN_TOOLS.mood})${mood ? '؛ در این نیم‌رخ اولویت دارد' : ''}`,
+      `پرسش محرمانه درباره امنیت و خشونت در روابط نزدیک (${SCREEN_TOOLS.safety})${safety ? '؛ در این نیم‌رخ اولویت دارد' : ''}`,
+      ...(pim || caution ? ['بررسی شرایط پاسخ‌دهی و اینکه پاسخ‌ها تا چه حد رفتار روزمره را نشان می‌دهد'] : []),
+    ],
+    moves: [`اگر افکار آسیب به خود یا خطر فوری گزارش شد: ارزیابی خطر با ${SCREEN_TOOLS.suicide}، برنامه ایمنی و ارجاع.`],
+    measure: 'نمره پایه ابزارهای غربالگری و رضایت کلی از زندگی (۰ تا ۱۰).',
+  });
+  out.push({
+    topic: 'feedback', title: 'بازخورد نتایج و تعیین هدف‌های درمانی', duration: '۶۰ دقیقه',
+    goals: [`ارائه نقاط قوت ${P} پیش از چالش‌ها`, 'پرسیدن اینکه کدام یافته را دقیق می‌داند و کدام را نه', 'انتخاب دو یا سه هدف رفتاری قابل سنجش'],
+    moves: ['بازخورد با زبان رفتار و موقعیت، بدون برچسب'],
+    measure: 'هدف‌های مکتوب و مقیاس ۰ تا ۱۰ برای هر هدف.',
+  });
+  const mids = [];
+  if (x.di('N') >= 3 || has('N') || has('N6')) mids.push({ topic: 'emotion', title: 'تنظیم هیجان و مدیریت استرس', goals: ['شناخت نشانه‌های اولیه برانگیختگی', 'تمرین تنفس آهسته، نام‌گذاری احساس و بازسازی افکار فاجعه‌ساز (رویکرد شناختی‌ـ‌رفتاری و مهارت‌های دیالکتیکی)'], measure: 'تعداد موقعیت‌های تنش‌زایی که با مهارت جایگزین مدیریت شد.' });
+  if (has('N3')) mids.push({ topic: 'mood', title: 'خلق، فعال‌سازی رفتاری و منابع حمایتی', goals: ['پیگیری نمره غربالگری خلق', 'برنامه فعالیت‌های خوشایند و منابع حمایتی'], measure: 'تکرار ابزار خلق هر دو هفته.' });
+  if (has('anger')) mids.push({ topic: 'anger', title: 'مدیریت خشم و گفت‌وگوی بدون تندی', goals: ['نقشه برانگیختگی خشم', 'وقفه و بازگشت در زمان مشخص', 'ترمیم پس از تندی'], measure: 'تعداد بحث‌هایی که با وقفه متوقف و سر وقت از سر گرفته شد.' });
+  if (x.di('A') <= 1 && !has('anger')) mids.push({ topic: 'conflict', title: 'مهارت‌های حل تعارض', goals: ['گوش‌دادن فعال و شروع ملایم', 'پذیرش سهم خود در اختلاف'], measure: 'تعداد تلاش‌های ترمیمی در هفته.' });
+  if (x.di('A') === 4 || facetRiskOk(x, 'A4', 'hi')) mids.push({ topic: 'assert', title: 'قاطعیت و مرزبندی سالم', goals: ['بیان نیاز با جمله‌های «من»', 'تمرین «نه» گفتن محترمانه'], measure: 'تعداد موقعیت‌هایی که نیاز خود را به‌موقع بیان کرد.' });
+  if (x.di('C') <= 1 || has('impulse')) mids.push({ topic: 'structure', title: 'ساختار، پیگیری و خویشتن‌داری', goals: ['فهرست کارها، یادآور و بودجه ساده', 'قاعده فاصله زمانی پیش از تصمیم‌های لحظه‌ای'], measure: 'درصد کارهای برنامه‌ریزی‌شده که انجام شد.' });
+  if (x.di('C') === 4 || has('perfect')) mids.push({ topic: 'perfection', title: 'کمال‌گرایی و انعطاف', goals: ['تعریف «حد کافی خوب»', 'برنامه استراحت و واگذاری'], measure: 'رضایت از تعادل کار و استراحت (۰ تا ۱۰).' });
+  if (!mids.length) mids.push({ topic: 'goals', title: 'کار بر هدف‌های انتخاب‌شده مراجع', goals: ['پیگیری هدف‌های جلسه بازخورد در بافت زندگی فعلی'], measure: 'پیشرفت هر هدف (۰ تا ۱۰).' });
+  mids.slice(0, 3).forEach((m) => out.push({ ...m, duration: '۵۰ تا ۶۰ دقیقه', moves: [] }));
+  out.push({ topic: 'closing', title: 'جمع‌بندی و برنامه پیشگیری از عود', duration: '۵۰ دقیقه', goals: ['مرور پیشرفت نسبت به خط پایه', 'برنامه موقعیت‌های پرخطر آینده'], moves: [], measure: 'تکرار ابزارهای جلسه نخست و مقایسه.' });
+  return out.map((z, k) => ({ n: k + 1, ...z }));
 }
 
 // ---------------------------------------------------------------------------
@@ -765,11 +920,11 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
   const sorted = result.domains.slice().sort((a, b) => Math.abs(x.di(b.code) - 2) - Math.abs(x.di(a.code) - 2));
   const salient = sorted.filter((d) => x.di(d.code) !== 2);
   const summary = [];
-  if (pim.flag) summary.push(`احتیاط: الگوی پاسخ‌های ${P} می‌تواند نشانه مطلوب‌نمایی باشد (${joinFa(pim.reasons)})؛ نقاط قوت زیر موقت‌اند و باید در مصاحبه با نمونه‌های واقعی سنجیده شوند.`);
+  if (pim.flag) summary.push(`احتیاط: الگوی پاسخ‌های ${P} می‌تواند نشانه مطلوب‌نمایی باشد (${joinFa(pim.reasons)})؛ نقاط قوت زیر موقت‌اند و بهتر است در مصاحبه با نمونه‌های واقعی سنجیده شوند.`);
   else if (caution) summary.push(`احتیاط: برخی شاخص‌های اعتبار پاسخ‌نامه ${P} مرزی است؛ یافته‌های زیر موقت‌اند و در مصاحبه تأیید شوند.`);
   if (salient.length) {
     const midD = result.domains.filter((d) => x.di(d.code) === 2);
-    summary.push(`برجسته‌ترین ویژگی‌های نیم‌رخ ${P}: ${salient.map((d) => `${PLAIN[d.code]} «${BAND_WORD[x.di(d.code)]}»`).join('، ')}.${midD.length ? ` ${joinFa(midD.map((d) => PLAIN[d.code]))} در محدوده متوسط ${midD.length === 1 ? 'است' : 'قرار دارند'}.` : ''}`);
+    summary.push(`برجسته‌ترین ویژگی‌های نیم‌رخ ${P}: ${salient.map((d) => `${PLAIN[d.code]} «${x.bandLabel(d.code)}»`).join('، ')}.${midD.length ? ` ${joinFa(midD.map((d) => PLAIN[d.code]))} در محدوده متوسط ${midD.length === 1 ? 'است' : 'قرار دارند'}.` : ''}`);
   } else {
     const anyFacet = FACETS.some((f) => facetExt(x, f.code, 'hi') || facetExt(x, f.code, 'lo'));
     summary.push(`نیم‌رخ ${P} در هر پنج عامل در محدوده متوسط است؛ یعنی رفتار او بیشتر به موقعیت وابسته است تا به یک ویژگی غالب.${anyFacet ? ' برای شناخت دقیق‌تر، خرده‌مقیاس‌های برجسته زیر را ببینید.' : ''}`);
@@ -779,22 +934,31 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
   });
   const edgeD = DOMAIN_ORDER.filter((c) => x.edge(c));
   if (edgeD.length) summary.push(`نمره ${joinFa(edgeD.map((c) => `«${PLAIN[c]}»`))} نزدیک مرز محدوده متوسط است؛ با توجه به خطای اندازه‌گیری، در تفسیر در حکم متوسط خوانده شده است.`);
-  const listFacets = (arr) => arr.slice(0, 5).map((f) => `${flabel(f.code)} (${fa(f.score)})`).join('، ');
+  const outerD = DOMAIN_ORDER.filter((c) => x.outer(c));
+  if (outerD.length) summary.push(`نمره ${joinFa(outerD.map((c) => `«${PLAIN[c]}»`))} نزدیک مرز دو محدوده بیرونی است؛ با توجه به خطای اندازه‌گیری، در حکم «${BAND_WORD[x.rdi(outerD[0]) >= 3 ? 3 : 1]}» خوانده شده است.`);
+  const listFacets = (arr) => arr.slice(0, 6).map((f) => `${flabel(f.code)} (${fa(f.score)})`).join('، ');
+  // همان مجموعه‌ای که در بخش عامل‌ها فهرست می‌شود: افراطی نسبت به هنجار و ناهمسو نبودن با سطح عامل
+  const facetShown = (f, dir) => facetExt(x, f.code, dir) && !((levelGroup(x.di(f.domain)) === 'lo' && x.fz(f.code) >= 1) || (levelGroup(x.di(f.domain)) === 'hi' && x.fz(f.code) <= -1));
+  const byScore = (desc) => (a, b) => (desc ? b.score - a.score : a.score - b.score) || (x.fz(b.code) - x.fz(a.code));
   if (!caution) {
-    const highF = result.facets.filter((f) => facetClaimOk(x, f.code, 'hi')).sort((a, b) => x.fz(b.code) - x.fz(a.code));
-    const lowF = result.facets.filter((f) => facetClaimOk(x, f.code, 'lo')).sort((a, b) => x.fz(a.code) - x.fz(b.code));
-    if (highF.length > 8) summary.push(`بیشتر خرده‌مقیاس‌ها بسیار بالاتر از میانگین‌اند؛ برجسته‌ترین‌ها: ${listFacets(highF)}.`);
-    else if (highF.length) summary.push(`خرده‌مقیاس‌های بسیار بالاتر از میانگین: ${listFacets(highF)}.`);
-    if (lowF.length) summary.push(`خرده‌مقیاس‌های بسیار پایین‌تر از میانگین: ${listFacets(lowF)}.`);
+    const highF = result.facets.filter((f) => facetShown(f, 'hi')).sort(byScore(true));
+    const lowF = result.facets.filter((f) => facetShown(f, 'lo')).sort(byScore(false));
+    const tp = tentative ? 'یافته موقت: ' : '';
+    if (highF.length > 8) summary.push(`${tp}بیشتر خرده‌مقیاس‌ها بسیار بالاتر از میانگین‌اند؛ برجسته‌ترین‌ها: ${listFacets(highF)}.`);
+    else if (highF.length) summary.push(`${tp}خرده‌مقیاس‌های بسیار بالاتر از میانگین: ${listFacets(highF)}.`);
+    if (lowF.length) summary.push(`${tp}خرده‌مقیاس‌های بسیار پایین‌تر از میانگین: ${listFacets(lowF)}.`);
   }
 
   if (v.status === 'invalid') {
     summary.length = 0;
-    summary.push(`هشدار: پاسخ‌نامه ${P} نامعتبر است؛ تا اجرای مجدد آزمون تفسیری ارائه نمی‌شود و هیچ یافته‌ای نباید مبنای تصمیم قرار گیرد.`);
+    summary.push(`هشدار: پاسخ‌نامه ${P} نامعتبر است؛ تا اجرای مجدد آزمون تفسیری ارائه نمی‌شود و هیچ یافته‌ای مبنای تصمیم قرار نمی‌گیرد.`);
   }
   const validity = {
     status: v.status,
     pim: pim.flag,
+    // نشان اعتبار: «معتبر» فقط بدون نشانه مطلوب‌نمایی؛ در غیر این صورت کهربایی «معتبر با احتیاط»
+    label: v.status === 'invalid' ? 'نامعتبر' : (v.status === 'caution' ? 'نیازمند احتیاط' : (pim.flag ? 'معتبر با احتیاط' : 'معتبر')),
+    badge: v.status === 'invalid' ? 'b-danger' : (v.status === 'valid' && !pim.flag ? 'b-ok' : 'b-warn'),
     items: [...validityItems(v), ...(pim.flag ? [`احتمال مطلوب‌نمایی: ${joinFa(pim.reasons)}.`] : []), ...aboveCeiling(x).map((c) => `نمره «${PLAIN[c]}» فراتر از دامنه جدول هنجار است؛ احتمال اغراق را بررسی کنید.`)],
     advice: v.status === 'invalid'
       ? 'پاسخ‌نامه نامعتبر است؛ تا اجرای مجدد یا بررسی علت، تفسیری ارائه نمی‌شود.'
@@ -817,9 +981,9 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
     const discordant = (f) => (g === 'lo' && x.fz(f.code) >= 1) || (g === 'hi' && x.fz(f.code) <= -1);
     const lines = [];
     if (!caution) {
-      fs.filter((f) => !discordant(f) && isExtreme(f)).forEach((f) => lines.push({
+      fs.filter((f) => !discordant(f) && isExtreme(f)).sort((a, b) => b.score - a.score).forEach((f) => lines.push({
         code: f.code, name: flabel(f.code), score: f.score, band: facetLevelWord(x, f.code),
-        text: `${flabel(f.code)}: ${fa(f.score)} از ۳۲ (${facetLevelWord(x, f.code)} نسبت به میانگین) — ${x.fz(f.code) > 0 ? FACET_MAP.get(f.code).high : FACET_MAP.get(f.code).low}`,
+        text: `${tentative ? 'یافته موقت: ' : ''}${flabel(f.code)}: ${fa(f.score)} از ۳۲؛ میانگین مورد انتظار حدود ${fa(Math.round(FACET_MEAN[code]))} (${facetLevelWord(x, f.code)} نسبت به میانگین) — ${x.fz(f.code) > 0 ? FACET_MAP.get(f.code).high : FACET_MAP.get(f.code).low}`,
       }));
       const disc = fs.filter(discordant);
       if (disc.length) {
@@ -846,15 +1010,16 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
       score: d.score,
       maxScore: d.maxScore,
       band: BAND_WORD[x.rdi(code)],
+      bandLabel: x.bandLabel(code),
       bandKey: d.bandKey,
-      edge: x.edge(code),
-      text: `${x.edge(code) ? 'نمره نزدیک مرز محدوده متوسط است؛ ' : ''}${tentative ? 'یافته موقت: ' : ''}${fill(t.practice, P, Q)}`,
+      edge: x.border(code),
+      text: `${x.edge(code) ? 'نمره نزدیک مرز محدوده متوسط است؛ ' : (x.outer(code) ? `نمره نزدیک مرز «${BAND_WORD[x.rdi(code) >= 3 ? 3 : 1]}» و «${BAND_WORD[x.rdi(code) >= 3 ? 4 : 0]}» است؛ ` : '')}${tentative ? 'یافته موقت: ' : ''}${fill(t.practice, P, Q)}`,
       relation: fill(t.relation, P, Q),
       facets: lines,
     };
   });
 
-  const profile = personTraitProfile(result, P, Q);
+  const profile = personTraitProfile(result, P, Q, { provisional: tentative });
 
   // آسیب‌پذیری‌ها
   const vulnerabilities = [];
@@ -875,7 +1040,7 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
 
   const relationshipStyle = DOMAIN_ORDER.map((code) => `${PLAIN[code]}: ${fill(DOMAIN_TEXT[code][levelGroup(x.di(code))].relation, P, Q)}`);
   if (!caution && x.fz('E1') >= 1 && x.di('E') >= 2) relationshipStyle.push(`${P} محبت را گرم و آشکار ابراز می‌کند (صمیمیت ${fa(x.fs('E1'))}).`);
-  else if (!caution && x.fz('E1') <= -1 && x.di('E') <= 2) relationshipStyle.push(`${P} محبت را آرام‌تر و بیشتر با عمل نشان می‌دهد (صمیمیت ${fa(x.fs('E1'))})؛ طرف مقابل باید این شیوه را بشناسد.`);
+  else if (!caution && x.fz('E1') <= -1 && x.di('E') <= 2) relationshipStyle.push(`${P} محبت را آرام‌تر و بیشتر با عمل نشان می‌دهد (صمیمیت ${fa(x.fs('E1'))})؛ بهتر است طرف مقابل این شیوه را بشناسد.`);
   const workStyle = DOMAIN_ORDER.map((code) => `${PLAIN[code]}: ${fill(DOMAIN_TEXT[code][levelGroup(x.di(code))].work, P, Q)}`);
 
   // توصیه‌های مشاوره‌ای
@@ -908,6 +1073,13 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
   if (x.di('O') <= 1 || x.di('O') === 4) clinicianQuestions.push('کدام ارزش‌ها و سنت‌ها برایش غیرقابل مذاکره است؟');
 
   const redFlags = personRedFlags(result, P, 'individual');
+  const sessions = individualSessionPlan(x, P, { redFlags, pim: pim.flag, caution });
+  const sessionSheet = {
+    validity: validity.label,
+    flags: redFlags.filter((f) => f.key !== 'invalid').map((f) => `${f.level === 'high' ? 'اولویت: بالا' : 'اولویت: متوسط'} — ${f.text}`).slice(0, 4),
+    focus: sessions.filter((z) => !['intake', 'feedback', 'closing'].includes(z.topic)).map((z) => z.title).slice(0, 3),
+    first: sessions[0] ? sessions[0].title : '',
+  };
 
   return {
     version: '1.2',
@@ -926,7 +1098,10 @@ function buildIndividualNarrative(result, fullName, opts = {}) {
     recommendations,
     clinicianQuestions,
     redFlags,
-    basis: SCIENTIFIC_BASIS,
+    sessions,
+    sessionSheet,
+    crisisLines: CRISIS_LINES,
+    basis: BASIS_INDIVIDUAL,
     disclaimer: 'این تحلیل به‌صورت خودکار و قاعده‌محور از پاسخ‌های آزمون تولید شده و ابزار کمکی متخصص است، نه تشخیص بالینی. ویژگی‌های شخصیت گرایش‌اند، نه سرنوشت؛ تفسیر نهایی باید با مصاحبه بالینی، تاریخچه و بافت زندگی مراجع تلفیق شود.',
   };
 }
@@ -945,17 +1120,34 @@ function validityItems(v) {
 const TECH_NAME = { N: 'روان‌نژندی', E: 'برون‌گرایی', O: 'گشودگی', A: 'توافق‌پذیری', C: 'وظیفه‌شناسی' };
 
 // ارجاع‌ها با نام فارسی و سال به رقم فارسی تا در متن راست‌به‌چپ و چاپ به‌هم نریزند
-const SCIENTIFIC_BASIS = [
+const RDI_TEXT = DOMAIN_ORDER.map((c) => `${PLAIN[c]} ${fa(RELIABLE_DIFF[c])}`).join('، ');
+const BASIS_NORMS = [
   'مدل پنج‌عاملی شخصیت و پرسش‌نامه NEO-PI-R، کاستا و مک‌کری (۱۹۹۲). سطح عامل‌ها بر اساس «جدول تفسیر نتایج فرم بلند NEO» ارائه‌شده به کلینیک است؛ مشخصات نمونه هنجاری (کشور، سال و جنسیت) در این جدول ذکر نشده و هنجار جداگانه زنان و مردان به کار نرفته است. چون زنان به‌طور میانگین در حساسیت هیجانی و سازگاری نمره بالاتری دارند، مقایسه «چه کسی بالاتر است» در این دو عامل را با احتیاط بخوانید.',
-  'سطح خرده‌مقیاس‌ها در این تحلیل نسبت به میانگین مورد انتظار همان عامل در جدول هنجار برآورد می‌شود (میانه محدوده متوسط عامل تقسیم بر شش، با انحراف معیار تقریبی)؛ این برآورد تقریبی است و ادعای خرده‌مقیاسی فقط وقتی آمده که هم نسبت به این میانگین افراطی باشد و هم با سطح عامل هم‌خوانی داشته باشد.',
-  'خطای اندازه‌گیری: تفاوت کمتر از حدود ۱۷ نمره در یک عامل یا ۶ نمره در یک خرده‌مقیاس میان دو نفر در حد خطای اندازه‌گیری است و «هم‌سطح» گزارش می‌شود؛ نمره‌ای که کمتر از ۴ نمره با مرز محدوده متوسط فاصله دارد، مرزی تلقی می‌شود.',
-  'این آزمون مقیاس اعتبار برای مطلوب‌نمایی ندارد (کاستا و مک‌کری، ۱۹۹۲)؛ نشانه‌های احتمالی مطلوب‌نمایی (پالهوس، ۱۹۹۱) از الگوی نمره‌ها برآورد و در مصاحبه بررسی می‌شود.',
-  'فراتحلیل مالوف و همکاران (۲۰۱۰): روان‌نژندی پایین‌تر و سازگاری، وظیفه‌شناسی و برون‌گرایی بالاتر با رضایت بیشتر شریک زندگی همراه است.',
-  'کارنی و برادبری (۱۹۹۵): روان‌نژندی از پیش‌بین‌های پایدار کیفیت و ثبات ازدواج است.',
-  'دایرنفورث و همکاران (۲۰۱۰): سطح ویژگی‌های هر نفر بیش از «شباهت» دو نفر با رضایت زناشویی مرتبط است؛ بنابراین تفاوت به‌تنهایی مشکل نیست و شباهت به‌تنهایی محافظ نیست.',
-  'پژوهش‌های گاتمن درباره شروع ملایم گفت‌وگو، تلاش‌های ترمیمی و وقفه حدود ۲۰ دقیقه‌ای هنگام غرق‌شدگی هیجانی؛ توان پیش‌بینی این الگوها در پژوهش‌های تکرارشده کمتر از گزارش‌های اولیه بوده است.',
-  'ترکیب‌هایی مانند «سبک مالی» یا «زمان اجتماعی» برآوردهای قاعده‌محور همین نرم‌افزارند و اعتباریابی مستقل ندارند.',
+  'سطح خرده‌مقیاس‌ها در این تحلیل نسبت به میانگین مورد انتظار همان عامل در جدول هنجار برآورد می‌شود (میانه محدوده متوسط عامل تقسیم بر شش، با انحراف معیار تقریبی)؛ این برآورد تقریبی است و ادعای خرده‌مقیاسی فقط وقتی آمده که هم نسبت به این میانگین افراطی باشد و هم با سطح عامل هم‌خوانی داشته باشد. هیچ پرچم «اولویت بالا» فقط از یک خرده‌مقیاس ساخته نمی‌شود.',
 ];
+const BASIS_SEM_EDGE = `نمره‌ای که کمتر از ${fa(EDGE_MARGIN)} نمره با مرز یک محدوده فاصله دارد (چه مرز متوسط و چه مرز «بسیار بالا/بسیار پایین») «مرزی» تلقی و در حکم محدوده کم‌شدت‌تر خوانده می‌شود تا یک نمره خام پیامدهای سنگین را جابه‌جا نکند.`;
+const BASIS_PIM = 'این آزمون مقیاس اعتبار برای مطلوب‌نمایی ندارد (کاستا و مک‌کری، ۱۹۹۲)؛ نشانه احتمالی مطلوب‌نمایی (پالهوس، ۱۹۹۱) با یک شاخص پیوسته (میانگین فاصله چهار عامل از میانگین در جهت مطلوب اجتماعی) برآورد و در مصاحبه بررسی می‌شود. مقیاس‌های پژوهشی شینکا و همکاران (۱۹۹۷) به ترتیب سؤال‌های نسخه اصلی نیاز دارند و در این نسخه محاسبه نشده‌اند.';
+const BASIS_EFFECT = 'فراتحلیل مالوف و همکاران (۲۰۱۰): روان‌نژندی پایین‌تر و سازگاری، وظیفه‌شناسی و برون‌گرایی بالاتر با رضایت بیشتر شریک زندگی همراه است؛ اثرها کوچک تا متوسط‌اند (حدود ۰٫۰۶ تا ۰٫۲۲) و شخصیت بخش کوچکی از رضایت زناشویی را توضیح می‌دهد.';
+const BASIS_COUPLE = [
+  ...BASIS_NORMS,
+  `خطای اندازه‌گیری: تفاوت دو نفر فقط وقتی «بالاتر» گزارش می‌شود که از تفاوت قابل اتکای هر عامل بیشتر باشد (${RDI_TEXT} نمره؛ برآمده از انحراف معیار جدول هنجار و پایایی گزارش‌شده NEO-PI-R) و برای خرده‌مقیاس ${fa(RELIABLE_FACET_DIFF)} نمره؛ تفاوت میان یک و دو خطای معیار «احتمالی» خوانده می‌شود. ${BASIS_SEM_EDGE}`,
+  BASIS_PIM,
+  BASIS_EFFECT,
+  'کارنی و برادبری (۱۹۹۵): روان‌نژندی از پیش‌بین‌های پایدار کیفیت و ثبات ازدواج است؛ این یافته در سطح گروه است و درباره یک نفر پیش‌بینی قطعی نمی‌کند.',
+  'دایرنفورث و همکاران (۲۰۱۰): سطح ویژگی‌های هر نفر بیش از «شباهت» دو نفر با رضایت زناشویی مرتبط است؛ بنابراین تفاوت به‌تنهایی مشکل نیست و شباهت به‌تنهایی محافظ نیست.',
+  'پژوهش‌های گاتمن درباره شروع ملایم گفت‌وگو، تلاش‌های ترمیمی و وقفه حدود ۲۰ دقیقه‌ای هنگام غرق‌شدگی هیجانی، و پژوهش‌های الگوی «پیگیری و کناره‌گیری» (کریستنسن و هیوی، ۱۹۹۰؛ رویکرد هیجان‌مدار جانسون)؛ توان پیش‌بینی این الگوها در پژوهش‌های تکرارشده کمتر از گزارش‌های اولیه بوده است.',
+  'غربالگری فردی و محرمانه امنیت برای همه زوج‌ها پیش از کار مشترک (بوگراد و مدروس، ۱۹۹۹؛ استیث و همکاران)؛ نمره شخصیت وجود یا نبود خشونت را نشان نمی‌دهد.',
+  'ترکیب‌هایی مانند «سبک مالی» یا «زمان اجتماعی» و شاخص قراردادی هم‌خوانی برآوردهای قاعده‌محور همین نرم‌افزارند و اعتباریابی مستقل ندارند.',
+];
+const BASIS_INDIVIDUAL = [
+  ...BASIS_NORMS,
+  `خطای اندازه‌گیری: ${BASIS_SEM_EDGE}`,
+  BASIS_PIM,
+  BASIS_EFFECT,
+  `ابزارهای غربالگری نام‌برده (${['PHQ-9', 'GAD-7', 'BDI-II', 'BAI', 'C-SSRS', 'HITS'].map(T).join('، ')}) برای تکمیل مصاحبه‌اند و نتیجه این آزمون جای آن‌ها را نمی‌گیرد.`,
+];
+// سازگاری با کد قدیمی
+const SCIENTIFIC_BASIS = BASIS_COUPLE;
 
 module.exports = {
   BAND_IDX,
@@ -966,8 +1158,13 @@ module.exports = {
   DOMAIN_TEXT,
   FACET_GAP_MEANING,
   SCIENTIFIC_BASIS,
-  RELIABLE_DOMAIN_DIFF,
+  BASIS_COUPLE,
+  BASIS_INDIVIDUAL,
+  RELIABLE_DIFF,
+  PROBABLE_DIFF,
   RELIABLE_FACET_DIFF,
+  CRISIS_LINES,
+  SCREEN_TOOLS,
   FACET_MEAN,
   FACET_SD,
   fa,
