@@ -103,3 +103,31 @@ test('ادعای خرده‌مقیاسی با عامل هنجاردار ناهم
   const hiN = buildIndividualNarrative(synthByBand({ ...avg, N: 'vh' }, {}, { seed: 'q' }), 'سارا', { now: NOW });
   assert.ok(!hiN.strengths.some((s) => s.text.includes('احساسات دیگران را عمیق درک')));
 });
+
+test('دور ۲: هم‌باند در سرتیتر، روی دیگر قطب پایین/N بالا، روی دیگر مشترک و پرچم A پایین هر دو', () => {
+  const a = synthByBand({ ...avg, N: 'vh' }, {}, { seed: 'a' });
+  const b = synthByBand({ ...avg, N: 'vh' }, { N1: 30 }, { seed: 'b' });
+  const n = buildCoupleNarrative(a, b, 'امیر', 'سارا', { now: NOW });
+  const N = n.domains.find((d) => d.code === 'N');
+  assert.ok(N.headline.includes('هر دو «خیلی بالا»'), N.headline);
+  assert.ok(!N.headline.includes('در برابر «خیلی بالا»'));
+
+  const reza = synthByBand({ N: 'vh', E: 'a', O: 'l', A: 'vl', C: 'l' }, { N2: 26, A4: 8 }, { seed: 'r' });
+  const ind = buildIndividualNarrative(reza, 'رضا', { now: NOW });
+  const keys = ind.shadows.map((s) => s.key).filter(Boolean);
+  assert.ok(keys.includes('N_hi') && keys.includes('A_lo'), keys.join(','));
+
+  const k = synthByBand({ N: 'vl', E: 'vh', O: 'a', A: 'a', C: 'vh' }, {}, { seed: 'k' });
+  const m = synthByBand({ N: 'vl', E: 'vh', O: 'a', A: 'a', C: 'vh' }, {}, { seed: 'h' });
+  const c = buildCoupleNarrative(k, m, 'کاوه', 'مهسا', { now: NOW });
+  const cSh = c.people[0].shadows.find((s) => s.key === 'C_hi');
+  assert.ok(cSh && cSh.shared && cSh.partnerAction.startsWith('کاوه و مهسا'), cSh && cSh.partnerAction);
+  const nSh = c.people[0].shadows.find((s) => s.key === 'N_lo');
+  assert.ok(nSh && !nSh.partnerAction.includes('قرارداد وقفه'), nSh && nSh.partnerAction);
+  assert.ok(!c.actionPlan.p2.some((t) => t.includes('نیاز کاوه به نظم')), c.actionPlan.p2.join(' | '));
+
+  const lo1 = synthByBand({ ...avg, A: 'vl' }, {}, { seed: 'x' });
+  const lo2 = synthByBand({ ...avg, A: 'l' }, {}, { seed: 'y' });
+  const l = buildCoupleNarrative(lo1, lo2, 'محمد', 'نگار', { now: NOW });
+  assert.ok(l.redFlags.some((f) => f.who === 'هر دو' && f.text.includes('سازگاری پایین')));
+});

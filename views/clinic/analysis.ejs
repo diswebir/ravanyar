@@ -47,8 +47,7 @@
   </section>
 
   <% if (!n.suppressed) { %>
-  <section class="an-section an-break">
-    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
+  <section class="an-section">
     <h2><span class="an-num"><%= num() %></span> تفسیر عامل‌ها و خرده‌مقیاس‌ها</h2>
     <% n.domains.forEach((d) => { %>
       <div class="an-block">
@@ -70,6 +69,7 @@
 
   <section class="an-section">
     <h2><span class="an-num"><%= num() %></span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز ناشی از شدت زیاد یک ویژگی</h2>
+    <p class="an-muted">هر قطب یک ویژگی نقطه قوتی دارد؛ وقتی ویژگی بسیار شدید باشد، همان نقطه قوت می‌تواند به رفتار مشکل‌ساز تبدیل شود. برای هر مورد، اثر آن بر شریک زندگی و کاری که هر طرف می‌تواند انجام دهد آمده است.</p>
     <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر شریک زندگی و اطرافیان', partnerActionTerm: 'آنچه اطرافیان می‌توانند انجام دهند' }) %>
   </section>
 
@@ -103,7 +103,8 @@
     </ol>
   </section>
   <% } %>
-  <div class="an-clinician-divider">
+  <div class="an-clinician-divider an-break">
+    <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
     <strong>بخش ویژه متخصص</strong>
     <span>بخش‌های بعدی این سند برای استفاده روان‌شناس است و نیازی به ارائه مستقیم به مراجع ندارد.</span>
   </div>

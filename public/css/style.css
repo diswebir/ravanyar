@@ -2013,6 +2013,7 @@ a.dash-donut-row:hover { border-color: var(--border-strong); text-decoration: no
   .an-block { break-inside: auto; page-break-inside: auto; }
   .an-block > h3, .an-block > h4, .an-block > p:first-of-type { break-after: avoid; page-break-after: avoid; }
   .an-focus { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .an-clinician-divider { break-inside: avoid; page-break-inside: avoid; }
   .an-num, .an-person, .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .an-doc a { color: inherit; text-decoration: none; }
   .an-running { display: block; font-size: 8pt; color: var(--text-muted); border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 0 0 10px; }
