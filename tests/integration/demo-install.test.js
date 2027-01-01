@@ -174,7 +174,7 @@ async function runDemoFlow(driver, extraDbFields = {}) {
     assert.equal(anRes.status, 200);
     const first1 = compCoupleNames.n1.split(' ')[0];
     const first2 = compCoupleNames.n2.split(' ')[0];
-    for (const needle of ['تحلیل بالینی جامع زوج', 'خلاصه اجرایی', 'روی دیگر نقاط قوت', 'برنامه پیشنهادی جلسات', 'پرچم‌های قرمز', `وظایف و توصیه‌های ${first1}`, `وظایف و توصیه‌های ${first2}`]) {
+    for (const needle of ['تحلیل بالینی جامع زوج', 'خلاصه اجرایی', 'روی دیگر نقاط قوت', 'برنامه پیشنهادی جلسات', 'پرچم‌های قرمز', `گام‌های پیشنهادی برای ${first1}`, `گام‌های پیشنهادی برای ${first2}`]) {
       assert.ok(anRes.text.includes(needle), `analysis page missing: ${needle}`);
     }
     assert.ok(!/<script>(?!<\/script>)/.test(anRes.text.replace(/<script src="[^"]+"><\/script>/g, '')), 'no inline scripts (CSP)');

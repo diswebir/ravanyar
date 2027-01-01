@@ -34,7 +34,10 @@ test('روایت زوج: نام‌ها، جهت تفاوت و مخاطب درس�
   // ترتیب عوامل بر اساس اهمیت پژوهشی: N و A اول
   assert.deepEqual(n.domains.map((d) => d.code), ['N', 'A', 'C', 'E', 'O']);
   // اولویت اول خطرها باید N یا A باشد
-  assert.ok(['حساسیت هیجانی', 'سازگاری و مدارا'].includes(n.risks[0].title), n.risks[0].title);
+  // دور ۷: الگوی پافشاری/کناره‌گیری همراه با پرچم خشم بالاتر از N عمومی رتبه می‌گیرد
+  assert.ok(['حساسیت هیجانی', 'سازگاری و مدارا', 'چرخه پافشاری و کناره‌گیری در بحث'].includes(n.risks[0].title), n.risks[0].title);
+  // الگوی شدید هم‌موضوع با A، عامل A را تکرار نمی‌کند
+  assert.ok(!(n.risks.some((r) => r.title === 'سازگاری و مدارا') && n.risks.some((r) => r.title.startsWith('چرخه پافشاری'))), n.risks.map((r) => r.title).join(' | '));
 });
 
 test('روایت زوج: جابه‌جایی نفرات، جهت متن را درست برعکس می‌کند', () => {
@@ -77,7 +80,8 @@ test('نقاط قوت و روی دیگر آن‌ها برای هر نفر، با
   assert.ok(aShadow.behaviours.some((b) => b.includes('خانواده')), 'مرزبندی با خانواده‌ها');
   assert.ok(aShadow.partnerImpact.startsWith('رضا'), 'اثر بر رضا');
   assert.ok(aShadow.selfAction.startsWith('فاطمه') && aShadow.partnerAction.startsWith('رضا'));
-  assert.ok(pf.shadows.some((s) => s.code === 'E1'), 'صمیمیت بسیار بالا (خرده‌مقیاس)');
+  // دور ۷: E فاطمه متوسط است؛ «روی دیگر» خرده‌مقیاسی فقط وقتی عامل مادر هم در همان قطب باشد
+  assert.ok(!pf.shadows.some((s) => s.code === 'E1'), 'صمیمیت در عامل متوسط روی دیگر نمی‌گیرد');
 
   // C خیلی بالا → کمال‌گرایی؛ N خیلی پایین → کم‌اهمیت‌شمردن نگرانی
   const neat = synthResult({ N: 4, E: 16, O: 16, A: 16, C: 29 }, {}, { seed: 'c' });
@@ -98,7 +102,7 @@ test('نمره‌های برابر: متن «هم‌سطح» و بدون ادع�
     assert.ok(!d.headline.includes('بالاتر است'));
   }
   assert.equal(n.widestFacets.length, 0);
-  assert.ok(n.executiveSummary.join(' ').includes('نیم‌رخ نزدیکی'));
+  assert.ok(n.executiveSummary.join(' ').includes('تفاوت قابل اتکایی ندارند'));
   assert.ok(n.scenarios.length >= 3 && n.sessions.length >= 5 && n.actionPlan.p1.length >= 1);
 });
 

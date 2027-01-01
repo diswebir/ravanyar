@@ -21,16 +21,18 @@
 <article class="an-doc" aria-label="تحلیل بالینی جامع فردی">
   <header class="an-cover">
     <div class="an-cover-main">
-      <span class="an-kicker"><%= clinicName %> · محرمانه — ویژه روان‌شناس</span>
+      <span class="an-kicker"><%= clinicName %> · محرمانه · بخش‌های پیش از «بخش ویژه متخصص» قابل مرور با مراجع است</span>
       <h1 class="an-title">تحلیل بالینی جامع: <%= a.full_name %></h1>
-      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %><% if (a.completed_at) { %> · تاریخ آزمون: <%= fmt.date(a.completed_at) %><% } %><% if (a.age) { %> · سن: <%= fmt.num(a.age) %><% } %> · اعتبار: <span class="badge <%= vCls[n.validity.status] %>"><%= vText[n.validity.status] %></span></p>
+      <p class="an-meta">تاریخ تهیه: <%= fmt.date(generatedAt) %><% if (a.completed_at) { %> · تاریخ آزمون: <%= fmt.date(a.completed_at) %><% } %><% if (a.age) { %> · سن: <%= fmt.num(a.age) %><% } %> · اعتبار: <span class="badge <%= vCls[n.validity.status] %>"><%= vText[n.validity.status] %></span><% if (n.validity.pim) { %> <span class="badge b-warn">احتمال مطلوب‌نمایی</span><% } %></p>
     </div>
     <table class="an-score-table">
       <thead><tr><th>عامل</th><th>نمره</th><th>سطح</th></tr></thead>
       <tbody>
         <% n.domains.forEach((d) => { %>
-          <tr><td><%= d.plain %></td><td><%= fmt.num(d.score) %></td><td><%= d.band %></td></tr>
+          <% if (n.suppressed) { %><tr><td><%= d.plain %></td><td class="an-void">—</td><td class="an-void">—</td></tr>
+          <% } else { %><tr><td><%= d.plain %></td><td><%= fmt.num(d.score) %></td><td><%= d.band %><%= d.edge ? ' (مرزی)' : '' %></td></tr><% } %>
         <% }) %>
+        <% if (n.suppressed) { %><tr><td colspan="3" class="an-void">پاسخ‌نامه نامعتبر؛ نمره‌ها تا اجرای مجدد تفسیر نمی‌شوند.</td></tr><% } %>
       </tbody>
     </table>
   </header>
@@ -51,7 +53,7 @@
     <h2><span class="an-num"><%= num() %></span> تفسیر عامل‌ها و خرده‌مقیاس‌ها</h2>
     <% n.domains.forEach((d) => { %>
       <div class="an-block">
-        <h3><%= d.plain %> <small class="an-muted">(<%= d.name %>، <%= d.code %>)</small> — <%= fmt.num(d.score) %> از <%= fmt.num(d.maxScore) %> «<%= d.band %>»</h3>
+        <h3><%= d.plain %> <small class="an-muted">(<bdi><%= d.code %></bdi>)</small> — <%= fmt.num(d.score) %> از <%= fmt.num(d.maxScore) %> «<%= d.band %>»</h3>
         <p><%= d.text %></p>
         <p><%= d.relation %></p>
         <% if (d.facets.length) { %>
@@ -65,17 +67,6 @@
   <section class="an-section">
     <h2><span class="an-num"><%= num() %></span> نقاط قوت</h2>
     <%- include('../partials/analysis-traits', { person, mode: 'strengths', partnerTerm: '', partnerActionTerm: '' }) %>
-  </section>
-
-  <section class="an-section">
-    <h2><span class="an-num"><%= num() %></span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز ناشی از شدت زیاد یک ویژگی</h2>
-    <p class="an-muted">هر قطب یک ویژگی نقطه قوتی دارد؛ وقتی ویژگی بسیار شدید باشد، همان نقطه قوت می‌تواند به رفتار مشکل‌ساز تبدیل شود. برای هر مورد، اثر آن بر شریک زندگی و کاری که هر طرف می‌تواند انجام دهد آمده است.</p>
-    <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر شریک زندگی و اطرافیان', partnerActionTerm: 'آنچه اطرافیان می‌توانند انجام دهند' }) %>
-  </section>
-
-  <section class="an-section">
-    <h2><span class="an-num"><%= num() %></span> آسیب‌پذیری‌ها</h2>
-    <ul class="an-list"><% n.vulnerabilities.forEach((t) => { %><li><%= t %></li><% }) %></ul>
   </section>
 
   <section class="an-section">
@@ -103,11 +94,24 @@
     </ol>
   </section>
   <% } %>
-  <div class="an-clinician-divider<%= n.suppressed ? '' : ' an-break' %>">
+  <div class="an-clinician-divider">
     <p class="an-running" aria-hidden="true"><%= a.full_name %> — تحلیل بالینی جامع، <%= fmt.date(generatedAt) %> (محرمانه)</p>
     <strong>بخش ویژه متخصص</strong>
-    <span>بخش‌های بعدی این سند برای استفاده روان‌شناس است و نیازی به ارائه مستقیم به مراجع ندارد.</span>
+    <span>بخش‌های بعدی فقط برای استفاده روان‌شناس است و مستقیم به مراجع ارائه نمی‌شود.</span>
   </div>
+  <% if (!n.suppressed) { %>
+  <section class="an-section">
+    <h2><span class="an-num"><%= num() %></span> روی دیگر نقاط قوت: رفتارهای مشکل‌ساز محتمل</h2>
+    <p class="an-muted">هر قطب یک ویژگی نقطه قوتی دارد؛ وقتی ویژگی در سطح بالا یا پایین باشد، همان نقطه قوت می‌تواند به رفتار مشکل‌ساز تبدیل شود. برای هر مورد، اثر آن بر شریک زندگی و کاری که هر طرف می‌تواند انجام دهد آمده است.</p>
+    <%- include('../partials/analysis-traits', { person, mode: 'shadows', partnerTerm: 'اثر بر شریک زندگی و اطرافیان', partnerActionTerm: 'آنچه شریک زندگی یا نزدیکان می‌توانند انجام دهند' }) %>
+  </section>
+
+  <section class="an-section">
+    <h2><span class="an-num"><%= num() %></span> آسیب‌پذیری‌ها</h2>
+    <ul class="an-list"><% n.vulnerabilities.forEach((t) => { %><li><%= t %></li><% }) %></ul>
+  </section>
+
+  <% } %>
 
   <section class="an-section">
     <h2><span class="an-num"><%= num() %></span> پرسش‌های ویژه متخصص</h2>
@@ -131,14 +135,14 @@
     <div class="disclaimer-box"><strong>بیانیه علمی و حرفه‌ای:</strong> <%= n.disclaimer %></div>
   </section>
 
-  <section class="an-section">
+  <section class="an-section an-notes">
     <h2><span class="an-num"><%= num() %></span> یادداشت‌های متخصص</h2>
     <% if (a.psychologist_note) { %>
       <p class="an-note-saved"><%= a.psychologist_note %></p>
     <% } else { %>
       <p class="an-muted no-print">یادداشت ذخیره‌شده‌ای وجود ندارد. یادداشت را در <a href="/reports/<%= a.id %>">گزارش گرافیکی</a> ثبت کنید یا پس از چاپ دست‌نویس کنید.</p>
     <% } %>
-    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 10; i++) { %><span></span><% } %></div>
+    <div class="an-note-lines" aria-hidden="true"><% for (let i = 0; i < 6; i++) { %><span></span><% } %></div>
     <p class="an-sign">نام و امضای روان‌شناس: ................................ تاریخ: ....................</p>
   </section>
 </article>

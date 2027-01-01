@@ -75,7 +75,8 @@ test('عدد و نام همراه‌اند؛ بدون رقم لاتین، گیو
   // برنامه عمل رضا باید وقفه/ترمیم پس از خشم را در سه مورد اول داشته باشد
   assert.ok(n.actionPlan.p1.slice(0, 3).some((t) => t.includes('وقفه') || t.includes('ترمیم')), n.actionPlan.p1.slice(0, 3).join(' | '));
   // هر جلسه میانی یک تمرکز شخصی‌شده با نام دارد
-  assert.ok(n.sessions.slice(1, -1).every((s) => s.focus && (s.focus.includes('رضا') || s.focus.includes('فاطمه') || s.focus.includes('کنید'))));
+  assert.ok(n.sessions.every((s) => Array.isArray(s.focus) && s.focus.length && s.focus.join(' ').trim()), 'هیچ جلسه‌ای تمرکز خالی ندارد');
+  assert.ok(n.sessions.filter((s) => !['intimacy', 'closing', 'intro', 'safety'].includes(s.topic)).every((s) => /رضا|فاطمه|کنید|پیشگیرانه/.test(s.focus.join(' '))));
 });
 
 test('پاسخ‌نامه نامعتبر: suppressed و بدون «نخستین گام»', () => {
@@ -94,10 +95,11 @@ test('ادعای خرده‌مقیاسی با عامل هنجاردار ناهم
   const r = synthByBand({ ...avg, C: 'l' }, { C5: 12, C1: 23, C2: 23, C3: 23, C4: 23, C6: 23 }, { seed: 'r' });
   const ind = buildIndividualNarrative(r, 'رضا', { now: NOW });
   const C = ind.domains.find((d) => d.code === 'C');
-  if (C.band === 'پایین' || C.band === 'بسیار پایین') {
-    assert.ok(C.facets.some((f) => f.name === 'ناهمسویی'), JSON.stringify(C.facets.map((f) => f.name)));
-  }
-  assert.ok(!ind.shadows.some((s) => s.code.startsWith('C')));
+  // دور ۷: نمره C (۱۲۷) کمتر از ۴ نمره با مرز «متوسط» فاصله دارد → مرزی و در حکم متوسط؛ C5 پایین جداگانه گزارش می‌شود
+  assert.equal(C.edge, true);
+  assert.ok(C.text.includes('نزدیک مرز'), C.text);
+  assert.ok(C.facets.some((f) => f.name === 'خویشتن‌داری'), JSON.stringify(C.facets.map((f) => f.name)));
+  assert.ok(!ind.shadows.some((s) => s.code.startsWith('C')), ind.shadows.map((s) => s.code).join(','));
   assert.ok(!/همه|سایر عوامل در محدوده متوسط قرار دارند/.test(ind.summary[0]) || ind.summary[0].includes('متوسط'));
   // نقطه قوت N بالا ادعای همدلی نمی‌کند
   const hiN = buildIndividualNarrative(synthByBand({ ...avg, N: 'vh' }, {}, { seed: 'q' }), 'سارا', { now: NOW });
@@ -109,8 +111,8 @@ test('دور ۲: هم‌باند در سرتیتر، روی دیگر قطب پا
   const b = synthByBand({ ...avg, N: 'vh' }, { N1: 30 }, { seed: 'b' });
   const n = buildCoupleNarrative(a, b, 'امیر', 'سارا', { now: NOW });
   const N = n.domains.find((d) => d.code === 'N');
-  assert.ok(N.headline.includes('هر دو «خیلی بالا»'), N.headline);
-  assert.ok(!N.headline.includes('در برابر «خیلی بالا»'));
+  assert.ok(N.headline.includes('هر دو «بسیار بالا»'), N.headline);
+  assert.ok(!N.headline.includes('در برابر «بسیار بالا»'));
 
   const reza = synthByBand({ N: 'vh', E: 'a', O: 'l', A: 'vl', C: 'l' }, { N2: 26, A4: 8 }, { seed: 'r' });
   const ind = buildIndividualNarrative(reza, 'رضا', { now: NOW });
@@ -153,7 +155,7 @@ test('دور ۴: الگوی شدید تندی در فهرست خطرها می‌
   const f = synthByBand({ N: 'l', E: 'h', O: 'vh', A: 'vh', C: 'h' }, { A4: 30 }, { seed: 'f' });
   // جابه‌جایی نفرات: نفر تندخو p2 است؛ تمرکز پیشنهادی باید خطاب به او باشد
   const n = buildCoupleNarrative(f, r, 'فاطمه', 'رضا', { now: NOW });
-  const hostile = n.risks.find((x) => x.title.startsWith('الگوی تندی'));
+  const hostile = n.risks.find((x) => x.title.startsWith('چرخه پافشاری'));
   assert.ok(hostile, n.risks.map((x) => x.title).join(' | '));
   assert.ok(hostile.focus.startsWith('رضا'), hostile.focus);
   const m = buildIndividualNarrative(synthByBand({ N: 'vl', E: 'vh', O: 'h', A: 'vh', C: 'vh' }, {}, { seed: 'h' }), 'مهسا', { now: NOW });

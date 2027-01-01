@@ -7,7 +7,7 @@
   </ul>
 <% } else { %>
   <% if (!person.shadows.length) { %>
-    <p class="an-muted">در نیم‌رخ <%= person.name %> هیچ ویژگی‌ای در شدتی نیست که روی دیگر آن به‌طور معمول مشکل‌ساز شود؛ همین نکته را در جلسه به‌عنوان نقطه قوت بازخورد دهید.</p>
+    <p class="an-muted">در نیم‌رخ <%= person.name %> ویژگی‌ای در سطحی نیست که روی دیگر آن به‌طور معمول مشکل‌ساز شود.</p>
   <% } %>
   <% person.shadows.forEach((sh) => { %>
     <div class="an-block">
@@ -18,7 +18,7 @@
       </ul>
       <dl class="an-dl">
         <dt><%= partnerTerm %></dt><dd><%= sh.partnerImpact %></dd>
-        <dt>وظیفه <%= person.name %></dt><dd><%= sh.selfAction %></dd>
+        <dt>گام پیشنهادی برای <%= person.name %></dt><dd><%= sh.selfAction %></dd>
         <dt><%= partnerActionTerm %></dt><dd><%= sh.partnerAction %></dd>
       </dl>
     </div>

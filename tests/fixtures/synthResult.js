@@ -11,14 +11,25 @@ function synthResult(domainTargets = {}, facetTargets = {}, opts = {}) {
     const t = facetTargets[f.code] ?? domainTargets[f.domain] ?? 16;
     target[f.code] = Math.max(0, Math.min(32, Math.round(t)));
   }
+  // مقدار کلیدی هر ۸ سؤال خرده‌مقیاس؛ جفت‌های «۲» (خنثی) به ۱ و ۳ شکسته می‌شوند تا جمع ثابت بماند
+  // و پاسخ‌نامه مصنوعی به‌خاطر خنثی‌گویی ساختگی «نیازمند احتیاط» نشود (opts.neutral برای آزمودن همان حالت)
+  const keyedFor = {};
+  for (const f of FACETS) {
+    const base = Math.floor(target[f.code] / 8);
+    const extra = target[f.code] % 8;
+    const vals = Array.from({ length: 8 }, (_, k) => Math.min(4, base + (k < extra ? 1 : 0)));
+    if (!opts.neutral) {
+      const twos = vals.map((v, k) => (v === 2 ? k : -1)).filter((k) => k >= 0);
+      for (let j = 0; j + 1 < twos.length; j += 2) { vals[twos[j]] = 1; vals[twos[j + 1]] = 3; }
+    }
+    keyedFor[f.code] = vals;
+  }
   const used = {};
   const choiceFor = {};
   for (const it of BANK) {
     const k = used[it.facet] || 0;
     used[it.facet] = k + 1;
-    const base = Math.floor(target[it.facet] / 8);
-    const extra = target[it.facet] % 8;
-    const keyed = Math.min(4, base + (k < extra ? 1 : 0));
+    const keyed = keyedFor[it.facet][k];
     choiceFor[it.code] = it.reverse ? 4 - keyed : keyed;
   }
   const attByCode = new Map(ATTENTION_ITEMS.map((a) => [a.code, a]));
